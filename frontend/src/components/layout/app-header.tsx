@@ -26,14 +26,14 @@ export function AppHeader() {
   );
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 md:px-6">
+    <header className="flex min-h-16 items-center justify-between gap-2 py-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 md:px-6">
       {/* Trái: Clinic Switcher (Phân quyền: SuperAdmin đổi được, Clinic Admin cố định 1 chi nhánh) */}
-      <div className="flex items-center gap-4">
+      <div className="min-w-0 flex-1">
         <ClinicSwitcher />
       </div>
 
       {/* Phải: Thông tin người dùng, Badge phân quyền & Nút Đăng xuất */}
-      <div className="flex items-center gap-3 md:gap-4">
+      <div className="flex shrink-0 items-center gap-2 md:gap-4">
         <div className="hidden sm:flex flex-col text-right">
           <div className="flex items-center justify-end gap-2">
             <span className="text-[var(--text-table)] font-semibold text-[var(--color-text)]">
@@ -60,7 +60,8 @@ export function AppHeader() {
           type="button"
           onClick={handleLogout}
           disabled={isLoggingOut}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--color-border)] px-3 py-1.5 text-[var(--text-sm)] font-medium text-[var(--color-text)] transition hover:bg-[var(--color-bg)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--color-border)] px-3 py-1.5 text-[var(--text-sm)] font-medium text-[var(--color-text)] transition hover:bg-[var(--color-bg)] active:scale-[0.98] disabled:opacity-60 cursor-pointer min-h-11"
+          aria-label="Đăng xuất"
           title="Đăng xuất khỏi hệ thống"
         >
           <LogOut className="w-4 h-4 text-[var(--color-text-muted)]" />

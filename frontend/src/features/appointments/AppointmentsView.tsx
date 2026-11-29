@@ -88,26 +88,26 @@ export function AppointmentsView() {
   );
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-6 sm:p-6">
       {/* Page header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Lịch hẹn</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <h1 className="text-2xl font-bold text-slate-900">Lịch hẹn</h1>
+          <p className="text-sm text-slate-500">
             Quản lý lịch khám, bác sĩ, dịch vụ dự kiến và trạng thái tiếp đón.
           </p>
         </div>
 
         {/* Doctor filter */}
         <div className="flex items-center gap-2">
-          <label htmlFor="doctor-filter" className="text-sm font-medium text-slate-600 dark:text-slate-400">
+          <label htmlFor="doctor-filter" className="text-sm font-medium text-slate-600">
             Bác sĩ:
           </label>
           <select
             id="doctor-filter"
             value={selectedDoctorId}
             onChange={(e) => setSelectedDoctorId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           >
             <option value="">Tất cả bác sĩ</option>
             {doctors.map((d) => (
@@ -121,19 +121,19 @@ export function AppointmentsView() {
 
       {/* Loading / error banners */}
       {isPending && (
-        <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
+        <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-700">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
           Đang tải lịch hẹn…
         </div>
       )}
       {error && (
-        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
+        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {/* Calendar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <AppointmentCalendar
           appointments={appointments}
           onDateRangeChange={handleDateRangeChange}

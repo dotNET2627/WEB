@@ -46,36 +46,30 @@ test.describe("Cổng đăng nhập Bệnh nhân (/portal/login) - Tiêu chuẩn
     expect(htmlLang).toBe("vi");
   });
 
-  test("3. Kiểm tra UI/A11y: Hotline, Consent Checkbox, Nhập SĐT +84", async ({ page }) => {
+  test("Hỗ trợ và xác nhận trước khi gửi SMS", async ({ page }) => {
+    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: true } }));
     await page.goto(TARGET_URL);
+    await expect(page.getByRole("link", { name: "Cần hỗ trợ truy cập?" })).toHaveAttribute("href", "/portal#ho-tro");
+    const consent = page.getByRole("checkbox", { name: /đồng ý nhận mã xác thực qua SMS/ });
+    await expect(consent).not.toBeChecked();
+    await page.getByLabel("Số điện thoại đã liên kết").fill("0912 345 678");
+    await page.getByRole("button", { name: "Nhận mã xác thực OTP" }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Vui lòng xác nhận đồng ý nhận mã qua SMS.");
+    await expect(consent).toBeFocused();
+  });
 
-    // 1. Hotline hỗ trợ y tế
-    const hotlineLink = page.locator('a[href="tel:19006868"]');
-    await expect(hotlineLink).toBeVisible();
-    await expect(hotlineLink).toContainText("1900 6868");
-
-    // 2. Consent Checkbox & Link điều khoản
-    const consentCheckbox = page.locator('input[type="checkbox"]');
-    await expect(consentCheckbox).toBeVisible();
-    expect(await consentCheckbox.isChecked()).toBe(false);
-
-    const termsLink = page.locator('a[href="/terms"]');
-    await expect(termsLink.first()).toBeVisible();
-
-    // 3. Nút CTA nhận OTP
-    const submitBtn = page.locator('button[type="submit"]');
-    await expect(submitBtn).toBeVisible();
-    await expect(submitBtn).toContainText("Nhận mã xác thực OTP");
-
-    // Bấm khi chưa tick đồng thuận -> Phải báo lỗi
-    await page.fill("#patient-phone", "0912 345 678");
-    await submitBtn.click();
-    const alertBox = page.locator('div[role="alert"].bg-red-50');
-    await expect(alertBox).toBeVisible();
-    await expect(alertBox).toContainText("Vui lòng xác nhận đồng ý với Điều khoản");
+  test("Ẩn SMS khi phòng khám chưa bật OTP", async ({ page }) => {
+    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: false } }));
+    const otpStatus = page.waitForResponse("**/api/portal/otp");
+    await page.goto(TARGET_URL);
+    await otpStatus;
+    await expect(page.getByRole("link", { name: "Nhập mã phòng khám cấp" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Nhận mã xác thực OTP" })).toHaveCount(0);
   });
 
   test("4. OTP chưa mở và giao diện nhập mã khi có phản hồi gửi thành công", async ({ page }) => {
+    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: true } }));
     await page.route("**/api/auth/patient/send-otp", (route) => route.fulfill({
       status: 503, json: { detail: "Đăng nhập bằng OTP hiện chưa mở." }
     }), { times: 1 });
@@ -138,7 +132,6 @@ test.describe("Cổng đăng nhập Bệnh nhân (/portal/login) - Tiêu chuẩn
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .disableRules(["color-contrast"]) // Optional fine-tuning if needed, or leave enabled
       .analyze();
 
     // Lọc các vi phạm nghiêm trọng (critical / serious)

@@ -28,7 +28,7 @@ const reasons: Record<string, string> = {
 };
 const field = "min-h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm";
 const button = "inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--color-border)] px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50";
-const primary = "inline-flex min-h-11 items-center justify-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900 disabled:opacity-50";
+const primary = "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50";
 
 function invoiceId(value: string) {
   return value.trim().match(/(?:^|\/invoices\/)([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:[/?#].*)?$/i)?.[1].toLowerCase();

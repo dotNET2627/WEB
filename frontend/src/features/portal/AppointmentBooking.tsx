@@ -128,7 +128,7 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
               <textarea value={reason} maxLength={500} rows={2} className={fieldClass} onChange={(event) => setReason(event.target.value)} />
             </label>
           </fieldset>
-          <button disabled={!selection || pending} className="min-h-11 rounded-xl bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900 disabled:opacity-60">
+          <button disabled={!selection || pending} className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
             {pending ? "Đang gửi…" : "Gửi yêu cầu đặt lịch"}
           </button>
           {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}

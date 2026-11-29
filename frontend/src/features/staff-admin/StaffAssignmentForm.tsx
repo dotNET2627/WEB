@@ -69,7 +69,7 @@ export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved }: 
           </div>
         )}
         {assignments.map((item, index) => (
-          <fieldset key={item.key} className="grid gap-3 rounded-lg border border-slate-700 p-3 sm:grid-cols-2">
+          <fieldset key={item.key} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">Phân công {index + 1}</legend>
             <div className="space-y-1 text-sm font-medium">
               <label htmlFor={`${fieldId}-clinic-${item.key}`}>Chi nhánh</label>
@@ -104,7 +104,7 @@ export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved }: 
           </select>
         </div>
         <AdminConfirmationFields />
-        {error && <p role="alert" className="text-red-300">{error}</p>}
+        {error && <p role="alert" className="text-red-800">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={adminPrimary}>{saving ? "Đang lưu…" : user ? "Lưu phân quyền" : "Tạo tài khoản"}</button>
           <button type="button" className={adminButton} onClick={onClose}>Quay lại</button>

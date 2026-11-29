@@ -104,35 +104,35 @@ export default function AdminAuditLogsPage() {
             {Object.entries(labels).map(([operation, label]) => <option key={operation} value={operation}>{label}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium"><span>Từ thời điểm</span><input className={`${adminField} [color-scheme:dark]`} type="datetime-local" name="from" /></label>
-        <label className="space-y-1 text-sm font-medium"><span>Đến trước thời điểm</span><input className={`${adminField} [color-scheme:dark]`} type="datetime-local" name="to" /></label>
+        <label className="space-y-1 text-sm font-medium"><span>Từ thời điểm</span><input className={`${adminField} `} type="datetime-local" name="from" /></label>
+        <label className="space-y-1 text-sm font-medium"><span>Đến trước thời điểm</span><input className={`${adminField} `} type="datetime-local" name="to" /></label>
         <button type="submit" className={adminButton}>Lọc nhật ký</button>
       </form>
       <details className={adminPanel}>
         <summary className="cursor-pointer font-semibold">Xuất nhật ký CSV</summary>
         <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={exportLog}>
-          <p className="w-full text-sm text-slate-300">Tệp gồm mã và thời gian của các sự kiện theo bộ lọc đang áp dụng. Tối đa 5.000 bản ghi.</p>
+          <p className="w-full text-sm text-slate-800">Tệp gồm mã và thời gian của các sự kiện theo bộ lọc đang áp dụng. Tối đa 5.000 bản ghi.</p>
           <AdminPasswordField />
           <button type="submit" disabled={exporting || !result} className={adminButton}>{exporting ? "Đang xuất…" : "Tải tệp CSV"}</button>
-          {exportError && <p className="w-full text-sm text-red-300" role="alert">{exportError}</p>}
-          {exported && <p className="w-full text-sm text-emerald-200" role="status">Đã xuất nhật ký.</p>}
+          {exportError && <p className="w-full text-sm text-red-800" role="alert">{exportError}</p>}
+          {exported && <p className="w-full text-sm text-emerald-800" role="status">Đã xuất nhật ký.</p>}
         </form>
       </details>
-      {error && <p role="alert" className="text-red-300">{error} <button type="button" className="underline" onClick={() => load(new URLSearchParams(params))}>Thử lại</button></p>}
+      {error && <p role="alert" className="text-red-800">{error} <button type="button" className="underline" onClick={() => load(new URLSearchParams(params))}>Thử lại</button></p>}
       {!result && !error && <p role="status">Đang tải nhật ký…</p>}
       {result && (
         <section className={`${adminPanel} space-y-3`}>
-          {result.items.length === 0 && <p className="text-sm text-slate-300">Không có giao dịch quản trị phù hợp.</p>}
-          <ul className="divide-y divide-slate-700">
+          {result.items.length === 0 && <p className="text-sm text-slate-800">Không có giao dịch quản trị phù hợp.</p>}
+          <ul className="divide-y divide-slate-200">
             {result.items.map((entry) => (
               <li key={entry.id} className="space-y-2 py-4 first:pt-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-semibold">{labels[entry.operation] ?? entry.operation}</h2>
-                  <time className="text-sm text-slate-300" dateTime={entry.occurredAt}>{formatDateTime(entry.occurredAt)}</time>
+                  <time className="text-sm text-slate-800" dateTime={entry.occurredAt}>{formatDateTime(entry.occurredAt)}</time>
                 </div>
                 {entry.reason && <p className="whitespace-pre-wrap break-words text-sm">{entry.reason}</p>}
-                <details className="text-sm text-slate-300">
-                  <summary className="cursor-pointer text-indigo-300">Chi tiết thay đổi</summary>
+                <details className="text-sm text-slate-800">
+                  <summary className="cursor-pointer text-brand">Chi tiết thay đổi</summary>
                   <dl className="mt-2 space-y-1">
                     <dt>Người thực hiện</dt><dd className="break-all font-mono text-xs">{entry.actorId === "00000000-0000-0000-0000-000000000000" ? "Chưa xác định" : entry.actorId}{entry.ipAddress && ` · ${entry.ipAddress}`}</dd>
                     {entry.clinicId && <><dt>Chi nhánh</dt><dd className="break-all font-mono text-xs">{entry.clinicId}</dd></>}

@@ -141,7 +141,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                 onClick={() => setQuickRange(p.id as QuickDateFilter)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   dateFilter === p.id
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 }`}
               >
@@ -150,28 +150,17 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
             ))}
           </div>
 
-          {/* Date inputs */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 font-medium">Từ ngày:</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setDateFilter("custom");
-                setFromDate(e.target.value);
-              }}
-              className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs focus:outline-none focus:border-blue-500"
-            />
-            <span className="text-xs text-gray-400 font-medium">Đến:</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setDateFilter("custom");
-                setToDate(e.target.value);
-              }}
-              className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs focus:outline-none focus:border-blue-500"
-            />
+          <div className="grid w-full gap-3 min-[420px]:grid-cols-2 sm:w-auto">
+            <label className="min-w-0 text-sm font-medium text-slate-700">
+              Từ ngày
+              <input type="date" value={fromDate} className="ui-field mt-1 w-full min-w-0"
+                onChange={(event) => { setDateFilter("custom"); setFromDate(event.target.value); }} />
+            </label>
+            <label className="min-w-0 text-sm font-medium text-slate-700">
+              Đến ngày
+              <input type="date" value={toDate} className="ui-field mt-1 w-full min-w-0"
+                onChange={(event) => { setDateFilter("custom"); setToDate(event.target.value); }} />
+            </label>
           </div>
         </div>
       </div>
@@ -190,7 +179,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
           {/* Top KPI Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
             {/* 1. Total Revenue Collected */}
-            <div className="rounded-2xl border border-blue-200 bg-linear-to-br from-blue-700 to-indigo-800 p-4 text-white shadow-md xl:col-span-2">
+            <div className="rounded-2xl border border-blue-200 bg-brand p-4 text-white shadow-md xl:col-span-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-blue-100">
                   Tổng thực thu trong kỳ
@@ -436,7 +425,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       onClick={() => setMethodFilter(m)}
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         methodFilter === m
-                          ? "bg-gray-900 text-white"
+                          ? "bg-brand text-white"
                           : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                       }`}
                     >

@@ -1,424 +1,96 @@
-"use client";
-
-import React, { useEffect } from "react";
-import Link from "next/link";
-import {
-  FileText,
-  Calendar,
-  ShieldCheck,
-  ArrowRight,
-  Headphones,
-  Sparkles,
-  ChevronRight
-} from "lucide-react";
+﻿import Link from "next/link";
+import { ArrowRight, CalendarDays, ClipboardList, KeyRound, LifeBuoy } from "lucide-react";
 import { SITE } from "@/config/site";
 
+const steps = [
+  { title: "Nhận mã tại phòng khám", detail: "Nhân viên xác minh danh tính và cấp mã cho hồ sơ của bạn." },
+  { title: "Kích hoạt trong 15 phút", detail: "Mở liên kết đã nhận hoặc nhập mã một lần trên cổng bệnh nhân." },
+  { title: "Theo dõi lịch hẹn và toa thuốc", detail: "Bạn có thể xem thông tin và gửi yêu cầu đặt lịch tại chi nhánh đã cấp mã." },
+];
+
 export default function PatientPortalLandingPage() {
-  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault();
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
-      // Cập nhật hash trên URL bằng replaceState để không tạo thêm entry rác trong browser history stack
-      if (typeof window !== "undefined") {
-        window.history.replaceState(null, "", `#${id}`);
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash) {
-      const id = window.location.hash.replace("#", "");
-      const element = document.getElementById(id);
-      if (element) {
-        setTimeout(() => {
-          element.scrollIntoView({ behavior: "smooth" });
-        }, 150);
-      }
-    }
-  }, []);
-
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 selection:bg-indigo-500/20 selection:text-indigo-700">
-      
-      {/* ========================================================= */}
-      {/* 1. STICKY TOP NAVIGATION BAR */}
-      {/* ========================================================= */}
-      <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-md border-b border-slate-200/80 transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          
-          {/* Brand Logo */}
-          <Link href="/portal" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                <path d="M12 2C7.5 2 4 4.5 4 8c0 2.5 1.5 5 2.5 7.5S8 21 10 22c1.5.8 2.5-.5 2-.5-.5 0-1-1-1-2s1-2 1-3.5c0-.5 0-1-.5-1.5s-1-.5-1-.5c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5c1.2 0 2 .8 2 2 0 1-.5 2-.5 3s.5 2 1 2c1.2 0 2-1 2-2s-.5-2-.5-3.5c0-1.5.5-2.5 1.5-3.5s1.5-2 1.5-3.5c0-3.5-3.5-6-8-6z" />
-              </svg>
-            </div>
-            <div>
-              <span className="font-extrabold text-xl tracking-tight text-slate-900 block leading-tight">
-                {SITE.name}
-              </span>
-              <span className="text-[11px] font-semibold text-indigo-600 tracking-wider uppercase">
-                Cổng Bệnh Nhân Điện Tử
-              </span>
-            </div>
-          </Link>
-
-          {/* Center Nav Links (Desktop) */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600">
-            <a
-              href="#tinh-nang"
-              onClick={(e) => scrollToSection(e, "tinh-nang")}
-              className="hover:text-indigo-600 transition cursor-pointer"
-            >
-              Tiện ích sổ khám
-            </a>
-            <a
-              href="#quy-trinh"
-              onClick={(e) => scrollToSection(e, "quy-trinh")}
-              className="hover:text-indigo-600 transition cursor-pointer"
-            >
-              Quy trình 3 bước
-            </a>
-            <a
-              href="#bao-mat"
-              onClick={(e) => scrollToSection(e, "bao-mat")}
-              className="hover:text-indigo-600 transition cursor-pointer"
-            >
-              Bảo mật y tế
-            </a>
-            <a
-              href="#hotline"
-              onClick={(e) => scrollToSection(e, "hotline")}
-              className="hover:text-indigo-600 transition cursor-pointer"
-            >
-              Hỗ trợ
-            </a>
+    <div className="min-h-screen bg-white">
+      <header className="border-b border-slate-200">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+          <Link href="/portal" className="text-lg font-semibold tracking-tight">{SITE.name}</Link>
+          <nav aria-label="Cổng bệnh nhân" className="order-last flex w-full flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600 sm:order-none sm:w-auto">
+            <a href="#kich-hoat" className="py-2 hover:text-brand">Cách kích hoạt</a>
+            <a href="#ho-tro" className="py-2 hover:text-brand">Hỗ trợ</a>
           </nav>
-
-          {/* Action CTAs */}
-          <div className="flex items-center gap-3">
-            <a
-              href="#hotline"
-              onClick={(e) => scrollToSection(e, "hotline")}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-indigo-600 bg-slate-100 hover:bg-slate-200/70 transition"
-            >
-              <Headphones className="w-4 h-4 text-indigo-600" />
-              <span>Hỗ trợ</span>
-            </a>
-
-            <Link
-              href="/portal/dashboard"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] shadow-md shadow-indigo-600/25 transition-all cursor-pointer"
-            >
-              <span>Vào sổ khám</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
+          <Link href="/portal/dashboard" className="ui-button">Vào sổ khám <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
       </header>
 
-      {/* ========================================================= */}
-      {/* 2. HERO SECTION */}
-      {/* ========================================================= */}
-      <section className="relative pt-12 pb-20 lg:pt-20 lg:pb-28 overflow-hidden bg-gradient-to-b from-indigo-50/70 via-white to-slate-50">
-        
-        {/* Ambient background blur circles */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 rounded-full bg-purple-300/30 blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 left-10 w-80 h-80 rounded-full bg-teal-200/30 blur-3xl pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-            
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-100/80 border border-indigo-200/70 text-indigo-700 text-xs font-bold tracking-wide shadow-xs">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                <span>NỀN TẢNG NHA KHOA KỸ THUẬT SỐ THẾ HỆ MỚI</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.15]">
-                Sổ Khám Răng Điện Tử <br className="hidden sm:inline" />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-teal-600">
-                  Minh Bạch & Tiện Lợi
-                </span>
-              </h1>
-
-              <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
-                Xem lịch hẹn, tra cứu toa thuốc đã phát hành và gửi yêu cầu đặt lịch tại nơi bạn đăng ký khám.
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-                <Link
-                  href="/portal/dashboard"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl font-bold text-base text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 shadow-xl shadow-indigo-600/30 active:scale-[0.99] transition-all cursor-pointer"
-                >
-                  <span>Truy cập Sổ khám ngay</span>
-                  <ArrowRight className="w-5 h-5" />
-                </Link>
-
-                <a
-                  href="#tinh-nang"
-                  onClick={(e) => scrollToSection(e, "tinh-nang")}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl font-semibold text-base text-slate-700 hover:text-indigo-600 bg-white hover:bg-slate-100 border border-slate-200/80 shadow-xs transition-all cursor-pointer"
-                >
-                  <span>Khám phá tính năng</span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </a>
-              </div>
-
+      <main id="noi-dung">
+        <section aria-labelledby="portal-title" className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-12 sm:px-8 sm:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+          <div>
+            <p className="mb-3 text-sm font-semibold text-brand">Cổng bệnh nhân</p>
+            <h1 id="portal-title" className="max-w-xl text-4xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-6xl">
+              Sổ khám nha khoa của bạn
+            </h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">
+              Xem lịch hẹn, tra cứu toa thuốc đã phát hành và gửi yêu cầu đặt lịch tại nơi bạn đăng ký khám.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link href="/portal/activate" className="ui-button-primary"><KeyRound size={18} aria-hidden="true" /> Nhập mã kích hoạt</Link>
+              <Link href="/portal/login" className="ui-button">Đăng nhập</Link>
             </div>
+          </div>
 
-            {/* Right Mockup Showcase */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md lg:max-w-none">
-                
-                {/* Decorative shadow frame */}
-                <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-indigo-500 to-teal-400 opacity-20 blur-xl" />
-
-                {/* Patient Record Preview Card */}
-                <div className="relative rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-6">
-                  
-                  {/* Card Header: Patient Identity */}
-                  <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-indigo-500/20">
-                        <ShieldCheck aria-hidden="true" size={22} />
-                      </div>
-                      <div>
-                        <h2 className="font-bold text-slate-900 text-base">Đã có mã kích hoạt?</h2>
-                        <p className="text-xs text-slate-600">Mã do phòng khám cấp sau khi xác minh hồ sơ.</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-sm text-slate-600">Mỗi mã có hiệu lực trong 15 phút và dùng để mở đúng hồ sơ của bạn.</p>
-                  <Link href="/portal/activate" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 text-sm font-semibold text-white hover:bg-indigo-800">
-                    Nhập mã phòng khám cấp <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
-
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-7">
+            <h2 className="text-lg font-semibold">Trong sổ khám</h2>
+            <ul className="mt-2 divide-y divide-slate-200">
+              <li className="flex items-start gap-4 py-4">
+                <CalendarDays className="mt-1 shrink-0 text-brand" size={22} aria-hidden="true" />
+                <div>
+                  <h3 className="font-semibold">Lịch hẹn</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">Chọn bác sĩ, chọn lịch trống và xem trạng thái xác nhận.</p>
                 </div>
-
-              </div>
-            </div>
-
+              </li>
+              <li className="flex items-start gap-4 pt-4">
+                <ClipboardList className="mt-1 shrink-0 text-brand" size={22} aria-hidden="true" />
+                <div>
+                  <h3 className="font-semibold">Toa thuốc</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">Xem tên thuốc, liều dùng và hướng dẫn của bác sĩ.</p>
+                </div>
+              </li>
+            </ul>
           </div>
-        </div>
+        </section>
 
-      </section>
-
-      {/* ========================================================= */}
-      {/* 3. CORE BENEFITS / BENTO GRID */}
-      {/* ========================================================= */}
-      <section id="tinh-nang" className="py-20 lg:py-28 bg-white border-t border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 inline-block px-3 py-1 rounded-full">
-              Tiện Ích Vượt Trội
-            </h2>
-            <h3 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              Tất Cả Thông Tin Nha Khoa Nằm Gọn Trong Tay Bạn
-            </h3>
-            <p className="text-base text-slate-600 leading-relaxed font-normal">
-              Được thiết kế tinh tế nhằm mang lại trải nghiệm khám chữa bệnh răng miệng minh bạch, chủ động và không còn cảm giác lo âu.
-            </p>
+        <section id="kich-hoat" aria-labelledby="activation-title" className="border-t border-slate-200">
+          <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+            <h2 id="activation-title" className="text-2xl font-semibold tracking-tight">Kích hoạt hồ sơ</h2>
+            <ol className="mt-6 grid list-decimal gap-5 pl-6 marker:font-semibold marker:text-brand md:grid-cols-3 md:gap-10">
+              {steps.map((step) => (
+                <li key={step.title} className="pl-1">
+                  <h3 className="font-semibold">{step.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{step.detail}</p>
+                </li>
+              ))}
+            </ol>
           </div>
+        </section>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-
-            {/* Card 2: Lịch hẹn & Nhắc hẹn tự động */}
-            <div className="p-7 rounded-3xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200/80 hover:border-teal-200 transition-all duration-300 space-y-4 group">
-              <div className="w-13 h-13 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-600/20 group-hover:scale-110 transition-transform">
-                <Calendar className="w-6 h-6" />
-              </div>
-              <h4 className="text-lg font-bold text-slate-900">
-                Lịch hẹn và đặt lịch khám
-              </h4>
-              <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Chọn bác sĩ, chọn giờ trống và theo dõi trạng thái xác nhận của phòng khám.
+        <section id="ho-tro" aria-labelledby="help-title" className="border-y border-slate-200 bg-slate-50">
+          <div className="mx-auto flex max-w-6xl items-start gap-4 px-5 py-8 sm:px-8">
+            <LifeBuoy size={22} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+            <div>
+              <h2 id="help-title" className="text-lg font-semibold">Cần hỗ trợ?</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                Liên hệ phòng khám đã cấp mã nếu mã hết hạn hoặc bạn cần thu hồi quyền truy cập. Hãy giữ mã riêng và đăng xuất khi dùng thiết bị chung.
               </p>
+              {SITE.hotline && <a className="mt-2 inline-block font-medium text-brand underline" href={`tel:${SITE.hotline}`}>{SITE.hotline}</a>}
             </div>
-
-            {/* Card 3: Đơn thuốc & Hướng dẫn y khoa */}
-            <div className="p-7 rounded-3xl bg-slate-50 hover:bg-purple-50/50 border border-slate-200/80 hover:border-purple-200 transition-all duration-300 space-y-4 group">
-              <div className="w-13 h-13 rounded-2xl bg-purple-600 text-white flex items-center justify-center shadow-md shadow-purple-600/20 group-hover:scale-110 transition-transform">
-                <FileText className="w-6 h-6" />
-              </div>
-              <h4 className="text-lg font-bold text-slate-900">
-                Toa thuốc đã phát hành
-              </h4>
-              <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Xem tên thuốc, liều dùng và hướng dẫn do bác sĩ ghi trên toa.
-              </p>
-            </div>
-
           </div>
+        </section>
+      </main>
 
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 4. 3-STEP EASY ONBOARDING */}
-      {/* ========================================================= */}
-      <section id="quy-trinh" className="py-20 lg:py-28 bg-slate-900 text-white relative overflow-hidden">
-        
-        {/* Glow */}
-        <div className="absolute top-1/2 -right-40 w-96 h-96 rounded-full bg-indigo-600/20 blur-3xl pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          
-          <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-400 bg-teal-950/60 border border-teal-800/60 px-3.5 py-1 rounded-full">
-              ĐƠN GIẢN & NHANH CHÓNG
-            </span>
-            <h3 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Kích hoạt hồ sơ
-            </h3>
-            <p className="text-sm sm:text-base text-slate-400 leading-relaxed font-normal">
-              Không cần đăng ký phức tạp hay ghi nhớ mật khẩu rườm rà.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            
-            {/* Step 1 */}
-            <div className="p-8 rounded-3xl bg-slate-800/60 border border-slate-700/70 relative space-y-4 backdrop-blur-md">
-              <span className="text-5xl font-black text-indigo-400/30">01</span>
-              <h4 className="text-xl font-bold text-white">Nhận mã từ phòng khám</h4>
-              <p className="text-sm text-slate-300 leading-relaxed font-normal">
-                Liên hệ nơi bạn đăng ký khám để xác minh danh tính và nhận mã kích hoạt.
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="p-8 rounded-3xl bg-slate-800/60 border border-slate-700/70 relative space-y-4 backdrop-blur-md">
-              <span className="text-5xl font-black text-purple-400/30">02</span>
-              <h4 className="text-xl font-bold text-white">Dùng mã một lần</h4>
-              <p className="text-sm text-slate-300 leading-relaxed font-normal">
-                Mở liên kết hoặc nhập mã trong vòng 15 phút kể từ lúc được cấp.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="p-8 rounded-3xl bg-slate-800/60 border border-slate-700/70 relative space-y-4 backdrop-blur-md">
-              <span className="text-5xl font-black text-teal-400/30">03</span>
-              <h4 className="text-xl font-bold text-white">Theo dõi hồ sơ ngay</h4>
-              <p className="text-sm text-slate-300 leading-relaxed font-normal">
-                Xem lịch hẹn, toa thuốc và gửi yêu cầu đặt lịch mới.
-              </p>
-            </div>
-
-          </div>
-
-          <div className="text-center mt-12">
-            <Link
-              href="/portal/activate"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl font-bold text-base text-slate-900 bg-white hover:bg-slate-100 shadow-xl transition-all cursor-pointer"
-            >
-              <span>Nhập mã kích hoạt</span>
-              <ArrowRight className="w-5 h-5 text-indigo-600" />
-            </Link>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 5. SECURITY & COMPLIANCE SECTION */}
-      {/* ========================================================= */}
-      <section id="bao-mat" className="py-20 bg-white border-t border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-900 text-white p-8 sm:p-12 lg:p-16 relative overflow-hidden">
-            
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-              <div className="lg:col-span-8 space-y-4 text-center lg:text-left">
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold border border-teal-500/30">
-                  <ShieldCheck className="w-4 h-4 text-teal-400" />
-                  BẢO VỆ DỮ LIỆU Y TẾ
-                </span>
-                <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
-                  Truy cập theo hồ sơ được cấp
-                </h3>
-                <p className="text-sm sm:text-base text-indigo-200 leading-relaxed max-w-2xl font-normal">
-                  Mã kích hoạt mở một hồ sơ tại chi nhánh đã cấp mã. Hãy giữ mã riêng và đăng xuất khi dùng thiết bị chung.
-                </p>
-              </div>
-
-              <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 justify-center">
-                <Link
-                  href="/portal/login"
-                  className="px-6 py-3.5 rounded-xl font-bold text-sm text-center text-slate-900 bg-white hover:bg-slate-100 shadow-lg transition"
-                >
-                  Đăng nhập bảo mật
-                </Link>
-                <Link
-                  href="/privacy"
-                  className="px-6 py-3.5 rounded-xl font-semibold text-sm text-center text-indigo-200 hover:text-white border border-indigo-700/80 hover:bg-white/10 transition"
-                >
-                  Chính sách quyền riêng tư
-                </Link>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 6. CALL TO ACTION & SUPPORT HOTLINE */}
-      {/* ========================================================= */}
-      <section id="hotline" className="py-16 bg-slate-50 border-t border-slate-200/80">
-        <div className="max-w-4xl mx-auto px-4 text-center space-y-6">
-          <div className="w-16 h-16 rounded-3xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-indigo-600/30">
-            <Headphones className="w-8 h-8" />
-          </div>
-          <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Cần hỗ trợ kích hoạt?
-          </h3>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal max-w-xl mx-auto">
-            Liên hệ nơi bạn đăng ký khám nếu mã đã hết hạn hoặc cần thu hồi quyền truy cập.
-          </p>
-
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/portal/login"
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-bold text-base text-slate-700 hover:text-indigo-600 bg-white border border-slate-200 hover:border-indigo-300 shadow-xs transition"
-            >
-              <span>Vào Sổ Khám Ngay</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 7. FOOTER */}
-      {/* ========================================================= */}
-      <footer className="bg-white border-t border-slate-200/80 py-10 text-xs sm:text-sm text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-900">{SITE.name}</span>
-            <span>&copy; {new Date().getFullYear()}. Nền tảng chăm sóc nụ cười số.</span>
-          </div>
-
-          <div className="flex items-center gap-6">
-            <Link href="/privacy" className="hover:text-indigo-600 transition">
-              Chính sách bảo mật
-            </Link>
-            <Link href="/terms" className="hover:text-indigo-600 transition">
-              Điều khoản sử dụng
-            </Link>
-            <Link href="/portal/login" className="font-semibold text-indigo-600 hover:underline">
-              Đăng nhập cổng bệnh nhân
-            </Link>
-          </div>
-        </div>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-slate-600 sm:px-8">
+        <span>{SITE.name}</span>
+        <Link href="/login" className="font-medium text-brand hover:underline">Đăng nhập nhân viên</Link>
       </footer>
-
     </div>
   );
 }

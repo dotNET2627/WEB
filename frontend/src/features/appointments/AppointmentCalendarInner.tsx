@@ -7,6 +7,7 @@ import {
   Views,
   type View,
   type CalendarProps,
+  type HeaderProps,
 } from "react-big-calendar";
 import withDragAndDrop, {
   type EventInteractionArgs,
@@ -77,6 +78,23 @@ export interface AppointmentCalendarInnerProps {
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
+function shortWeekday(date: Date) {
+  const weekday = getDay(date);
+  return weekday === 0 ? "CN" : `T${weekday + 1}`;
+}
+
+function WeekDayHeader({ date, label }: HeaderProps) {
+  return (
+    <>
+      <span aria-hidden="true" className="flex flex-col text-xs sm:hidden">
+        <span>{format(date, "d")}</span>
+        <span>{shortWeekday(date)}</span>
+      </span>
+      <span className="sr-only sm:not-sr-only">{label}</span>
+    </>
+  );
+}
+
 export function AppointmentCalendarInner({
   appointments,
   onDateRangeChange,
@@ -142,9 +160,9 @@ export function AppointmentCalendarInner({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="appointment-calendar flex min-w-0 flex-col gap-4">
       {/* Legend */}
-      <div className="flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-400">
+      <div className="flex flex-wrap gap-3 text-xs text-slate-600">
         {[
           { label: "Chờ xác nhận", color: "#f59e0b" },
           { label: "Đã xác nhận", color: "#3b82f6" },
@@ -181,7 +199,10 @@ export function AppointmentCalendarInner({
           timeslots={4}
           min={new Date(0, 0, 0, 7, 0)}
           max={new Date(0, 0, 0, 20, 0)}
+          components={{ week: { header: WeekDayHeader } }}
           formats={{
+            weekdayFormat: shortWeekday,
+            dayRangeHeaderFormat: ({ start, end }) => `${format(start, "dd/MM/yyyy")} – ${format(end, "dd/MM/yyyy")}`,
             timeGutterFormat: "HH:mm",
             eventTimeRangeFormat: ({ start, end }: { start: Date; end: Date }) =>
               `${format(start, "HH:mm")} – ${format(end, "HH:mm")}`,

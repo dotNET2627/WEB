@@ -74,7 +74,7 @@ export function DataTable<T>({
 
   return (
     <div className={clsx("w-full border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)]", className)}>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto focus-visible:outline-offset-[-2px]" role="region" aria-label="Bảng dữ liệu" tabIndex={0}>
         <table className="w-full text-left text-[var(--text-table)] border-collapse">
           <thead className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
             <tr>

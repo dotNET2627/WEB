@@ -98,7 +98,7 @@ export function PromotionTesterBox() {
                     onClick={() => handleToggleService(svc)}
                     className={`rounded-full px-2.5 py-1 text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
                       isSelected
-                        ? "bg-blue-600 text-white"
+                        ? "bg-brand text-white"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                     }`}
                   >
@@ -150,7 +150,7 @@ export function PromotionTesterBox() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-50 transition"
+              className="w-full rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow hover:bg-brand-hover disabled:opacity-50 transition"
             >
               {loading ? "Đang kiểm tra..." : "Kiểm Tra & Tính Giảm Giá"}
             </button>

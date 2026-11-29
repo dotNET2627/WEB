@@ -486,7 +486,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
             <span className="text-[var(--color-text)]">Đã nhổ (Gạch chéo)</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded-full bg-teal-600 flex items-center justify-center text-white text-[10px]">
+            <div className="w-4 h-4 rounded-full bg-brand flex items-center justify-center text-white text-[10px]">
               ●
             </div>
             <span className="text-[var(--color-text)]">Implant (Trụ titan)</span>

@@ -143,7 +143,7 @@ export default function ServicesPage() {
           <button
             type="button"
             onClick={handleOpenCreateService}
-            className="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition"
+            className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-hover transition"
           >
             + Thêm Dịch Vụ Mới
           </button>

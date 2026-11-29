@@ -20,11 +20,11 @@ export function DicomViewer({ image, transform }: { image: MedicalImage; transfo
   }, [image.url]);
 
   if (!result) return <p role="status" className="m-auto p-6">Đang tải phim DICOM…</p>;
-  if ("error" in result) return <p role="alert" className="m-auto max-w-lg p-6 text-center text-amber-200">{result.error}</p>;
+  if ("error" in result) return <p role="alert" className="m-auto max-w-lg p-6 text-center text-amber-900">{result.error}</p>;
   return <DicomFrames data={result.data} title={image.title} transform={transform} />;
 }
 
-const control = "rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-white focus-visible:outline-2 focus-visible:outline-teal-300";
+const control = "min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900";
 
 function DicomFrames({ data, title, transform }: { data: NativeDicom; title: string; transform: CSSProperties }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -52,7 +52,7 @@ function DicomFrames({ data, title, transform }: { data: NativeDicom; title: str
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 overflow-auto p-4 [place-items:safe_center]">
+      <div className="grid min-h-0 flex-1 overflow-auto bg-slate-100 p-4 [place-items:safe_center]">
         <canvas
           ref={canvas}
           width={data.columns}
@@ -63,7 +63,7 @@ function DicomFrames({ data, title, transform }: { data: NativeDicom; title: str
           style={{ ...transform, aspectRatio: data.aspectRatio, width: `min(100%, ${65 * data.aspectRatio}vh)` }}
         />
       </div>
-      <div className="flex flex-wrap items-end gap-3 border-t border-slate-700 bg-slate-950 p-3 text-sm">
+      <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 bg-white p-3 text-sm">
         {data.frames > 1 && (
           <label className="flex flex-col gap-1">
             <span>Khung ảnh {frame + 1}/{data.frames}</span>

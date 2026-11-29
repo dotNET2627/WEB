@@ -86,7 +86,7 @@ export function OtpLinkForm() {
       )}
       <div className="flex flex-wrap gap-2">
         {phone && <button type="submit" disabled={busy || code.length !== 6}
-          className="min-h-11 rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900 disabled:opacity-60">
+          className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
           Xác nhận liên kết
         </button>}
         <button type="button" disabled={busy || retry > 0} onClick={sendCode}

@@ -35,14 +35,14 @@ function getActions(status: AppointmentStatus): ActionButton[] {
   if (status === "Pending") {
     actions.push({
       label: "Xác nhận",
-      color: "bg-blue-500 hover:bg-blue-600 text-white",
+      color: "bg-brand hover:bg-brand-hover text-white",
       action: receptionService.confirm,
     });
   }
   if (status === "Confirmed") {
     actions.push({
       label: "Check-in ✓",
-      color: "bg-teal-500 hover:bg-teal-600 text-white",
+      color: "bg-teal-500 hover:bg-brand-hover text-white",
       action: receptionService.checkIn,
     });
     actions.push({

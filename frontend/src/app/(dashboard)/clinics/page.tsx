@@ -254,7 +254,7 @@ export default function ClinicsPage() {
     return (
       <div className="space-y-6 max-w-[720px]">
         <div className="h-8 w-64 bg-slate-200 rounded animate-pulse" />
-        <div className="h-4 w-96 bg-slate-200 rounded animate-pulse" />
+        <div className="h-4 w-full max-w-96 bg-slate-200 rounded animate-pulse" />
         <div className="space-y-4 pt-4">
           <div className="h-10 bg-slate-200 rounded animate-pulse" />
           <div className="h-10 bg-slate-200 rounded animate-pulse" />
@@ -528,7 +528,7 @@ export default function ClinicsPage() {
         </div>
 
         {/* Sticky Bottom Action Bar as per ADMIN_UI_RULES.md mục 5 */}
-        <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-3 shadow-[var(--shadow-overlay)]">
+        <div className="fixed bottom-0 left-0 right-0 lg:left-60 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-3 shadow-[var(--shadow-overlay)]">
           <div className="max-w-7xl mx-auto flex items-center justify-between">
             <div className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
               {isDirty ? (

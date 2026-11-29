@@ -633,24 +633,24 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
       {lightboxImage && (
         <div role="dialog" aria-modal="true" aria-label={lightboxImage.title}
           onKeyDown={(event) => { if (event.key === "Escape") setLightboxImage(null); }}
-          className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 text-white">
+          className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900">
           {/* Lightbox Toolbar */}
-          <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-900/80">
+          <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-3 border-b border-slate-200 bg-white">
             <div>
-              <h3 className="text-[16px] font-semibold text-white">
+              <h3 className="text-[16px] font-semibold text-slate-900">
                 {lightboxImage.title}
               </h3>
-              <p className="text-[12px] text-slate-400">
+              <p className="text-[12px] text-slate-600">
                 Chụp ngày: {formatDate(lightboxImage.capturedAt ?? "")} • {lightboxImage.toothNumber ? `Răng: ${lightboxImage.toothNumber}` : "Toàn hàm"}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setZoomLevel((prev) => Math.min(prev + 0.25, 3))}
                 title="Phóng to"
-                className="p-2 rounded bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                className="p-2 rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
               >
                 <ZoomIn className="w-4 h-4" />
               </button>
@@ -658,7 +658,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 type="button"
                 onClick={() => setZoomLevel((prev) => Math.max(prev - 0.25, 0.5))}
                 title="Thu nhỏ"
-                className="p-2 rounded bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                className="p-2 rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
               >
                 <ZoomOut className="w-4 h-4" />
               </button>
@@ -666,7 +666,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 type="button"
                 onClick={() => setRotation((prev) => (prev + 90) % 360)}
                 title="Xoay 90 độ"
-                className="p-2 rounded bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                className="p-2 rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
               >
                 <RotateCw className="w-4 h-4" />
               </button>
@@ -675,7 +675,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 onClick={() => setIsInverted((prev) => !prev)}
                 title="Đảo âm bản X-quang"
                 className={`p-2 rounded transition cursor-pointer ${
-                  isInverted ? "bg-amber-600 text-white" : "bg-slate-800 hover:bg-slate-700"
+                  isInverted ? "bg-amber-100 text-amber-900" : "bg-slate-100 hover:bg-slate-200"
                 }`}
               >
                 <SunMedium className="w-4 h-4" />
@@ -687,9 +687,9 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                   setRotation(0);
                   setIsInverted(false);
                 }}
-                className="px-2.5 py-1 text-[12px] rounded bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+                className="px-2.5 py-1 text-[12px] rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
               >
-                Reset
+                Đặt lại
               </button>
 
               <div className="h-6 w-px bg-slate-700 mx-1" />
@@ -699,7 +699,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 ref={closeLightboxRef}
                 onClick={() => setLightboxImage(null)}
                 aria-label="Đóng"
-                className="p-2 rounded bg-slate-800 hover:bg-red-700 transition cursor-pointer"
+                className="p-2 rounded bg-slate-100 hover:bg-red-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -730,24 +730,21 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
 
       {/* Side-by-Side Comparison Modal (Before vs After) */}
       {isComparing && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white">
+        <div className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900">
           {/* Comparison Topbar */}
-          <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-900">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-3 border-b border-slate-200 bg-white">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Columns className="w-5 h-5 text-[var(--color-primary)]" />
-              <h3 className="text-[16px] font-semibold text-white">
-                So sánh hình ảnh lâm sàng: Trước vs Sau điều trị
+              <h3 className="text-[16px] font-semibold text-slate-900">
+                So sánh ảnh trước và sau điều trị
               </h3>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="text-[12px] text-slate-400">
-                Đối chiếu kết quả nắn chỉnh, trám răng hoặc cấy ghép Implant
-              </span>
               <button
                 type="button"
                 onClick={() => setIsComparing(false)}
-                className="px-3 py-1 text-[12px] rounded bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                className="px-3 py-1 text-[12px] rounded bg-slate-100 hover:bg-slate-200 text-slate-900 cursor-pointer"
               >
                 Đóng so sánh
               </button>
@@ -755,15 +752,15 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
           </div>
 
           {/* Split Screen 50/50 */}
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800 overflow-hidden">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 overflow-y-auto">
             {/* Panel 1: Trước điều trị (Before) */}
-            <div className="flex flex-col p-4 bg-slate-950/60">
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded bg-red-600 text-white text-[12px] font-bold">
-                    TRƯỚC CAN THIỆP (BEFORE)
+            <div className="flex flex-col p-4 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-200">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded bg-slate-100 text-slate-800 text-[12px] font-semibold">
+                    Trước điều trị
                   </span>
-                  <span className="text-[13px] font-medium text-slate-300">
+                  <span className="text-[13px] font-medium text-slate-700">
                     {beforeImage?.title || "Chưa chọn ảnh"}
                   </span>
                 </div>
@@ -776,7 +773,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     const found = images.find((img) => img.id === e.target.value);
                     if (found) setBeforeImage(found);
                   }}
-                  className="px-2 py-1 text-[12px] bg-slate-800 text-white border border-slate-700 rounded cursor-pointer"
+                  className="px-2 py-1 max-w-full text-[12px] bg-white text-slate-900 border border-slate-300 rounded cursor-pointer"
                 >
                   <option value="">-- Đổi ảnh Trước --</option>
                   {images.map((img) => (
@@ -787,7 +784,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 </select>
               </div>
 
-              <div className="flex-1 relative flex items-center justify-center bg-black/40 rounded border border-slate-800 overflow-hidden">
+              <div className="flex-1 relative flex items-center justify-center bg-slate-100 rounded border border-slate-200 overflow-hidden">
                 {beforeImage ? (
                   <div className="relative w-full h-full min-h-[300px]">
                     <MedicalImagePreview image={beforeImage} className="w-full h-full object-contain" />
@@ -798,7 +795,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
               </div>
 
               {beforeImage && (
-                <div className="mt-2 text-[12px] text-slate-400 flex items-center justify-between">
+                <div className="mt-2 text-[12px] text-slate-600 flex items-center justify-between">
                   <span>Chụp ngày: {formatDate(beforeImage.capturedAt ?? "")}</span>
                   <span>{beforeImage.notes || "Không có ghi chú"}</span>
                 </div>
@@ -806,13 +803,13 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
             </div>
 
             {/* Panel 2: Sau điều trị (After) */}
-            <div className="flex flex-col p-4 bg-slate-950/60">
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[12px] font-bold">
-                    SAU CAN THIỆP (AFTER)
+            <div className="flex flex-col p-4 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-200">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded bg-brand-soft text-brand text-[12px] font-semibold">
+                    Sau điều trị
                   </span>
-                  <span className="text-[13px] font-medium text-slate-300">
+                  <span className="text-[13px] font-medium text-slate-700">
                     {afterImage?.title || "Chưa chọn ảnh"}
                   </span>
                 </div>
@@ -825,7 +822,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     const found = images.find((img) => img.id === e.target.value);
                     if (found) setAfterImage(found);
                   }}
-                  className="px-2 py-1 text-[12px] bg-slate-800 text-white border border-slate-700 rounded cursor-pointer"
+                  className="px-2 py-1 max-w-full text-[12px] bg-white text-slate-900 border border-slate-300 rounded cursor-pointer"
                 >
                   <option value="">-- Đổi ảnh Sau --</option>
                   {images.map((img) => (
@@ -836,7 +833,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 </select>
               </div>
 
-              <div className="flex-1 relative flex items-center justify-center bg-black/40 rounded border border-slate-800 overflow-hidden">
+              <div className="flex-1 relative flex items-center justify-center bg-slate-100 rounded border border-slate-200 overflow-hidden">
                 {afterImage ? (
                   <div className="relative w-full h-full min-h-[300px]">
                     <MedicalImagePreview image={afterImage} className="w-full h-full object-contain" />
@@ -847,7 +844,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
               </div>
 
               {afterImage && (
-                <div className="mt-2 text-[12px] text-slate-400 flex items-center justify-between">
+                <div className="mt-2 text-[12px] text-slate-600 flex items-center justify-between">
                   <span>Chụp ngày: {formatDate(afterImage.capturedAt ?? "")}</span>
                   <span>{afterImage.notes || "Không có ghi chú"}</span>
                 </div>

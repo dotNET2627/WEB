@@ -68,8 +68,8 @@ export function StaffUsers() {
         <h1 className="text-2xl font-semibold">Tài khoản nhân sự</h1>
         {lookups && !edit && <button type="button" className={adminPrimary} onClick={() => setEdit({ action: "create" })}>Tạo tài khoản</button>}
       </header>
-      {lookupsError && <p role="alert" className="text-red-300">{lookupsError}</p>}
-      {notice && <p role="status" className="text-emerald-300">{notice}</p>}
+      {lookupsError && <p role="alert" className="text-red-800">{lookupsError}</p>}
+      {notice && <p role="status" className="text-emerald-800">{notice}</p>}
       {edit && lookups && (edit.action === "assign" || edit.action === "create") && (
         <StaffAssignmentForm
           user={edit.action === "assign" ? edit.user : undefined}
@@ -110,20 +110,20 @@ export function StaffUsers() {
             </label>
             <button type="submit" className={adminButton}>Lọc</button>
           </form>
-          {error && <p role="alert" className="text-red-300">{error} <button type="button" className="underline" onClick={() => reload()}>Thử lại</button></p>}
+          {error && <p role="alert" className="text-red-800">{error} <button type="button" className="underline" onClick={() => reload()}>Thử lại</button></p>}
           {!result && !error && <p role="status">Đang tải tài khoản…</p>}
           {result && (
             <section className={`${adminPanel} space-y-4`}>
-              {result.items.length === 0 && <p className="text-sm text-slate-300">Không tìm thấy tài khoản.</p>}
-              <ul className="divide-y divide-slate-700">
+              {result.items.length === 0 && <p className="text-sm text-slate-800">Không tìm thấy tài khoản.</p>}
+              <ul className="divide-y divide-slate-200">
                 {result.items.map((user) => (
                   <li key={user.id} className="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0">
                     <div className="min-w-0 space-y-1">
                       <p className="font-semibold">{user.fullName}</p>
-                      <p className="break-words text-sm text-slate-300">{user.email}</p>
-                      <p className={`text-sm ${user.isActive ? "text-emerald-300" : "text-red-300"}`}>{user.isActive ? "Hoạt động" : "Đã vô hiệu hóa"}</p>
-                      {user.lockoutEnd && new Date(user.lockoutEnd) > new Date() && <p className="text-sm text-amber-300">Tạm khóa đến {formatDateTime(user.lockoutEnd)}</p>}
-                      <ul className="text-sm text-slate-300">
+                      <p className="break-words text-sm text-slate-800">{user.email}</p>
+                      <p className={`text-sm ${user.isActive ? "text-emerald-800" : "text-red-800"}`}>{user.isActive ? "Hoạt động" : "Đã vô hiệu hóa"}</p>
+                      {user.lockoutEnd && new Date(user.lockoutEnd) > new Date() && <p className="text-sm text-amber-800">Tạm khóa đến {formatDateTime(user.lockoutEnd)}</p>}
+                      <ul className="text-sm text-slate-800">
                         {user.assignments.map((item) => (
                           <li key={`${item.roleId}-${item.clinicId}`}>
                             {lookups?.roles.find((role) => role.id === item.roleId)?.name ?? item.roleId}
@@ -188,9 +188,9 @@ function AccountStatusForm({ action, user, onClose, onSaved }: {
       <fieldset className="space-y-4" disabled={saving}>
         <legend className="mb-2 text-lg font-semibold">{title}</legend>
         <p>{user.fullName} · {user.email}</p>
-        {action === "status" && user.isActive && <p className="text-sm text-amber-300">Các phiên đang hoạt động của tài khoản sẽ mất hiệu lực.</p>}
+        {action === "status" && user.isActive && <p className="text-sm text-amber-800">Các phiên đang hoạt động của tài khoản sẽ mất hiệu lực.</p>}
         <AdminConfirmationFields />
-        {error && <p role="alert" className="text-red-300">{error}</p>}
+        {error && <p role="alert" className="text-red-800">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={adminPrimary}>{saving ? "Đang cập nhật…" : title}</button>
           <button type="button" className={adminButton} onClick={onClose}>Quay lại</button>

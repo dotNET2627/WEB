@@ -83,12 +83,9 @@ function OverviewData({ admin }: { admin: boolean }) {
   const current = result?.date === date ? result : undefined;
   const branches = current?.branches.filter((branch) => !clinic || branch.clinicId === clinic) ?? [];
   const sum = (value: (branch: BranchOverview) => number) => branches.reduce((total, branch) => total + value(branch), 0);
-  const panel = clsx("rounded-xl border p-4", admin
-    ? "border-slate-700 bg-slate-900" : "border-[var(--color-border)] bg-[var(--color-surface)]");
-  const muted = admin ? "text-slate-300" : "text-[var(--color-text-muted)]";
-  const field = clsx("rounded-lg border px-3 py-2 text-sm focus-visible:outline-2", admin
-    ? "border-slate-600 bg-slate-950 text-white [color-scheme:dark]"
-    : "border-[var(--color-border)] bg-[var(--color-surface)]");
+  const panel = "rounded-xl border border-slate-200 bg-white p-4";
+  const muted = "text-slate-600";
+  const field = "ui-field min-w-0";
 
   return (
     <div className="space-y-4">
@@ -116,7 +113,7 @@ function OverviewData({ admin }: { admin: boolean }) {
         </div>
         <div className={clsx("flex flex-wrap items-center gap-3 text-sm", muted)}>
           {current && <span>Cập nhật {formatDateTime(current.updatedAt)}</span>}
-          <button type="button" className={field} disabled={refreshing} onClick={() => {
+          <button type="button" className="ui-button" disabled={refreshing} onClick={() => {
             setRefreshing(true);
             setRevision((value) => value + 1);
           }}>
@@ -124,7 +121,7 @@ function OverviewData({ admin }: { admin: boolean }) {
           </button>
         </div>
       </div>
-      {error && <p className={admin ? "text-red-300" : "text-red-700"} role="alert">{error}</p>}
+      {error && <p className="text-red-800" role="alert">{error}</p>}
       {!current && !error && <p role="status">Đang tải báo cáo vận hành…</p>}
       {current && branches.length === 0 && <p className={panel}>Chưa có chi nhánh trong báo cáo.</p>}
       {current && branches.length > 0 && (
@@ -168,7 +165,7 @@ function OverviewData({ admin }: { admin: boolean }) {
                     <th scope="col" className="pl-3 text-right">Lô sắp hết hạn</th>
                   </tr>
                 </thead>
-                <tbody className={clsx("divide-y tabular-nums", admin ? "divide-slate-700" : "divide-[var(--color-border)]")}>
+                <tbody className="divide-y divide-slate-200 tabular-nums">
                   {branches.map((branch) => {
                     const count = appointmentCount(branch);
                     return (

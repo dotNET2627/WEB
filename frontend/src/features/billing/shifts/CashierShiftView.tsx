@@ -146,7 +146,7 @@ export function CashierShiftView({
         {!currentShift && !loading && (
           <button
             onClick={() => setShowOpenModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-hover transition-colors"
           >
             <span>▶</span> Mở ca làm việc mới
           </button>
@@ -180,7 +180,7 @@ export function CashierShiftView({
         /* ACTIVE SHIFT RECONCILIATION PANEL */
         <div className="rounded-2xl border-2 border-blue-300 bg-white shadow-md overflow-hidden">
           {/* Header of Active Shift */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-blue-100 bg-linear-to-r from-blue-700 to-indigo-800 px-6 py-4 text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-blue-100 bg-brand px-6 py-4 text-white">
             <div>
               <div className="flex items-center gap-2">
                 <span className="inline-block h-3 w-3 rounded-full bg-emerald-400 animate-pulse" />
@@ -390,7 +390,7 @@ export function CashierShiftView({
           </p>
           <button
             onClick={() => setShowOpenModal(true)}
-            className="mt-2 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-blue-700 transition-colors"
+            className="mt-2 inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-hover transition-colors"
           >
             <span>▶</span> Mở ca làm việc mới ngay
           </button>
@@ -491,7 +491,7 @@ export function CashierShiftView({
       {showOpenModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-gray-100 bg-linear-to-r from-blue-700 to-indigo-800 px-6 py-4 text-white">
+            <div className="flex items-center justify-between border-b border-gray-100 bg-brand px-6 py-4 text-white">
               <h2 className="text-base font-bold">Mở ca làm việc mới</h2>
               <button
                 onClick={() => setShowOpenModal(false)}
@@ -565,7 +565,7 @@ export function CashierShiftView({
                 <button
                   type="submit"
                   disabled={submittingOpen}
-                  className="flex-1 rounded-xl bg-blue-600 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-brand py-2 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50"
                 >
                   {submittingOpen ? "Đang mở..." : "Xác nhận mở ca"}
                 </button>

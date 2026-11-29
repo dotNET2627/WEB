@@ -142,7 +142,7 @@ export function CreateInsuranceClaimModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl flex flex-col my-auto max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 bg-linear-to-r from-blue-700 to-indigo-800 px-6 py-4 text-white">
+        <div className="flex items-center justify-between border-b border-gray-100 bg-brand px-6 py-4 text-white">
           <div className="flex items-center gap-2">
             <span className="text-xl">📋</span>
             <h2 className="text-lg font-bold">
@@ -434,7 +434,7 @@ export function CreateInsuranceClaimModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50"
             >
               {loading ? "Đang tạo hồ sơ..." : "Tạo hồ sơ bảo hiểm"}
             </button>

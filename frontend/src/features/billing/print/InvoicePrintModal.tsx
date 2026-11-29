@@ -60,7 +60,7 @@ export function InvoicePrintModal({
                 onClick={() => setFormat("thermal")}
                 className={`rounded-md px-3 py-1.5 transition-colors ${
                   format === "thermal"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "text-gray-600 hover:text-gray-900"
                 }`}
               >
@@ -71,7 +71,7 @@ export function InvoicePrintModal({
                 onClick={() => setFormat("a4")}
                 className={`rounded-md px-3 py-1.5 transition-colors ${
                   format === "a4"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "text-gray-600 hover:text-gray-900"
                 }`}
               >
@@ -84,7 +84,7 @@ export function InvoicePrintModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white hover:bg-brand-hover shadow-xs transition-colors"
             >
               <span>🖨️</span> In ngay
             </button>

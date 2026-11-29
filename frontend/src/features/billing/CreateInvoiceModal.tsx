@@ -403,7 +403,7 @@ export function CreateInvoiceModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="flex-1 rounded-lg bg-brand py-2 text-sm font-medium text-white hover:bg-brand-hover transition-colors disabled:opacity-50"
             >
               {loading ? "Đang tạo..." : "Tạo hóa đơn"}
             </button>

@@ -240,12 +240,14 @@ Trong Rider, mở `DentalManagement.sln` rồi chuyển cửa sổ Explorer sang
 
 ## 7. Cấu hình và chạy local
 
-1. Bật MongoDB replica set và Redis.
-2. Đặt chuỗi kết nối, khóa ký JWT và origin giao diện bằng biến môi trường hoặc User Secrets. Xem `.env.example`.
-3. Chạy `dotnet restore DentalManagement.sln` và `dotnet run --project src/DentalManagement.Api`.
+1. Bật MongoDB replica set có primary và Redis. Cấu hình Development kết nối Redis tại `127.0.0.1:6379` theo mặc định.
+2. Đặt `MongoDb__ConnectionString` và `MongoDb__DatabaseName` cho MongoDB đang chạy. Đặt `Redis__ConnectionString` nếu Redis dùng địa chỉ khác hoặc yêu cầu mật khẩu. Các biến này có thể đặt trong `.env` ở thư mục gốc dự án. Cấu hình khóa ký JWT và origin giao diện qua biến môi trường hoặc User Secrets.
+3. Chạy `dotnet restore DentalManagement.sln` rồi chạy `dotnet run --project src/DentalManagement.Api --launch-profile http`. Trong Rider, chọn profile `http` của `DentalManagement.Api`. Kiểm tra `http://localhost:5260/health/live` để xác nhận API đã khởi động và `http://localhost:5260/health` để xác nhận MongoDB và Redis sẵn sàng.
 4. Copy `frontend/.env.example` thành `frontend/.env.local` và trỏ `NEXT_PUBLIC_API_BASE_URL` tới địa chỉ API.
 5. Chạy `npm.cmd ci` và `npm.cmd run dev` trong thư mục `frontend` trên Windows.
 6. Mở `http://localhost:3000`. Dùng `/login` cho nhân viên và `/admin/login` cho SuperAdmin.
+
+Nếu build báo `MSB3027` hoặc `MSB3021` và log ghi DLL đang bị khóa bởi `DentalManagement.Api`, hãy dừng phiên API cũ bằng `Ctrl+C` trong terminal hoặc nút **Stop** trong Rider. Giữ một phiên API local và chạy lại lệnh ở bước 3.
 
 ## 8. Kiểm thử nên có
 

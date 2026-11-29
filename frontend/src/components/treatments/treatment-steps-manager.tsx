@@ -168,7 +168,7 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 onClick={() => setViewMode("kanban")}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                   viewMode === "kanban"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -179,7 +179,7 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 onClick={() => setViewMode("timeline")}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                   viewMode === "timeline"
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -193,7 +193,7 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 setEditingStep(null);
                 setIsModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover transition"
             >
               <Plus className="h-4 w-4" />
               Thêm Giai Đoạn

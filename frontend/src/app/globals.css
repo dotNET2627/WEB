@@ -1,85 +1,132 @@
-@import "react-big-calendar/lib/css/react-big-calendar.css";
+﻿@import "react-big-calendar/lib/css/react-big-calendar.css";
 @import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 @import "../styles/tokens.css";
 @import "tailwindcss";
 
-:root {
-  /* GEMINI.md & ADMIN_UI_RULES.md Design Tokens */
-  --color-bg: #F6F7F8;
-  --color-surface: #FFFFFF;
-  --color-text: #1B2430;
-  --color-text-muted: #4B5563;
-  --color-primary: #0E6B6B;
-  --color-primary-hover: #0A5353;
-  --color-primary-contrast: #FFFFFF;
-  --color-border: #D9DEE3;
-  --color-border-input: #6B7280;
-  --color-danger: #B42318;
-  --color-focus: #1D4ED8;
-
-  --radius: 8px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 16px;
-  --space-4: 24px;
-  --space-5: 40px;
-  --space-6: 64px;
-
-  --font-body: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --text-xs: 0.8125rem;
-  --text-table: 0.875rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-h1: 1.75rem;
-
-  /* ADMIN_UI_RULES.md: Status tokens */
-  --status-neutral-bg: #EBEEF0;
-  --status-neutral-fg: #3D4A4D;
-  --status-info-bg: #E6EEF8;
-  --status-info-fg: #1D4E89;
-  --status-success-bg: #E3F1E8;
-  --status-success-fg: #1B6B3A;
-  --status-warning-bg: #FBF0D9;
-  --status-warning-fg: #7A4B00;
-  --status-danger-bg: #FBE4E1;
-  --status-danger-fg: #9C1C12;
-
-  --sidebar-w: 240px;
-  --sidebar-w-collapsed: 64px;
-  --topbar-h: 56px;
-  --row-h: 48px;
-  --row-h-compact: 36px;
-  --shadow-overlay: 0 8px 24px rgb(20 33 43 / 0.16);
-
-  /* Fallback aliases for standard tailwind variables */
-  --background: #F6F7F8;
-  --foreground: #1B2430;
-  --muted: #4B5563;
-  --surface: #FFFFFF;
-  --border: #D9DEE3;
-  --primary: #0E6B6B;
-  --primary-foreground: #FFFFFF;
+@theme inline {
+  --color-brand: var(--color-primary);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-soft: var(--color-primary-soft);
 }
 
-* {
-  box-sizing: border-box;
+@layer base {
+  body {
+    min-height: 100vh;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body, system-ui, sans-serif);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-primary-soft);
+    color: var(--color-text);
+  }
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: var(--color-bg);
+@layer components {
+  .ui-button,
+  .ui-button-primary {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    padding: 0.625rem 1rem;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms, border-color 150ms, color 150ms;
+  }
+
+  .ui-button:hover {
+    background-color: var(--color-surface-muted);
+  }
+
+  .ui-button-primary {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-primary-contrast);
+  }
+
+  .ui-button-primary:hover {
+    border-color: var(--color-primary-hover);
+    background-color: var(--color-primary-hover);
+  }
+
+  .ui-button:disabled,
+  .ui-button-primary:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .ui-field {
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--color-border-input);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    padding: 0.625rem 0.75rem;
+    color: var(--color-text);
+    font-size: 1rem;
+  }
+}
+
+.appointment-calendar .rbc-toolbar {
+  gap: 0.625rem;
+}
+
+.appointment-calendar .rbc-toolbar button {
+  min-height: 2.5rem;
+  border-color: var(--color-border-input);
+  background: var(--color-surface);
   color: var(--color-text);
-  font-family: var(--font-body, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.appointment-calendar .rbc-toolbar button:hover {
+  background: var(--color-surface-muted);
 }
 
-button,
-input {
-  font: inherit;
+.appointment-calendar .rbc-toolbar button.rbc-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  box-shadow: none;
+}
+
+@media (max-width: 40rem) {
+  .appointment-calendar .rbc-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .appointment-calendar .rbc-toolbar-label {
+    order: -1;
+    padding: 0;
+    text-align: left;
+  }
+
+  .appointment-calendar .rbc-toolbar .rbc-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .appointment-calendar .rbc-time-header-cell:not(.rbc-time-header-cell-single-day) {
+    min-height: 2.375rem;
+  }
+
+  .appointment-calendar .rbc-toolbar button {
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
+  }
 }
