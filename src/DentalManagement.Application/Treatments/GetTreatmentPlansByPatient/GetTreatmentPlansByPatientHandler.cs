@@ -21,20 +21,7 @@ public sealed class GetTreatmentPlansByPatientHandler
     {
         var plans = await _treatmentPlans.GetByPatientIdAsync(query.ClinicId, query.PatientId, cancellationToken);
 
-        var dtos = plans.Select(p => new TreatmentPlanDto(
-            p.Id,
-            p.PatientId,
-            p.ClinicId,
-            p.DoctorId,
-            p.Name,
-            p.EstimatedCost,
-            p.StartDate,
-            p.EndDate,
-            p.Status,
-            p.Notes,
-            p.CreatedAt,
-            p.UpdatedAt
-        )).ToList();
+        var dtos = plans.Select(TreatmentPlanDto.FromDomain).ToList();
 
         return Result<IReadOnlyList<TreatmentPlanDto>>.Success(dtos);
     }

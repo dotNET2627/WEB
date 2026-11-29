@@ -22,7 +22,8 @@ public sealed record InvoiceDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<InvoiceLineDto> Lines,
-    IReadOnlyList<PaymentDto> Payments);
+    IReadOnlyList<PaymentDto> Payments,
+    string? AppliedPromoCode = null);
 
 public sealed record InvoiceLineDto(
     string Description,
@@ -38,4 +39,6 @@ public sealed record PaymentDto(
     DateTimeOffset PaidAt,
     string? Reference,
     string? Note = null,
-    Guid? Id = null);
+    Guid? Id = null,
+    Guid? RefundedPaymentId = null,
+    Guid? RefundedBy = null);

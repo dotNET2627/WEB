@@ -122,7 +122,7 @@ WEB/
 │   │   ├── Catalog/                            # Record: ServiceCatalogItem
 │   │   ├── Identity/                           # Record: RoleAssignment
 │   │   ├── Treatments/                         # Enum: TreatmentPlanStatus
-│   │   ├── Prescriptions/                      # Enum: PrescriptionStatus
+│   │   ├── Prescriptions/                      # Đơn thuốc và vòng đời đơn
 │   │   ├── Insurance/                          # Enum: InsuranceClaimStatus
 │   │   └── Auditing/                           # Enum: AuditAction
 │   │
@@ -291,7 +291,7 @@ Value Object/Record: `{ Id, Code, Name, UnitPrice, IsActive }`
 | `AppointmentStatus` | Pending, Confirmed, Completed, Cancelled, NoShow | Appointment |
 | `InvoiceStatus` | Unpaid, PartiallyPaid, Paid, Cancelled | Invoice |
 | `TreatmentPlanStatus` | InProgress, Completed, Paused, Cancelled | TreatmentPlan |
-| `PrescriptionStatus` | Draft, Issued, Cancelled | Prescription |
+| `PrescriptionStatus` | Draft, Issued, Cancelled, Dispensed | Prescription |
 | `InsuranceClaimStatus` | Processing, Approved, Rejected, Paid | InsuranceClaim |
 | `AuditAction` | Create, Update, Delete, View, SignIn, SignOut, Export | AuditLog |
 
@@ -303,6 +303,7 @@ Quản lý tập trung tại `CollectionNames.cs` và khởi tạo tự động 
 users                 — Tài khoản người dùng
 roles                 — Vai trò hệ thống
 refresh_tokens        — Phiên đăng nhập (TTL Index tự hủy)
+patientPortalAccess   — Mã kích hoạt và phiên cổng bệnh nhân, lưu giá trị băm
 clinics               — Phòng khám / Chi nhánh
 doctors               — Hồ sơ bác sĩ (kèm lịch trực tuần hoàn)
 patients              — Hồ sơ bệnh nhân (có embedded medicalHistory)
@@ -360,7 +361,7 @@ erDiagram
 ### 4.2 Nhóm theo Actor
 
 > [!NOTE]
-> Tầng API hiện tại đang trong giai đoạn scaffold. Các endpoint sau được suy luận từ Frontend services, Use Case Commands, Repository interfaces và SQL schema tham chiếu. Authentication chưa được kích hoạt.
+> Các bảng use case mô tả phạm vi thiết kế. JWT và phân quyền API đã hoạt động. Các hạng mục đang dùng được được ghi trong bảng trạng thái cuối tài liệu.
 
 ---
 
@@ -388,7 +389,8 @@ erDiagram
 | Cập nhật hồ sơ bệnh nhân | `PUT /api/v1/patients/{id}` | Cập nhật thông tin liên hệ |
 | Thêm tiền sử bệnh lý | `POST /api/v1/patients/{id}/medical-history` | Thêm item vào embedded collection |
 | Tạo phác đồ điều trị | `POST /api/v1/treatment-plans` | Lập kế hoạch điều trị dài hạn |
-| Kê đơn thuốc | `POST /api/v1/prescriptions` | Tạo đơn thuốc (Draft → Issued) |
+| Kê đơn thuốc | `POST /api/v1/patients/{patientId}/prescriptions` | Lưu nháp. Bác sĩ có thể sửa nháp và phát hành qua `POST /{id}/issue`. |
+| Cấp phát thuốc | `POST /api/v1/patients/{patientId}/prescriptions/{id}/dispense` | Cấp phát đơn đã phát hành bằng FEFO trong một giao dịch MongoDB. |
 | Upload ảnh y tế | `POST /api/v1/medical-images` | Upload X-Quang, ảnh chụp |
 | Nhập vật tư đã dùng | `POST /api/v1/inventory/consume` | Trừ tồn kho lô hàng FEFO |
 
@@ -505,21 +507,60 @@ CreateAppointmentHandler.Handle(CreateAppointmentCommand)
 
 ## Chạy bản production
 
-- Dùng `docker compose -f docker-compose.yml up --build` để khởi động API, MongoDB replica set và Redis với cấu hình production. Cấu hình `FRONTEND_ORIGIN` và `NEXT_PUBLIC_API_BASE_URL` theo các URL HTTPS thực tế khi chạy frontend và API sau proxy.
+- Dùng cấu hình production có Caddy để chạy Next.js, ASP.NET API, MongoDB và Redis cùng một địa chỉ HTTPS. [Hướng dẫn triển khai và nghiệm thu production](docs/PRODUCTION_DEPLOYMENT.md)
+- Với hạ tầng có proxy và frontend riêng, `docker compose -f docker-compose.yml up --build` khởi động API, MongoDB replica set và Redis. Cấu hình `FRONTEND_ORIGIN` và `NEXT_PUBLIC_API_BASE_URL` theo các URL HTTPS của hệ thống.
 - Đặt mật khẩu riêng cho MongoDB và Redis cùng khóa ký JWT ngẫu nhiên tối thiểu 32 byte. Đặt `BOOTSTRAP_ADMIN_EMAIL` và `BOOTSTRAP_ADMIN_PASSWORD` để tạo quản trị viên đầu tiên. Sau khi đăng nhập và tạo chi nhánh từ màn hình **Chi nhánh**, gỡ hai biến bootstrap khỏi cấu hình. Nếu chuyển dữ liệu từ môi trường từng bật seed mẫu, hãy thu hồi tài khoản và phiên mẫu trước khi sử dụng.
-- API lưu tệp ảnh trong volume `medical_images`. Sao lưu volume này cùng dữ liệu MongoDB để khôi phục đầy đủ hồ sơ.
-- Bản production mở các màn hình nghiệp vụ đã kết nối API. Bàn khám, kê đơn, các màn hình quản trị mô phỏng và đăng nhập hoặc đặt lịch từ cổng bệnh nhân được giữ ở môi trường phát triển cho đến khi có tích hợp thật. Các màn hình đặt lịch tại quầy và tiếp đón dùng API.
+- API lưu tệp ảnh trong volume `medical_images`. Sao lưu volume này cùng dữ liệu MongoDB để khôi phục đầy đủ hồ sơ. [Hướng dẫn sao lưu và khôi phục](docs/BACKUP_AND_RECOVERY.md)
+- Bản production mở bàn khám, đơn thuốc, tổng quan chi nhánh, quản trị toàn chuỗi và cổng bệnh nhân. SuperAdmin vào **Quản trị nhân sự** để gán quyền theo chi nhánh, vô hiệu hóa tài khoản và tra nhật ký thay đổi. Khi Next.js gọi API qua địa chỉ nội bộ, cấu hình `PORTAL_API_BASE_URL` cho tiến trình Next.js. Đặt `PORTAL_ORIGIN` thành origin HTTPS công khai của Next.js nếu reverse proxy thay đổi origin mà Next.js nhận được.
+- Dùng `/health/live` để kiểm tra tiến trình API và `/health` để kiểm tra API đã kết nối Redis và primary của MongoDB replica set.
 
 ## Phụ lục: Trạng thái hiện tại & Roadmap kỹ thuật
 
 | Hạng mục | Trạng thái | Ghi chú |
 |---|---|---|
-| Domain Entities | ✅ Hoàn thiện | Đầy đủ business methods, Result pattern |
-| Application Commands (skeleton) | 🔄 Một phần | `CreatePatientHandler` hoàn chỉnh, các handler khác chỉ có Command record |
-| MongoDB Infrastructure | ✅ Hoàn thiện | Context, Repos (Patient full, Appointment partial), Transactions, Indexes |
-| API Endpoints | 🔄 Scaffold | Chỉ có `/health` và `/api/v1/` info endpoint |
-| Authentication/Authorization | ⏳ Chưa làm | Code comment sẵn, cần package + implementation |
-| File Storage | ⏳ Placeholder | `NotConfiguredFileStorage` throw `NotSupportedException` |
-| Frontend Pages | 🔄 Cấu trúc sẵn | Route groups và service files tạo sẵn, UI chưa implement |
-| Unit Tests | 🔄 Cấu trúc sẵn | 4 test projects tạo sẵn, chưa có test cases |
-| IInvoiceRepository implementation | ⏳ Chưa có | Interface có nhưng không thấy concrete implementation |
+| Nhân viên và chi nhánh | Có API và giao diện | Đăng nhập JWT, refresh token, đổi chi nhánh và CRUD chi nhánh. |
+| Hồ sơ và lịch hẹn | Có API và giao diện | Hồ sơ, sơ đồ răng, lịch sử khám, kiểm tra ca trực, tiếp đón, bàn khám và xem ảnh JPEG/PNG. Trình xem hỗ trợ phim DICOM Part 10 xám 8/16 bit không nén Little Endian, chuyển khung và chỉnh cửa sổ. |
+| Phác đồ | Có API và giao diện | Tạo, sửa nội dung, đổi trạng thái phác đồ và quản lý hạng mục theo bệnh nhân. |
+| Kê đơn | Có API và giao diện | Bác sĩ được phân công có thể lập nháp, phát hành, hủy và in đơn theo hồ sơ bệnh nhân. Tài khoản có quyền cấp phát xuất thuốc trong kho theo FEFO. Nếu bất kỳ dòng nào thiếu tồn, giao dịch hoàn tác toàn bộ. |
+| Quản trị nhân sự | Có API và giao diện | SuperAdmin quản lý tài khoản, vai trò tùy chỉnh, phân công chi nhánh và nhật ký thay đổi. Đổi quyền được áp dụng khi kiểm tra JWT. Vô hiệu hóa tài khoản thu hồi cả phiên truy cập và phiên làm mới. |
+| Kiểm toán | Có API và giao diện | Ghi nhận lượt mở chi tiết hồ sơ, đăng nhập thất bại và thao tác quản trị. SuperAdmin xem cảnh báo theo ngưỡng và xuất CSV sau khi nhập lại mật khẩu. |
+| Tổng quan vận hành | Có API và giao diện | Lịch hẹn, thực thu theo ngày giờ Việt Nam, công nợ và cảnh báo tồn kho hiện tại theo chi nhánh và toàn chuỗi. Màn hình làm mới sau mỗi phút khi đang mở. |
+| Cổng bệnh nhân | Có luồng kích hoạt, Google và OTP | Bệnh nhân dùng mã một lần để xem lịch hẹn, toa đã phát hành và gửi yêu cầu đặt lịch. Có thể đăng nhập Google hoặc bằng OTP sau khi cấu hình và liên kết. [Cấu hình OTP SMS](docs/PATIENT_OTP.md) |
+| Kho vật tư | Có API và giao diện | Quản lý nhà cung cấp theo chi nhánh, lập phiếu nhập/xuất nhiều dòng, xuất hủy theo lô, kiểm kê và điều chuyển. |
+| Thu ngân | Có đối soát theo chi nhánh | Hóa đơn, thanh toán, hoàn tiền, chốt ca, báo cáo và xử lý giao dịch VietQR. Kênh nhận sự kiện đã có API và chờ kết nối dịch vụ ngân hàng. [Hướng dẫn đối soát VietQR](docs/VIETQR_RECONCILIATION.md) |
+| Kiểm thử và vận hành | Một phần | Có test .NET, OTP, DICOM, Playwright, luồng tích hợp trên MongoDB/Redis và endpoint health check. Đã diễn tập phục hồi dữ liệu tổng hợp, index và tệp DICOM trên môi trường cách ly. Còn cần xác minh trên máy chủ cuối và di trú dữ liệu cũ nếu có. |
+
+Phim DICOM dùng mã hóa nén, ảnh màu hoặc thông số hiển thị riêng theo từng khung vẫn cần trình xem chuyên dụng. [DICOM PS3.10](https://dicom.nema.org/medical/dicom/2025e/output/html/part10.html), [DICOM PS3.5](https://dicom.nema.org/medical/dicom/2026a/output/html/part05.html), [DICOM PS3.3 VOI LUT](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_c.11.2.html)
+
+## Cổng bệnh nhân
+
+1. Nhân viên có quyền `patients.portal.manage` mở **Bệnh nhân → hồ sơ → Cổng bệnh nhân** ở đúng chi nhánh. Sau khi xác minh danh tính, cấp mã và trao trực tiếp cho bệnh nhân.
+2. Bệnh nhân mở liên kết hoặc dán mã ở `/portal/activate`. Mã dùng một lần trong 15 phút. Phiên kéo dài 7 ngày hoặc đến khi đăng xuất, được cấp mã mới hay bị thu hồi quyền. Thao tác cấp và thu hồi ghi nhật ký quản trị.
+3. Tại `/portal/dashboard`, bệnh nhân xem lịch hẹn và toa thuốc đã phát hành hoặc đã cấp. Đặt lịch theo khung 30 phút trong 60 ngày tới và theo giờ Việt Nam. Lễ tân xác nhận yêu cầu ở màn hình lịch hẹn hiện có.
+
+Next.js giữ mã phiên trong cookie HttpOnly riêng. ASP.NET xác thực từng yêu cầu với MongoDB và giới hạn dữ liệu theo đúng hồ sơ cùng chi nhánh được cấp.
+
+### Bật đăng nhập bằng Google
+
+1. Tạo OAuth client loại **Web application**, cấu hình màn hình đồng ý và thêm origin của Next.js vào **Authorized JavaScript origins**. Khi phát triển, thêm `http://localhost` và `http://localhost:3000`. Khi triển khai, thêm origin HTTPS thực tế. [Cấu hình OAuth cho Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+2. Đặt client ID vào `PatientGoogle__ClientId` khi chạy API trực tiếp, hoặc `PATIENT_GOOGLE_CLIENT_ID` khi dùng Docker Compose. Next.js lấy cấu hình từ ASP.NET lúc chạy. Để trống nếu phòng khám dùng mã kích hoạt.
+3. Khi nhận mã, bệnh nhân chọn **Mở hồ sơ và liên kết Google**. Sau khi xác nhận Google trong 10 phút, lần sau có thể dùng nút Google trên `/portal/login`. Mỗi tài khoản Google liên kết với một hồ sơ. Cấp mã mới hoặc thu hồi quyền sẽ xóa liên kết và phiên trước đó.
+
+ASP.NET dùng định danh `sub` đã được xác thực để tìm hồ sơ được liên kết. Mỗi yêu cầu Google dùng một mã xác thực ngẫu nhiên có hiệu lực 5 phút và chỉ dùng một lần. [Xác thực ID token ở máy chủ](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+
+## Chứng từ kho
+
+Mở **Kho vật tư → Chứng từ kho**. Mỗi phiếu lưu mã, chi nhánh, người ghi, các lô và đơn giá tại thời điểm thao tác. Giao dịch kho dẫn chiếu về mã phiếu.
+
+- **Nhập kho** có thể chọn nhà cung cấp đang hoạt động và ghi số chứng từ bên bán. Sửa tên hoặc ngừng dùng nhà cung cấp vẫn giữ nguyên thông tin trên phiếu cũ.
+- **Xuất kho** dùng FEFO cho thủ thuật. Khi xuất hủy, chọn lô cụ thể, kể cả lô đã hết hạn.
+- **Kiểm kê** ghi số tồn lúc mở lô và số thực đếm. Nếu tồn đã thay đổi, tải lại lô rồi kiểm tra số đếm trước khi ghi.
+- **Điều chuyển** yêu cầu kho nhận có mã vật tư và đơn vị tính tương ứng. Xuất đi trừ tồn nguồn theo FEFO. Chi nhánh nhận xác nhận hàng đến để nhập tồn, hoặc chi nhánh gửi hủy và hoàn vào lô gốc khi phiếu đang trên đường.
+
+API nằm dưới `/api/v1/inventory/suppliers` và `/api/v1/inventory/documents`. Các quyền `inventory.read`, `inventory.import`, `inventory.export` và `inventory.adjust` kiểm soát từng thao tác theo chi nhánh. Việc ghi phiếu và thay đổi kho dùng cùng giao dịch MongoDB.
+
+## Ghi nhận hoàn tiền
+
+Trong chi tiết hóa đơn, người có quyền `invoices.refund` chọn giao dịch gốc và mở **Ghi nhận hoàn tiền** sau khi tiền đã trả. Tiền mặt, chuyển khoản và thẻ hỗ trợ hoàn một phần hoặc toàn phần. Với chuyển khoản và thẻ, điền mã tham chiếu khoản đã hoàn từ bên xử lý giao dịch.
+
+API `POST /api/v1/invoices/{id}/payments/{paymentId}/refund` lưu bút toán âm và nhật ký trong cùng giao dịch MongoDB. Lịch sử giữ cả giao dịch thu gốc và khoản hoàn. Tiền ròng và số dư phải thu của hóa đơn được tính lại. Báo cáo và chốt ca tính khoản hoàn vào thời điểm ghi nhận. Giao dịch bảo hiểm tiếp tục theo luồng hồ sơ bảo hiểm.

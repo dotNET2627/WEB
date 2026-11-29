@@ -15,25 +15,23 @@ import {
   ArrowRight,
   ArrowLeft
 } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
+import { GooglePortalSignIn, useGooglePortalEnabled } from "@/features/portal/GooglePortalSignIn";
 import { validateVietnamesePhone, maskPhoneDisplay } from "@/lib/phone-utils";
 import { SITE } from "@/config/site";
 
 function PatientLoginForm() {
   const searchParams = useSearchParams();
   const rawReturnUrl = searchParams.get("returnUrl");
-  const returnUrl = rawReturnUrl && rawReturnUrl.startsWith("/portal") ? rawReturnUrl : "/portal/dashboard";
+  const returnUrl = rawReturnUrl === "/portal/booking" ? rawReturnUrl : "/portal/dashboard";
 
-  const { loginWithPhoneOtp, loginWithGoogle } = useAuth();
+  const googleEnabled = useGooglePortalEnabled();
 
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [normalizedPhone, setNormalizedPhone] = useState("");
   const [maskedPhone, setMaskedPhone] = useState("");
   const [consentAgreed, setConsentAgreed] = useState(false);
   const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [genericNotice, setGenericNotice] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -105,14 +103,13 @@ function PatientLoginForm() {
           }
           throw new Error(data.error || "Bạn đã yêu cầu gửi mã quá nhiều lần. Hãy thử lại sau 15 phút.");
         }
-        throw new Error(data.error || "Không thể gửi mã. Vui lòng thử lại sau.");
+        throw new Error(data.detail || data.error || "Không thể gửi mã. Vui lòng thử lại sau.");
       }
 
-      setNormalizedPhone(phoneValidation.normalizedPhone);
       setMaskedPhone(data.phoneMasked || maskPhoneDisplay(phoneValidation.normalizedPhone));
       setGenericNotice(data.message);
       setStep("otp");
-      setCountdown(60);
+      setCountdown(data.cooldownSeconds ?? 60);
       setOtpDigits(["", "", "", "", "", ""]);
       setTimeout(() => {
         otpInputsRef.current[0]?.focus();
@@ -125,69 +122,6 @@ function PatientLoginForm() {
       }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const loadGisScript = (): Promise<void> => {
-    return new Promise((resolve, reject) => {
-      if (typeof window === "undefined") return reject(new Error("No window"));
-      if ((window as unknown as { google?: { accounts?: { id?: { initialize: (o: unknown) => void; prompt: () => void } } } }).google?.accounts?.id) return resolve();
-      const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-      if (existing) {
-        existing.addEventListener("load", () => resolve());
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.defer = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Failed to load Google Identity Services"));
-      document.head.appendChild(script);
-    });
-  };
-
-  const handleGoogleLogin = async () => {
-    setIsGoogleLoading(true);
-    setErrorMessage(null);
-
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-
-    // Nếu không cấu hình Client ID -> dùng luồng mock (dev)
-    if (!clientId) {
-      try {
-        await loginWithGoogle();
-        window.location.href = returnUrl;
-      } catch (err) {
-        if (err instanceof Error) setErrorMessage(err.message);
-        else setErrorMessage("Không thể đăng nhập bằng Google. Vui lòng thử lại sau.");
-        setIsGoogleLoading(false);
-      }
-      return;
-    }
-
-    try {
-      await loadGisScript();
-      const google = (window as unknown as { google?: { accounts: { id: { initialize: (o: unknown) => void; prompt: () => void } } } }).google;
-      google!.accounts.id.initialize({
-        client_id: clientId,
-        callback: async (response: { credential?: string }) => {
-          try {
-            if (!response?.credential) throw new Error("Không nhận được mã xác thực Google.");
-            await loginWithGoogle(response.credential);
-            window.location.href = returnUrl;
-          } catch (err) {
-            if (err instanceof Error) setErrorMessage(err.message);
-            else setErrorMessage("Không thể đăng nhập bằng Google. Vui lòng thử lại sau.");
-            setIsGoogleLoading(false);
-          }
-        }
-      });
-      google!.accounts.id.prompt();
-    } catch (err) {
-      if (err instanceof Error) setErrorMessage(err.message);
-      else setErrorMessage("Không thể tải Google Identity Services.");
-      setIsGoogleLoading(false);
     }
   };
 
@@ -234,8 +168,16 @@ function PatientLoginForm() {
     setErrorMessage(null);
 
     try {
-      await loginWithPhoneOtp(normalizedPhone || phoneNumber, fullOtp);
-      window.location.href = returnUrl;
+      const response = await fetch("/api/auth/patient/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otp: fullOtp })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.detail || "Mã xác thực không hợp lệ hoặc đã hết hạn.");
+      }
+      window.location.replace(returnUrl);
     } catch (err) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -436,7 +378,7 @@ function PatientLoginForm() {
               <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
                 {step === "phone"
                   ? "Chọn phương thức thuận tiện để vào sổ khám bệnh"
-                  : `Mã OTP gồm 6 chữ số đã được gửi tới ${maskedPhone || phoneNumber}.`}
+                  : "Nhập mã gồm 6 chữ số nếu bạn nhận được SMS."}
               </p>
             </div>
 
@@ -462,68 +404,11 @@ function PatientLoginForm() {
             {/* STEP 1: PHONE OR GOOGLE LOGIN */}
             {step === "phone" && (
               <div className="space-y-4">
-                {/* DEV MODE DIRECT ACCESS BANNER */}
-                {process.env.NODE_ENV !== "production" && (
-                  <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs text-amber-900 shadow-sm">
-                    <div className="flex items-center justify-between mb-1.5 font-bold">
-                      <span className="flex items-center gap-1.5">
-                        <span className="flex h-2 w-2 rounded-full bg-amber-500" />
-                        Chế độ Kiểm thử (Dev Mode)
-                      </span>
-                      <span className="text-[10px] bg-amber-200/80 px-1.5 py-0.5 rounded text-amber-900 font-mono">
-                        Bypass Login
-                      </span>
-                    </div>
-                    <p className="text-amber-800 text-[11px] mb-2 leading-relaxed">
-                      Đăng nhập đã được vô hiệu hóa để bạn kiểm thử trực tiếp toàn bộ giao diện sổ khám bệnh.
-                    </p>
-                    <Link
-                      href="/portal/dashboard"
-                      className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow transition active:scale-[0.98]"
-                    >
-                      <span>Vào thẳng Sổ Khám Bệnh (Dashboard)</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                )}
+                <Link href="/portal/activate" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">
+                  Nhập mã phòng khám cấp <ArrowRight size={16} aria-hidden="true" />
+                </Link>
                 
-                {/* 1. GOOGLE LOGIN BUTTON */}
-                <button
-                  type="button"
-                  disabled={isGoogleLoading || isLoading}
-                  onClick={handleGoogleLogin}
-                  className="w-full h-12 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-semibold text-sm flex items-center justify-center gap-3 transition-all shadow-sm hover:shadow cursor-pointer disabled:opacity-60"
-                >
-                  {isGoogleLoading ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin text-slate-500" />
-                      <span>Đang kết nối Google...</span>
-                    </>
-                  ) : (
-                    <>
-                      {/* Official Google Multicolor 'G' Icon */}
-                      <svg className="w-5 h-5" viewBox="0 0 24 24">
-                        <path
-                          fill="#4285F4"
-                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                        />
-                      </svg>
-                      <span>Tiếp tục với Google</span>
-                    </>
-                  )}
-                </button>
+                {googleEnabled && <GooglePortalSignIn />}
 
                 {/* Divider Line */}
                 <div className="relative flex items-center justify-center my-4">
@@ -601,7 +486,7 @@ function PatientLoginForm() {
                   {/* Primary Action Button (Gradient Violet/Indigo - matching samples) */}
                   <button
                     type="submit"
-                    disabled={isLoading || isGoogleLoading}
+                    disabled={isLoading}
                     className="w-full h-12 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] transition-all shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     {isLoading ? (

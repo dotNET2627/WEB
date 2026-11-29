@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   ArrowDownCircle,
@@ -30,7 +31,12 @@ const TX_TYPE_LABELS: Record<InventoryTransactionType, { label: string; badgeCla
   ProcedureExport: { label: "Xuất thủ thuật", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" },
   Disposal: { label: "Xuất hủy hỏng", badgeClass: "bg-rose-50 text-rose-700 border-rose-200" },
   PrescriptionDispense: { label: "Cấp thuốc", badgeClass: "bg-violet-50 text-violet-700 border-violet-200" },
-  Adjustment: { label: "Điều chỉnh", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" }
+  Adjustment: { label: "Điều chỉnh", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" },
+  CountIncrease: { label: "Kiểm kê tăng", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  CountDecrease: { label: "Kiểm kê giảm", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" },
+  TransferOut: { label: "Xuất điều chuyển", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" },
+  TransferIn: { label: "Nhập điều chuyển", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  TransferReturn: { label: "Hoàn kho điều chuyển", badgeClass: "bg-slate-50 text-slate-700 border-slate-200" }
 };
 
 export function InventoryView() {
@@ -271,7 +277,11 @@ function ClinicInventoryView() {
             Theo dõi danh mục vật tư y tế, lô hàng theo hạn sử dụng và lịch sử nhập/xuất kho.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/inventory/documents" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-600">
+            <History className="h-4 w-4" aria-hidden="true" />
+            Chứng từ kho
+          </Link>
           <button
             type="button"
             onClick={openCreateItemModal}
@@ -596,10 +606,7 @@ function ClinicInventoryView() {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
             >
               <option value="">Tất cả</option>
-              <option value="Import">Nhập kho</option>
-              <option value="ProcedureExport">Xuất thủ thuật</option>
-              <option value="Disposal">Xuất hủy hỏng</option>
-              <option value="PrescriptionDispense">Cấp thuốc</option>
+              {Object.entries(TX_TYPE_LABELS).map(([type, value]) => <option key={type} value={type}>{value.label}</option>)}
             </select>
           </div>
 

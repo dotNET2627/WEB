@@ -1,0 +1,93 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Services;
+using DentalManagement.Application.Common;
+using DentalManagement.Application.Prescriptions;
+using DentalManagement.Application.Security;
+using DentalManagement.Domain.Common;
+
+namespace DentalManagement.Api.Endpoints;
+
+public static class PrescriptionEndpoints
+{
+    public static IEndpointRouteBuilder MapPrescriptionEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/v1/patients/{patientId:guid}/prescriptions")
+            .WithTags("Prescriptions")
+            .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Prescriptions.Read);
+        group.RequireClinic();
+
+        group.MapGet("", async (Guid patientId, int? page, int? pageSize, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+        {
+            var paging = new PagedQuery(page ?? 1, pageSize ?? 20);
+            if (paging.Page < 1 || paging.PageSize is < 1 or > 100 ||
+                ((long)paging.Page - 1) * paging.PageSize > int.MaxValue)
+                return Results.Problem(statusCode: 400, detail: "Số trang phải từ 1 và kích thước trang từ 1 đến 100.");
+
+            var result = await service.ListAsync(user, patientId, paging, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        });
+
+        group.MapGet("/{id:guid}", async (Guid patientId, Guid id, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+        {
+            var result = await service.GetAsync(user, patientId, id, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        });
+
+        group.MapPost("", async (Guid patientId, SavePrescriptionRequest request, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+        {
+            var result = await service.CreateAsync(user, patientId, request, ct);
+            return result.IsSuccess
+                ? Results.Created($"/api/v1/patients/{patientId}/prescriptions/{result.Value}", new { id = result.Value })
+                : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+
+        group.MapPut("/{id:guid}", async (Guid patientId, Guid id, SavePrescriptionRequest request, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+            ToResponse(await service.UpdateAsync(user, patientId, id, request, ct)))
+            .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+
+        group.MapPost("/{id:guid}/issue", async (Guid patientId, Guid id, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+            ToResponse(await service.IssueAsync(user, patientId, id, ct)))
+            .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+
+        group.MapPost("/{id:guid}/cancel", async (Guid patientId, Guid id, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+            ToResponse(await service.CancelAsync(user, patientId, id, ct)))
+            .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+
+        group.MapPost("/{id:guid}/dispense", async (Guid patientId, Guid id, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+            ToResponse(await service.DispenseAsync(user, patientId, id, ct)))
+            .RequireAuthorization(DefaultPermissions.Prescriptions.Dispense);
+
+        var catalog = endpoints.MapGroup("/api/v1/prescriptions/catalog").WithTags("Prescriptions")
+            .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+        catalog.RequireClinic();
+        catalog.MapGet("", async (string? search, ICurrentUser user, PrescriptionService service, CancellationToken ct) =>
+        {
+            if (search?.Length > 200)
+                return Results.Problem(statusCode: 400, detail: "Từ khóa tìm kiếm tối đa 200 ký tự.");
+            return Results.Ok(await service.ListCatalogAsync(user.ClinicId!.Value, search, ct));
+        });
+
+        return endpoints;
+    }
+
+    private static IResult ToResponse(Result result) => result.IsSuccess ? Results.NoContent() : ToProblem(result.Error!);
+
+    private static IResult ToProblem(Error error)
+    {
+        var status = error.Code switch
+        {
+            "prescription.forbidden" or "prescription.doctor_required" => 403,
+            "prescription.invalid_state" or "prescription.inventory_item_unavailable" or "inventory.insufficient_stock" => 409,
+            _ when error.Code.EndsWith("not_found", StringComparison.Ordinal) => 404,
+            _ => 400
+        };
+        return Results.Problem(statusCode: status, title: error.Code, detail: error.Message);
+    }
+}

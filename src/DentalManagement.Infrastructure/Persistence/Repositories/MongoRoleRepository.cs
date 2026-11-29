@@ -18,9 +18,10 @@ public sealed class MongoRoleRepository : IRoleRepository
 
     public async Task<Role?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var document = await _context.Roles
-            .Find(d => d.Id == id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var query = _sessionAccessor.Current is { } session
+            ? _context.Roles.Find(session, role => role.Id == id)
+            : _context.Roles.Find(role => role.Id == id);
+        var document = await query.FirstOrDefaultAsync(cancellationToken);
 
         return document is null ? null : RoleDocumentMapper.ToDomain(document);
     }
@@ -63,13 +64,17 @@ public sealed class MongoRoleRepository : IRoleRepository
     {
         var document = RoleDocumentMapper.ToDocument(role);
 
-        if (_sessionAccessor.Current is { } session)
+        try
         {
-            await _context.Roles.InsertOneAsync(session, document, cancellationToken: cancellationToken);
-            return;
+            if (_sessionAccessor.Current is { } session)
+                await _context.Roles.InsertOneAsync(session, document, cancellationToken: cancellationToken);
+            else
+                await _context.Roles.InsertOneAsync(document, cancellationToken: cancellationToken);
         }
-
-        await _context.Roles.InsertOneAsync(document, cancellationToken: cancellationToken);
+        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            throw new DuplicateIdentityException(exception);
+        }
     }
 
     public async Task UpdateAsync(Role role, CancellationToken cancellationToken = default)

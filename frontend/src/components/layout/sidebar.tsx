@@ -8,20 +8,20 @@ import { useAuth } from "@/hooks/useAuth";
 interface NavItem {
   href: string;
   label: string;
-  requiredRole?: string[];
-  developmentOnly?: boolean;
+  requiredPermission?: string;
+  superAdminOnly?: boolean;
 }
 
 const allItems: NavItem[] = [
-  { href: "/dashboard", label: "Tổng quan", developmentOnly: true },
-  { href: "/doctor/workspace", label: "Bàn khám bác sĩ", requiredRole: ["doctor", "superadmin", "clinicadmin", "admin"], developmentOnly: true },
+  { href: "/dashboard", label: "Tổng quan", requiredPermission: "reports.view" },
+  { href: "/doctor/workspace", label: "Bàn khám bác sĩ", requiredPermission: "appointments.treat" },
   { href: "/reception", label: "Tiếp đón & Check-in" },
   { href: "/patients", label: "Bệnh nhân" },
   { href: "/appointments", label: "Lịch hẹn" },
   { href: "/treatment-plans", label: "Phác đồ điều trị" },
   { href: "/services", label: "Danh mục dịch vụ" },
   { href: "/promotions", label: "Khuyến mãi" },
-  { href: "/prescriptions", label: "Đơn thuốc", developmentOnly: true },
+  { href: "/prescriptions", label: "Đơn thuốc", requiredPermission: "prescriptions.read" },
   { href: "/invoices", label: "Hóa đơn & Thu ngân" },
   { href: "/doctors", label: "Bác sĩ & Ca trực" },
   { href: "/clinics", label: "Chi nhánh" },
@@ -29,21 +29,17 @@ const allItems: NavItem[] = [
   { href: "/insurance", label: "Bảo hiểm" },
   { href: "/reports/financial", label: "Báo cáo tài chính" },
   { href: "/cashier-shifts", label: "Chốt ca thu ngân" },
-  { href: "/settings", label: "Thiết lập" }
+  { href: "/settings", label: "Thiết lập" },
+  { href: "/admin/users", label: "Quản trị nhân sự", superAdminOnly: true }
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { user } = useAuth();
-
-  const userRoles = user?.roles?.map((r) => r.toLowerCase()) || [];
-  const isSuperAdmin = userRoles.includes("superadmin");
+  const { hasPermission, user } = useAuth();
 
   const visibleItems = allItems.filter((item) => {
-    if (item.developmentOnly && process.env.NODE_ENV === "production") return false;
-    if (!item.requiredRole || isSuperAdmin) return true;
-    if (process.env.NODE_ENV !== "production") return true;
-    return item.requiredRole.some((role) => userRoles.includes(role));
+    if (item.superAdminOnly && !user?.roles?.includes("SuperAdmin")) return false;
+    return !item.requiredPermission || hasPermission(item.requiredPermission);
   });
 
   return (

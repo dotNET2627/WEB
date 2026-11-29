@@ -6,7 +6,9 @@ using DentalManagement.Application.Security;
 using DentalManagement.Application.Treatments.Common;
 using DentalManagement.Application.Treatments.CreateTreatmentPlan;
 using DentalManagement.Application.Treatments.GetTreatmentPlansByPatient;
+using DentalManagement.Application.Treatments.UpdateTreatmentPlan;
 using DentalManagement.Domain.Common;
+using DentalManagement.Domain.Treatments;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,15 +32,7 @@ public static class TreatmentPlanEndpoints
             [FromServices] IValidator<CreateTreatmentPlanCommand> validator,
             CancellationToken cancellationToken) =>
         {
-            var command = new CreateTreatmentPlanCommand(
-                patientId,
-                currentUser.ClinicId!.Value,
-                request.Name,
-                request.EstimatedCost,
-                request.StartDate,
-                request.EndDate,
-                request.DoctorId,
-                request.Notes);
+            var command = ToDetails(patientId, currentUser.ClinicId!.Value, request);
 
             var validationResult = await validator.ValidateAsync(command, cancellationToken);
             if (!validationResult.IsValid)
@@ -52,7 +46,7 @@ public static class TreatmentPlanEndpoints
                 var error = result.Error!;
                 return error.Code switch
                 {
-                    "patient.not_found" => Results.Problem(
+                    "patient.not_found" or "doctor.not_found" => Results.Problem(
                         statusCode: StatusCodes.Status404NotFound,
                         title: "Không tìm thấy",
                         detail: error.Message),
@@ -88,6 +82,56 @@ public static class TreatmentPlanEndpoints
         .WithName("GetTreatmentPlansByPatient")
         .RequireAuthorization(DefaultPermissions.Patients.Read);
 
+        group.MapPut("/{planId:guid}", async (
+            Guid patientId,
+            Guid planId,
+            CreateTreatmentPlanRequest request,
+            ICurrentUser user,
+            ICommandHandler<UpdateTreatmentPlanCommand, Result<TreatmentPlanDto>> handler,
+            IValidator<CreateTreatmentPlanCommand> validator,
+            CancellationToken ct) =>
+        {
+            var details = ToDetails(patientId, user.ClinicId!.Value, request);
+            var validation = await validator.ValidateAsync(details, ct);
+            if (!validation.IsValid)
+                return Results.ValidationProblem(validation.ToDictionary());
+
+            return ToEditResponse(await handler.Handle(new UpdateTreatmentPlanCommand(planId, details), ct));
+        })
+        .WithName("UpdateTreatmentPlan")
+        .RequireAuthorization(DefaultPermissions.Patients.Update);
+
+        group.MapPatch("/{planId:guid}/status", async (
+            Guid patientId,
+            Guid planId,
+            ChangeTreatmentPlanStatusRequest request,
+            ICurrentUser user,
+            ICommandHandler<ChangeTreatmentPlanStatusCommand, Result<TreatmentPlanDto>> handler,
+            CancellationToken ct) =>
+        {
+            if (request.Status is not { } status)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["status"] = ["Cần chọn trạng thái phác đồ."]
+                });
+
+            var command = new ChangeTreatmentPlanStatusCommand(user.ClinicId!.Value, patientId, planId, status);
+            return ToEditResponse(await handler.Handle(command, ct));
+        })
+        .WithName("ChangeTreatmentPlanStatus")
+        .RequireAuthorization(DefaultPermissions.Patients.Update);
+
         return endpoints;
     }
+
+    private static CreateTreatmentPlanCommand ToDetails(Guid patientId, Guid clinicId, CreateTreatmentPlanRequest request) =>
+        new(patientId, clinicId, request.Name, request.EstimatedCost, request.StartDate,
+            request.EndDate, request.DoctorId, request.Notes);
+
+    private static IResult ToEditResponse(Result<TreatmentPlanDto> result) =>
+        result.IsSuccess
+            ? Results.Ok(result.Value)
+            : Results.Problem(statusCode: 404, detail: result.Error!.Message);
+
+    public sealed record ChangeTreatmentPlanStatusRequest(TreatmentPlanStatus? Status);
 }

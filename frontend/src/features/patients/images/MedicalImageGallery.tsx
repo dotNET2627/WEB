@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { patientService } from "@/services/patient-service";
 import { useToast } from "@/components/ui/toast";
 import type { MedicalImage, MedicalImageType } from "@/types/patient";
+import { DicomViewer } from "./DicomViewer";
 import {
   Upload,
   ZoomIn,
@@ -30,6 +31,9 @@ const IMAGE_TYPES: { type: MedicalImageType; label: string }[] = [
   { type: "intraoral", label: "Ảnh trong miệng" },
   { type: "extraoral", label: "Ảnh ngoài mặt" }
 ];
+
+const isDicomFile = (name: string) => /\.(dcm|dicom)$/i.test(name);
+const isDicomType = (type: string) => /^application\/(x-)?dicom$/i.test(type);
 
 function MedicalImagePreview({ image, className }: { image: MedicalImage; className: string }) {
   const [preview, setPreview] = useState<{ path: string; src: string | null }>();
@@ -97,6 +101,14 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
   const [afterImage, setAfterImage] = useState<MedicalImage | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const closeLightboxRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const previous = document.activeElement;
+    closeLightboxRef.current?.focus();
+    return () => { if (previous instanceof HTMLElement) previous.focus(); };
+  }, [lightboxImage]);
 
   const loadImages = useCallback(async () => {
     setIsLoading(true);
@@ -118,7 +130,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
   }, [loadImages]);
 
   useEffect(() => {
-    if (!uploadFile) {
+    if (!uploadFile || isDicomFile(uploadFile.name)) {
       setUploadPreview("");
       return;
     }
@@ -132,12 +144,17 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      showToast("Vui lòng chọn ảnh PNG hoặc JPEG.", "error");
+    const dicom = isDicomFile(file.name);
+    if (!dicom && !["image/jpeg", "image/png"].includes(file.type)) {
+      showToast("Vui lòng chọn phim DICOM hoặc ảnh PNG, JPEG.", "error");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showToast("Dung lượng ảnh tối đa 15 MB.", "error");
       return;
     }
 
-    setUploadFile(file);
+    setUploadFile(dicom ? new File([file], file.name, { type: "application/dicom", lastModified: file.lastModified }) : file);
     if (!uploadTitle) setUploadTitle(file.name.replace(/\.[^/.]+$/, ""));
   };
 
@@ -172,8 +189,8 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
       setUploadTooth("");
       setUploadNotes("");
       setUploadRole("regular");
-    } catch {
-      showToast("Lỗi khi tải lên hình ảnh y tế.", "error");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Lỗi khi tải lên hình ảnh y tế.", "error");
     } finally {
       setIsUploading(false);
     }
@@ -306,8 +323,10 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
               className="group flex flex-col rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-xs hover:border-[var(--color-primary)] transition"
             >
               {/* Thumbnail Area */}
-              <div
-                className="relative aspect-video bg-slate-900 cursor-pointer overflow-hidden"
+              <button
+                type="button"
+                aria-label={`Xem ${img.title}`}
+                className="relative block w-full aspect-video bg-slate-900 cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-teal-400"
                 onClick={() => {
                   setLightboxImage(img);
                   setZoomLevel(1);
@@ -316,12 +335,12 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 }}
               >
                 <MedicalImagePreview image={img} className="w-full h-full object-contain group-hover:scale-102 transition duration-200" />
-                <div className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+                <span className="absolute inset-0 bg-slate-950/20 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
                   <span className="px-3 py-1 rounded-[var(--radius)] bg-slate-900/80 text-white text-[12px] font-medium flex items-center gap-1.5 backdrop-blur-xs">
                     <Maximize2 className="w-3.5 h-3.5" />
                     <span>Xem phóng to</span>
                   </span>
-                </div>
+                </span>
 
                 {/* Role badge (Before / After) */}
                 {img.comparisonRole === "before" && (
@@ -341,7 +360,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     R{img.toothNumber}
                   </span>
                 )}
-              </div>
+              </button>
 
               {/* Card Meta Content */}
               <div className="p-3.5 flex-1 flex flex-col justify-between">
@@ -443,12 +462,19 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 <input
                   type="file"
                   ref={fileInputRef}
-                  accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                  accept="image/jpeg,image/png,application/dicom,.jpg,.jpeg,.png,.dcm,.dicom"
                   onChange={handleFileChange}
                   className="hidden"
                 />
 
-                {uploadPreview ? (
+                {uploadFile && isDicomFile(uploadFile.name) ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--color-border)] p-3 text-sm">
+                    <span className="break-all">{uploadFile.name}</span>
+                    <button type="button" onClick={() => fileInputRef.current?.click()} className="text-[var(--color-primary)] underline">
+                      Đổi tệp khác
+                    </button>
+                  </div>
+                ) : uploadPreview ? (
                   <div className="relative aspect-video bg-slate-900 rounded-[var(--radius)] overflow-hidden border border-slate-300">
                     <Image
                       src={uploadPreview}
@@ -475,7 +501,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                       Bấm vào đây để chọn tệp ảnh từ máy
                     </p>
                     <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1">
-                      Hỗ trợ ảnh PNG và JPEG (tối đa 15 MB)
+                      Hỗ trợ DICOM, PNG và JPEG (tối đa 15 MB)
                     </p>
                   </div>
                 )}
@@ -605,7 +631,9 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
 
       {/* Lightbox Zoom / Pan Viewer */}
       {lightboxImage && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 text-white">
+        <div role="dialog" aria-modal="true" aria-label={lightboxImage.title}
+          onKeyDown={(event) => { if (event.key === "Escape") setLightboxImage(null); }}
+          className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 text-white">
           {/* Lightbox Toolbar */}
           <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-900/80">
             <div>
@@ -668,6 +696,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
 
               <button
                 type="button"
+                ref={closeLightboxRef}
                 onClick={() => setLightboxImage(null)}
                 aria-label="Đóng"
                 className="p-2 rounded bg-slate-800 hover:bg-red-700 transition cursor-pointer"
@@ -677,19 +706,25 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
             </div>
           </div>
 
-          {/* Lightbox Image viewport */}
-          <div className="flex-1 overflow-auto flex items-center justify-center p-6">
-            <div
-              style={{
-                transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
-                filter: isInverted ? "invert(1) hue-rotate(180deg)" : "none",
-                transition: "transform 0.15s ease-out, filter 0.2s"
-              }}
-              className="relative max-w-4xl max-h-[75vh] w-full h-[75vh]"
-            >
-              <MedicalImagePreview image={lightboxImage} className="w-full h-full object-contain select-none" />
+          {isDicomType(lightboxImage.contentType) ? (
+            <DicomViewer key={lightboxImage.id} image={lightboxImage} transform={{
+              transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
+              filter: isInverted ? "invert(1)" : "none"
+            }} />
+          ) : (
+            <div className="flex-1 overflow-auto flex items-center justify-center p-6">
+              <div
+                style={{
+                  transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
+                  filter: isInverted ? "invert(1) hue-rotate(180deg)" : "none",
+                  transition: "transform 0.15s ease-out, filter 0.2s"
+                }}
+                className="relative max-w-4xl max-h-[75vh] w-full h-[75vh]"
+              >
+                <MedicalImagePreview image={lightboxImage} className="w-full h-full object-contain select-none" />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 

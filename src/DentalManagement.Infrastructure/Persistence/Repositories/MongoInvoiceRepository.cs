@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Domain.Billing;
 using DentalManagement.Infrastructure.Persistence.Documents;
 using DentalManagement.Infrastructure.Persistence.Mappings;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace DentalManagement.Infrastructure.Persistence.Repositories;
@@ -24,6 +26,20 @@ public sealed class MongoInvoiceRepository : IInvoiceRepository
             : _context.Invoices.Find(d => d.Id == id);
         var doc = await find.FirstOrDefaultAsync(cancellationToken);
         return doc is null ? null : InvoiceDocumentMapper.ToDomain(doc);
+    }
+
+    public async Task<IReadOnlyList<Invoice>> FindByTransferReferenceAsync(Guid clinicId, string reference, CancellationToken ct)
+    {
+        var payment = Builders<PaymentDocument>.Filter;
+        var filter = Builders<InvoiceDocument>.Filter.Eq(invoice => invoice.ClinicId, clinicId) &
+            Builders<InvoiceDocument>.Filter.ElemMatch(invoice => invoice.Payments,
+                payment.Regex(entry => entry.Method, new BsonRegularExpression(@"^\s*Transfer\s*$", "i")) &
+                payment.Regex(entry => entry.Reference, new BsonRegularExpression($@"^\s*{Regex.Escape(reference)}\s*$", "i")) &
+                payment.Gt(entry => entry.Amount, 0) & payment.Eq(entry => entry.RefundedPaymentId, null));
+        var find = _sessionAccessor.Current is { } session
+            ? _context.Invoices.Find(session, filter)
+            : _context.Invoices.Find(filter);
+        return (await find.Limit(2).ToListAsync(ct)).Select(InvoiceDocumentMapper.ToDomain).ToArray();
     }
 
     public async Task<IReadOnlyList<Invoice>> GetByClinicAsync(

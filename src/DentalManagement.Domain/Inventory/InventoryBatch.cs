@@ -84,4 +84,12 @@ public sealed class InventoryBatch : Entity
         QuantityOnHand -= quantity;
         return Result.Success();
     }
+
+    public Result SetCount(int quantity)
+    {
+        if (quantity < 0)
+            return Result.Failure("inventory.invalid_quantity", "Số lượng kiểm kê không thể âm.");
+        QuantityOnHand = quantity;
+        return Result.Success();
+    }
 }

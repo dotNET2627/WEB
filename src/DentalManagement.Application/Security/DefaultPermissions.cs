@@ -8,6 +8,7 @@ public static class DefaultPermissions
         public const string Create = "patients.create";
         public const string Update = "patients.update";
         public const string Delete = "patients.delete";
+        public const string PortalAccess = "patients.portal.manage";
     }
 
     public static class Appointments
@@ -15,8 +16,10 @@ public static class DefaultPermissions
         public const string Read = "appointments.read";
         public const string Create = "appointments.create";
         public const string Update = "appointments.update";
+        public const string Confirm = "appointments.confirm";
         public const string Cancel = "appointments.cancel";
         public const string CheckIn = "appointments.checkin";
+        public const string Treat = "appointments.treat";
     }
 
     public static class Reception
@@ -29,6 +32,7 @@ public static class DefaultPermissions
         public const string Read = "invoices.read";
         public const string Create = "invoices.create";
         public const string Pay = "invoices.pay";
+        public const string Refund = "invoices.refund";
     }
 
     public static class Prescriptions
@@ -85,10 +89,10 @@ public static class DefaultPermissions
     [
         Clinics.Read, Clinics.Create, Clinics.Update, Clinics.Delete,
         Doctors.Read, Doctors.Create, Doctors.Update, Doctors.Delete,
-        Patients.Read, Patients.Create, Patients.Update, Patients.Delete,
-        Appointments.Read, Appointments.Create, Appointments.Update, Appointments.Cancel, Appointments.CheckIn,
+        Patients.Read, Patients.Create, Patients.Update, Patients.Delete, Patients.PortalAccess,
+        Appointments.Read, Appointments.Create, Appointments.Update, Appointments.Confirm, Appointments.Cancel, Appointments.CheckIn, Appointments.Treat,
         Reception.Read,
-        Invoices.Read, Invoices.Create, Invoices.Pay,
+        Invoices.Read, Invoices.Create, Invoices.Pay, Invoices.Refund,
         Prescriptions.Read, Prescriptions.Create, Prescriptions.Dispense,
         Inventory.Read, Inventory.Import, Inventory.Export, Inventory.Adjust,
         Insurance.Read, Insurance.Create, Insurance.Update,

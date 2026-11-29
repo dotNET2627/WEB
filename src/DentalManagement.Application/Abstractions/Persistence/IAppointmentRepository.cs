@@ -1,4 +1,6 @@
 using DentalManagement.Domain.Appointments;
+using DentalManagement.Domain.Doctors;
+using DentalManagement.Application.Common;
 
 namespace DentalManagement.Application.Abstractions.Persistence;
 
@@ -21,8 +23,11 @@ public interface IAppointmentRepository
     Task<IReadOnlyList<Appointment>> GetByClinicAndDateAsync(
         Guid clinicId,
         DateOnly date,
-        CancellationToken cancellationToken);
-    Task<bool> LockDoctorScheduleAsync(Guid doctorId, Guid clinicId, CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? doctorId = null);
+    Task<PagedResult<Appointment>> GetByPatientAsync(
+        Guid clinicId, Guid patientId, PagedQuery page, CancellationToken cancellationToken);
+    Task<Doctor?> LockDoctorScheduleAsync(Guid doctorId, Guid clinicId, CancellationToken cancellationToken);
     Task<bool> HasDoctorConflictAsync(
         Guid doctorId,
         DateTimeOffset startsAt,

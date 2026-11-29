@@ -32,8 +32,12 @@ public sealed class UpdateAppointmentHandler
                 $"Không tìm thấy lịch hẹn với id '{command.AppointmentId}'.");
         }
 
-        if (!await _appointments.LockDoctorScheduleAsync(appointment.DoctorId, command.ClinicId, cancellationToken))
+        var doctor = await _appointments.LockDoctorScheduleAsync(appointment.DoctorId, command.ClinicId, cancellationToken);
+        if (doctor is null)
             return Result.Failure("doctor.not_found", "Không tìm thấy bác sĩ trong phòng khám.");
+
+        if (!AppointmentSchedule.Covers(doctor, command.ClinicId, command.StartsAt, command.EndsAt))
+            return Result.Failure("appointment.outside_schedule", "Thời gian hẹn phải nằm trong ca trực của bác sĩ tại phòng khám.");
 
         bool conflict = await _appointments.HasDoctorConflictAsync(
             appointment.DoctorId,

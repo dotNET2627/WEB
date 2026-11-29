@@ -1,0 +1,40 @@
+import type { NextRequest } from "next/server";
+import { PORTAL_COOKIE } from "@/lib/portal-auth";
+import { portalBackend, portalProblem, portalResponse, portalSessionResponse, sameOrigin, writePortalCookie } from "@/lib/portal-server";
+
+export async function POST(request: NextRequest) {
+  if (!sameOrigin(request)) return portalProblem(403, "Yêu cầu không hợp lệ.");
+  const body = await request.json().catch(() => null);
+  if (typeof body?.code !== "string" || !/^[0-9a-f]{64}$/i.test(body.code)) {
+    return portalProblem(400, "Nhập mã kích hoạt gồm 64 ký tự do phòng khám cấp.");
+  }
+  try {
+    const upstream = await portalBackend("auth/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: body.code, linkGoogle: body.linkGoogle === true, linkOtp: body.linkOtp === true })
+    });
+    return await portalSessionResponse(upstream);
+  } catch {
+    return portalProblem(503, "Không thể kết nối phòng khám. Hãy thử lại.");
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  if (!sameOrigin(request)) return portalProblem(403, "Yêu cầu không hợp lệ.");
+  const token = request.cookies.get(PORTAL_COOKIE)?.value;
+  try {
+    if (token) {
+      const upstream = await portalBackend("auth/session", {
+        method: "DELETE",
+        headers: { Authorization: `Portal ${token}` }
+      });
+      if (!upstream.ok) return portalResponse(upstream);
+    }
+    const response = portalResponse(new Response(null, { status: 204 }));
+    writePortalCookie(response, "", new Date(0));
+    return response;
+  } catch {
+    return portalProblem(503, "Chưa thể đăng xuất. Hãy thử lại.");
+  }
+}

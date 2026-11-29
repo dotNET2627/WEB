@@ -1,4 +1,5 @@
 using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Appointments.CancelAppointment;
 using DentalManagement.Application.Appointments.CheckInAppointment;
@@ -6,6 +7,7 @@ using DentalManagement.Application.Appointments.CompleteAppointment;
 using DentalManagement.Application.Appointments.ConfirmAppointment;
 using DentalManagement.Application.Appointments.CreateAppointment;
 using DentalManagement.Application.Appointments.GetAppointment;
+using DentalManagement.Application.Appointments.GetTodayAppointments;
 using DentalManagement.Application.Appointments.ListAppointments;
 using DentalManagement.Application.Appointments.MarkNoShow;
 using DentalManagement.Application.Appointments.StartExam;
@@ -13,6 +15,7 @@ using DentalManagement.Application.Appointments.UpdateAppointment;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
+using DentalManagement.Domain.Doctors;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
@@ -211,7 +214,7 @@ public static class AppointmentEndpoints
             return Results.NoContent();
         })
         .WithName("ConfirmAppointment")
-        .RequireAuthorization(DefaultPermissions.Appointments.Update)
+        .RequireAuthorization(DefaultPermissions.Appointments.Confirm)
         .Produces(StatusCodes.Status204NoContent)
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .ProducesProblem(StatusCodes.Status404NotFound);
@@ -309,7 +312,68 @@ public static class AppointmentEndpoints
         .WithName("MarkNoShow")
         .RequireAuthorization(DefaultPermissions.Appointments.CheckIn);
 
+        var workspace = group.MapGroup("/doctor-workspace")
+            .RequireAuthorization(DefaultPermissions.Appointments.Treat);
+
+        workspace.MapGet("/", async (
+            DateOnly? date,
+            ICurrentUser user,
+            IDoctorRepository doctors,
+            IQueryHandler<GetTodayAppointmentsQuery, Result<IReadOnlyList<TodayAppointmentDto>>> handler,
+            CancellationToken ct) =>
+        {
+            var doctor = await GetCurrentDoctorAsync(user, doctors, ct);
+            if (doctor is null)
+                return Results.Problem(statusCode: 404, detail: "Tài khoản chưa có hồ sơ bác sĩ tại chi nhánh.");
+
+            var result = await handler.Handle(new GetTodayAppointmentsQuery(user.ClinicId!.Value, date, doctor.Id), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapStatusError(result.Error!);
+        })
+        .WithName("GetDoctorWorkspace");
+
+        workspace.MapPatch("/{id:guid}/start-exam", async (
+            Guid id,
+            ICurrentUser user,
+            IDoctorRepository doctors,
+            ICommandHandler<StartExamCommand, Result> handler,
+            CancellationToken ct) =>
+        {
+            var doctor = await GetCurrentDoctorAsync(user, doctors, ct);
+            if (doctor is null)
+                return Results.Problem(statusCode: 404, detail: "Tài khoản chưa có hồ sơ bác sĩ tại chi nhánh.");
+
+            var result = await handler.Handle(new StartExamCommand(user.ClinicId!.Value, id, doctor.Id), ct);
+            return result.IsSuccess ? Results.NoContent() : MapStatusError(result.Error!);
+        })
+        .WithName("StartDoctorWorkspaceExam");
+
+        workspace.MapPatch("/{id:guid}/complete", async (
+            Guid id,
+            ICurrentUser user,
+            IDoctorRepository doctors,
+            ICommandHandler<CompleteAppointmentCommand, Result> handler,
+            CancellationToken ct) =>
+        {
+            var doctor = await GetCurrentDoctorAsync(user, doctors, ct);
+            if (doctor is null)
+                return Results.Problem(statusCode: 404, detail: "Tài khoản chưa có hồ sơ bác sĩ tại chi nhánh.");
+
+            var result = await handler.Handle(new CompleteAppointmentCommand(user.ClinicId!.Value, id, doctor.Id), ct);
+            return result.IsSuccess ? Results.NoContent() : MapStatusError(result.Error!);
+        })
+        .WithName("CompleteDoctorWorkspaceExam");
+
         return endpoints;
+    }
+
+    private static async Task<Doctor?> GetCurrentDoctorAsync(
+        ICurrentUser user, IDoctorRepository doctors, CancellationToken ct)
+    {
+        if (user.UserId is not { } userId || user.ClinicId is not { } clinicId)
+            return null;
+
+        var doctor = await doctors.GetByUserIdAsync(userId, ct);
+        return doctor is not null && doctor.IsAssignedTo(clinicId) ? doctor : null;
     }
 
     private static IResult MapStatusError(DentalManagement.Domain.Common.Error error) =>

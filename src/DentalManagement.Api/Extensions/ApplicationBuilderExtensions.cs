@@ -4,6 +4,8 @@ public static class ApplicationBuilderExtensions
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        app.UseForwardedHeaders();
+
         app.UseExceptionHandler(exceptionApp => exceptionApp.Run(async context =>
         {
             var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("GlobalExceptionHandler");
@@ -22,17 +24,15 @@ public static class ApplicationBuilderExtensions
                 title: "An unexpected server error occurred.").ExecuteAsync(context);
         }));
 
-        if (!app.Environment.IsDevelopment())
+        if (!app.Environment.IsDevelopment() && !app.Configuration.GetValue<bool>("Proxy:TerminatesHttps"))
         {
             app.UseHttpsRedirection();
         }
 
         app.UseCors("Frontend");
-        app.UseForwardedHeaders();
-
-        app.UseRateLimiter();
 
         app.UseAuthentication();
+        app.UseRateLimiter();
         app.UseAuthorization();
 
         return app;

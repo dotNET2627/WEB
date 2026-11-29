@@ -14,4 +14,9 @@ public sealed record TreatmentPlanDto(
     TreatmentPlanStatus Status,
     string? Notes,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    public static TreatmentPlanDto FromDomain(TreatmentPlan plan) => new(
+        plan.Id, plan.PatientId, plan.ClinicId, plan.DoctorId, plan.Name, plan.EstimatedCost,
+        plan.StartDate, plan.EndDate, plan.Status, plan.Notes, plan.CreatedAt, plan.UpdatedAt);
+}

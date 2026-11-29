@@ -22,6 +22,8 @@ public sealed record PlannedService(
 
 public sealed class Appointment : AuditableEntity
 {
+    public static readonly TimeSpan DefaultDuration = TimeSpan.FromMinutes(30);
+
     private readonly List<PlannedService> _plannedServices = [];
 
     public Appointment(

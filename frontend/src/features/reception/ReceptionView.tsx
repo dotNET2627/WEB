@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { receptionService } from "@/services/reception-service";
+import { clinicDate } from "@/lib/format";
+import { useAuth } from "@/hooks/useAuth";
 import type { TodayAppointment, AppointmentStatus } from "@/types/appointment";
 import { format, parseISO } from "date-fns";
 import { vi } from "date-fns/locale";
@@ -74,13 +76,12 @@ function getActions(status: AppointmentStatus): ActionButton[] {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export function ReceptionView({ clinicId }: { clinicId: string }) {
+  const { hasPermission } = useAuth();
   const [appointments, setAppointments] = useState<TodayAppointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [selectedDate, setSelectedDate] = useState(() => clinicDate());
   const [search, setSearch] = useState("");
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -223,7 +224,11 @@ export function ReceptionView({ clinicId }: { clinicId: string }) {
             <tbody className="divide-y divide-slate-50">
               {filtered.map((appt) => {
                 const cfg = STATUS_CONFIG[appt.status] ?? STATUS_CONFIG.Pending;
-                const actions = getActions(appt.status);
+                const actions = getActions(appt.status).filter(() =>
+                  appt.status === "Pending"
+                    ? hasPermission("appointments.confirm") || hasPermission("appointments.update")
+                    : hasPermission("appointments.checkin")
+                );
                 const isBusy = busy[appt.id] ?? false;
 
                 return (

@@ -10,6 +10,9 @@ public sealed class RefreshTokenDocument : MongoDocument
     [BsonElement("userId")]
     public Guid UserId { get; init; }
 
+    [BsonElement("sessionVersion")]
+    public long SessionVersion { get; init; }
+
     [BsonElement("expiresAt")]
     public DateTimeOffset ExpiresAt { get; init; }
 

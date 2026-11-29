@@ -1,216 +1,146 @@
 "use client";
 
-import React, { useState } from "react";
-
-interface RoleDef {
-  id: string;
-  name: string;
-  description: string;
-  userCount: number;
-  isSystem: boolean;
-  color: string;
-}
-
-const mockRoles: RoleDef[] = [
-  {
-    id: "r-1",
-    name: "SuperAdmin",
-    description: "Quản trị viên toàn hệ thống, nắm toàn bộ quyền kiểm soát đa chi nhánh và cấu hình máy chủ.",
-    userCount: 3,
-    isSystem: true,
-    color: "border-indigo-500/40 bg-indigo-950/60 text-indigo-300",
-  },
-  {
-    id: "r-2",
-    name: "ClinicAdmin",
-    description: "Quản lý cấp chi nhánh, có quyền điều phối nhân sự, duyệt phác đồ và xem báo cáo tài chính chi nhánh.",
-    userCount: 8,
-    isSystem: true,
-    color: "border-purple-500/40 bg-purple-950/60 text-purple-300",
-  },
-  {
-    id: "r-3",
-    name: "Doctor",
-    description: "Bác sĩ điều trị nha khoa, có quyền khám chữa bệnh, lập hồ sơ bệnh án, phác đồ điều trị và kê đơn.",
-    userCount: 48,
-    isSystem: true,
-    color: "border-blue-500/40 bg-blue-950/60 text-blue-300",
-  },
-  {
-    id: "r-4",
-    name: "Receptionist",
-    description: "Nhân viên tiếp đón và điều phối lịch hẹn, tạo hồ sơ tiếp nhận ban đầu và thu ngân viện phí.",
-    userCount: 64,
-    isSystem: true,
-    color: "border-emerald-500/40 bg-emerald-950/60 text-emerald-300",
-  },
-];
-
-interface PermissionModule {
-  category: string;
-  permissions: {
-    code: string;
-    description: string;
-    roles: string[];
-  }[];
-}
-
-const permissionModules: PermissionModule[] = [
-  {
-    category: "Hệ thống & Danh tính (Identity)",
-    permissions: [
-      { code: "system.admin.access", description: "Truy cập cổng Quản trị SuperAdmin Portal", roles: ["SuperAdmin"] },
-      { code: "users.manage", description: "Tạo, cập nhật và khóa tài khoản nhân sự", roles: ["SuperAdmin", "ClinicAdmin"] },
-      { code: "roles.assign", description: "Phân bổ vai trò và cấp quyền hạn", roles: ["SuperAdmin"] },
-      { code: "audit.logs.view", description: "Truy vấn nhật ký kiểm toán và an ninh", roles: ["SuperAdmin"] },
-    ],
-  },
-  {
-    category: "Quản lý Chi nhánh & Phòng khám",
-    permissions: [
-      { code: "clinics.create", description: "Thêm chi nhánh phòng khám mới", roles: ["SuperAdmin"] },
-      { code: "clinics.settings", description: "Cấu hình giờ làm việc, thông tin pháp lý chi nhánh", roles: ["SuperAdmin", "ClinicAdmin"] },
-      { code: "clinics.switch", description: "Chuyển đổi bối cảnh làm việc giữa các chi nhánh", roles: ["SuperAdmin", "Doctor"] },
-    ],
-  },
-  {
-    category: "Nghiệp vụ Y tế & Bệnh nhân",
-    permissions: [
-      { code: "patients.read", description: "Xem danh sách và hồ sơ bệnh án", roles: ["SuperAdmin", "ClinicAdmin", "Doctor", "Receptionist"] },
-      { code: "patients.write", description: "Tạo và cập nhật thông tin bệnh nhân", roles: ["SuperAdmin", "Doctor", "Receptionist"] },
-      { code: "treatment.prescribe", description: "Kê đơn thuốc và chỉ định thủ thuật", roles: ["SuperAdmin", "Doctor"] },
-      { code: "invoices.create", description: "Lập phiếu thu và thanh toán viện phí", roles: ["SuperAdmin", "Receptionist"] },
-    ],
-  },
-];
+import { useEffect, useState, type FormEvent } from "react";
+import { staffAdminService, type StaffRole } from "@/services/staff-admin-service";
+import { AdminConfirmationFields, adminField, adminPanel, adminPrimary, readAdminConfirmation } from "@/features/staff-admin/controls";
 
 export default function AdminRolesPage() {
-  const [selectedRole, setSelectedRole] = useState<string>("SuperAdmin");
+  const [data, setData] = useState<{ roles: StaffRole[]; permissions: string[] }>();
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [selected, setSelected] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    staffAdminService.listRoles(controller.signal).then((result) => {
+      if (!controller.signal.aborted) setData(result);
+    }).catch((cause: Error) => {
+      if (!controller.signal.aborted) setError(cause.message);
+    });
+    return () => controller.abort();
+  }, [revision]);
+
+  const role = data?.roles.find((item) => item.id === selected) ?? (selected ? undefined : data?.roles[0]);
+  const creating = selected === "new";
+
+  function reload() {
+    setError("");
+    setData(undefined);
+    setRevision((value) => value + 1);
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-white">Vai trò & Phân quyền (RBAC Matrix)</h1>
-            <span className="rounded-full border border-indigo-500/30 bg-indigo-950/70 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
-              Role-Based Access Control
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-400">
-            Định nghĩa ma trận quyền hạn cho từng vai trò trong hệ thống nha khoa phân tán.
-          </p>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Vai trò và phân quyền</h1>
+        {data && !creating && <button type="button" className={adminPrimary} onClick={() => { setSelected("new"); setNotice(""); }}>Tạo vai trò</button>}
+      </header>
+      {notice && <p role="status" className="text-emerald-300">{notice}</p>}
+      {error && <p role="alert" className="text-red-300">{error} <button type="button" className="underline" onClick={reload}>Thử lại</button></p>}
+      {!data && !error && <p role="status">Đang tải vai trò…</p>}
+      {data && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,3fr)]">
+          <section className={`${adminPanel} self-start`}>
+            <h2 className="mb-2 font-semibold">Danh sách vai trò</h2>
+            <ul className="space-y-1">
+              {data.roles.map((item) => (
+                <li key={item.id}>
+                  <button type="button" aria-pressed={item.id === role?.id} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800 aria-pressed:bg-indigo-950"
+                    onClick={() => { setSelected(item.id); setNotice(""); }}>
+                    <span className="block font-semibold">{item.name}</span>
+                    {item.isSystem && <span className="text-xs text-slate-400">Vai trò hệ thống</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {(role || creating) && (
+            <RoleForm key={role?.id ?? "new"} role={role} permissions={data.permissions}
+              onSaved={(id) => {
+                setSelected(id);
+                setNotice("Đã lưu quyền hạn của vai trò.");
+                reload();
+              }} />
+          )}
         </div>
+      )}
+    </div>
+  );
+}
 
-        <button
-          type="button"
-          onClick={() => alert("Mở form tạo Role tùy chỉnh")}
-          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition hover:from-indigo-500 hover:to-blue-500 active:scale-[0.98] cursor-pointer"
-        >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>Tạo vai trò mới</span>
-        </button>
-      </div>
+function RoleForm({ role, permissions, onSaved }: { role?: StaffRole; permissions: string[]; onSaved: (id: string) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [checked, setChecked] = useState(() => new Set(role?.permissions));
+  const modules = Array.from(new Set(permissions.map((permission) => permission.split(".")[0])));
 
-      {/* Role Cards Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {mockRoles.map((role) => {
-          const isSelected = selectedRole === role.name;
-          return (
-            <button
-              type="button"
-              key={role.id}
-              onClick={() => setSelectedRole(role.name)}
-              className={`text-left rounded-2xl border p-5 transition cursor-pointer ${
-                isSelected
-                  ? "border-indigo-500 bg-slate-900 shadow-lg shadow-indigo-500/10 ring-2 ring-indigo-500/30"
-                  : "border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-900"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className={`rounded-md border px-2 py-0.5 text-xs font-bold ${role.color}`}>
-                  {role.name}
-                </span>
-                {role.isSystem && (
-                  <span className="text-[10px] font-medium text-slate-400">Hệ thống</span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed min-h-[32px]">
-                {role.description}
-              </p>
-              <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-400">Số tài khoản gán:</span>
-                <span className="font-semibold text-white">{role.userCount} người dùng</span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const confirmation = readAdminConfirmation(event.currentTarget, values);
+    const data = { permissions: Array.from(checked), reason: confirmation.reason };
+    setSaving(true);
+    setError("");
+    try {
+      if (role) {
+        await staffAdminService.updateRole(role.id, data, confirmation.password);
+        onSaved(role.id);
+      } else {
+        const created = await staffAdminService.createRole({
+          ...data,
+          name: String(values.get("name") ?? ""),
+          description: String(values.get("description") ?? "")
+        }, confirmation.password);
+        onSaved(created.id);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không lưu được vai trò.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
-      {/* Permission Matrix */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 shadow-md overflow-hidden">
-        <div className="border-b border-slate-800 bg-slate-950/70 p-4 sm:flex sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-white">
-              Ma trận Quyền hạn: <span className="text-indigo-400">{selectedRole}</span>
-            </h2>
-            <p className="text-xs text-slate-400">
-              Kiểm tra các hành động mà vai trò {selectedRole} được phép thực thi
-            </p>
+  return (
+    <form className={adminPanel} onSubmit={(event) => void save(event)}>
+      <fieldset className="space-y-4" disabled={saving}>
+        <legend className="mb-2 text-lg font-semibold">{role?.name ?? "Tạo vai trò"}</legend>
+        {role?.description && <p className="text-sm text-slate-300">{role.description}</p>}
+        {!role && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-medium"><span>Mã vai trò</span><input className={adminField} name="name" required pattern="[a-z][a-z0-9\-]{1,59}" placeholder="duoc-si" maxLength={60} /></label>
+            <label className="space-y-1 text-sm font-medium"><span>Mô tả vai trò</span><input className={adminField} name="description" maxLength={200} /></label>
           </div>
-        </div>
-
-        <div className="divide-y divide-slate-800/80">
-          {permissionModules.map((module) => (
-            <div key={module.category} className="p-5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                {module.category}
-              </h3>
-              <div className="space-y-2">
-                {module.permissions.map((perm) => {
-                  const hasAccess = perm.roles.includes(selectedRole);
-                  return (
-                    <div
-                      key={perm.code}
-                      className="flex items-center justify-between rounded-xl border border-slate-800/60 bg-slate-950/40 p-3 transition hover:bg-slate-800/30"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <code className="text-xs font-mono font-medium text-indigo-300">
-                            {perm.code}
-                          </code>
-                        </div>
-                        <p className="text-xs text-slate-400">{perm.description}</p>
-                      </div>
-
-                      <div className="shrink-0">
-                        {hasAccess ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400">
-                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                            </svg>
-                            Cho phép
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-medium text-slate-400">
-                            <svg className="h-3.5 w-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                            Từ chối
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+          {modules.map((module) => (
+            <fieldset key={module} disabled={role?.isSystem} className="space-y-1 rounded-lg border border-slate-700 p-3">
+              <legend className="px-1 text-sm font-semibold">{module}</legend>
+              {permissions.filter((permission) => permission.startsWith(module + ".")).map((permission) => (
+                <label key={permission} className="flex items-center gap-2 text-sm text-slate-300">
+                  <input type="checkbox" checked={checked.has(permission)} onChange={(event) => {
+                    const enabled = event.target.checked;
+                    setChecked((previous) => {
+                      const next = new Set(previous);
+                      if (enabled) next.add(permission);
+                      else next.delete(permission);
+                      return next;
+                    });
+                  }} />
+                  {permission}
+                </label>
+              ))}
+            </fieldset>
           ))}
         </div>
-      </div>
-    </div>
+        {!role?.isSystem && (
+          <>
+            <AdminConfirmationFields />
+            {error && <p role="alert" className="text-red-300">{error}</p>}
+            <button type="submit" className={adminPrimary}>{saving ? "Đang lưu…" : "Lưu vai trò"}</button>
+          </>
+        )}
+      </fieldset>
+    </form>
   );
 }

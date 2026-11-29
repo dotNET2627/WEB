@@ -11,4 +11,5 @@ public sealed record InvoiceVietQrDto(
     string AccountName,
     string Description,
     string QrImageUrl,
-    string QrPayload);
+    string QrPayload,
+    bool AutomaticReconciliation);

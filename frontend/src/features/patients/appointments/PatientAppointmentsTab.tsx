@@ -1,130 +1,103 @@
 "use client";
 
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Calendar, Plus, Clock, User } from "lucide-react";
+import { Calendar, Clock, User } from "lucide-react";
 import { StatusTag } from "@/components/ui/status-tag";
-import type { PatientAppointmentRecord } from "@/types/patient";
+import { appointmentService } from "@/services/appointment-service";
+import { useAuth } from "@/hooks/useAuth";
+import type { PagedResponse } from "@/types/api";
+import type { AppointmentStatus, PatientAppointmentRecord } from "@/types/appointment";
 
-interface PatientAppointmentsTabProps {
-  patientId: string;
-  patientName: string;
+const statusLabels: Record<AppointmentStatus, string> = {
+  Pending: "Chờ xác nhận",
+  Confirmed: "Đã xác nhận",
+  CheckedIn: "Đã đến",
+  InProgress: "Đang điều trị",
+  Completed: "Đã hoàn thành",
+  Cancelled: "Đã hủy",
+  NoShow: "Vắng mặt"
+};
+
+const dateTimeFormat = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh"
+});
+
+export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
+  const { user } = useAuth();
+  return <AppointmentHistory key={`${user?.activeClinicId ?? ""}:${patientId}`} patientId={patientId} />;
 }
 
-export function PatientAppointmentsTab({
-  patientId,
-  patientName
-}: PatientAppointmentsTabProps) {
-  // Demo clinical records for the patient
-  const [appointments] = useState<PatientAppointmentRecord[]>([
-    {
-      id: "apt-1",
-      appointmentDate: "16/10/2026 09:30",
-      doctorName: "BS. CKI Trần Minh Đức",
-      serviceName: "Khám tổng quát & Điều trị tủy răng 16",
-      status: "in_progress",
-      diagnosisNotes: "Đặt Ca(OH)2 băng thuốc ống tủy lần 1, hẹn tái khám sau 7 ngày"
-    },
-    {
-      id: "apt-2",
-      appointmentDate: "02/10/2026 14:00",
-      doctorName: "BS. Nguyễn Thị Mai",
-      serviceName: "Cạo vôi răng & Đánh bóng 2 hàm",
-      status: "completed",
-      diagnosisNotes: "Vôi răng độ 2, viêm nướu nhẹ viền nướu hàm dưới. Đã vệ sinh sạch sẽ"
-    },
-    {
-      id: "apt-3",
-      appointmentDate: "15/08/2025 10:15",
-      doctorName: "BS. Lê Hoàng Nam",
-      serviceName: "Trám răng thẩm mỹ Composite răng 26",
-      status: "completed",
-      diagnosisNotes: "Trám xoang I mặt nhai bằng Z350 XT, khớp cắn ổn định"
-    }
-  ]);
+function AppointmentHistory({ patientId }: { patientId: string }) {
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<PagedResponse<PatientAppointmentRecord> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const request = new AbortController();
+    appointmentService.getPatientHistory(patientId, page, request.signal)
+      .then((data) => {
+        if (!request.signal.aborted) setResult(data);
+      })
+      .catch((failure: unknown) => {
+        if (!request.signal.aborted)
+          setError(failure instanceof Error ? failure.message : "Không thể tải lịch sử khám.");
+      });
+
+    return () => request.abort();
+  }, [patientId, page]);
+
+  function changePage(next: number) {
+    setResult(null);
+    setError(null);
+    setPage(next);
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <div>
-          <div className="flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-[var(--color-primary)]" />
-            <h3 className="text-[18px] font-semibold text-[var(--color-text)]">
-              Lịch sử khám & Lịch hẹn điều trị
-            </h3>
-            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[var(--text-xs)] font-medium tabular-nums">
-              {appointments.length} lần khám
-            </span>
-          </div>
-          <p className="mt-1 text-[var(--text-xs)] text-[var(--color-text-muted)]">
-            Theo dõi tiến trình các buổi điều trị, bác sĩ phụ trách và diễn tiến lâm sàng của bệnh nhân {patientName}.
-          </p>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="flex items-center gap-2">
+          <Calendar className="size-5 text-[var(--color-primary)]" />
+          <h3 className="text-lg font-semibold">Lịch sử khám và lịch hẹn</h3>
+          {result && <span className="text-sm text-[var(--color-text-muted)]">{result.totalCount} lịch hẹn</span>}
         </div>
-
-        <Link
-          href={`/appointments?patientId=${patientId}`}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-xs)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Đặt lịch hẹn mới</span>
+        <Link href="/appointments" className="text-sm font-medium text-[var(--color-primary)] hover:underline">
+          Mở lịch hẹn
         </Link>
       </div>
 
-      {/* Timeline List of Appointments */}
-      <div className="space-y-3">
-        {appointments.map((apt) => (
-          <div
-            key={apt.id}
-            className="p-4 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs hover:border-[var(--color-primary)] transition space-y-2.5"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--color-border)] pb-2.5">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5 text-[var(--text-sm)] font-bold text-[var(--color-text)] tabular-nums">
-                  <Clock className="w-4 h-4 text-[var(--color-primary)]" />
-                  <span>{apt.appointmentDate}</span>
-                </div>
-                <StatusTag
-                  variant={
-                    apt.status === "completed"
-                      ? "success"
-                      : apt.status === "in_progress"
-                      ? "warning"
-                      : apt.status === "cancelled"
-                      ? "neutral"
-                      : "info"
-                  }
-                >
-                  {apt.status === "completed"
-                    ? "Đã hoàn thành"
-                    : apt.status === "in_progress"
-                    ? "Đang điều trị"
-                    : apt.status === "cancelled"
-                    ? "Đã hủy"
-                    : "Đã lên lịch"}
-                </StatusTag>
-              </div>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {!result && !error && <p role="status" className="text-sm">Đang tải lịch sử khám…</p>}
+      {result?.totalCount === 0 && <p className="text-sm text-[var(--color-text-muted)]">Bệnh nhân chưa có lịch hẹn tại chi nhánh này.</p>}
 
-              <div className="flex items-center gap-1.5 text-[var(--text-xs)] text-[var(--color-text-muted)]">
-                <User className="w-3.5 h-3.5" />
-                <span className="font-medium text-[var(--color-text)]">{apt.doctorName}</span>
-              </div>
+      {result?.items.map((appointment) => (
+        <article key={appointment.id} className="space-y-2 p-4 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex items-center gap-2">
+              <Clock className="size-4" />
+              <time dateTime={appointment.startsAt}>{dateTimeFormat.format(new Date(appointment.startsAt))}</time>
+              <StatusTag variant={appointment.status === "Completed" ? "success" : "info"}>
+                {statusLabels[appointment.status]}
+              </StatusTag>
             </div>
-
-            <div>
-              <h4 className="text-[15px] font-semibold text-[var(--color-text)]">
-                {apt.serviceName}
-              </h4>
-              {apt.diagnosisNotes && (
-                <p className="mt-1 text-[13px] text-[var(--color-text-muted)] bg-[var(--color-bg)] p-2.5 rounded-[var(--radius)]">
-                  <strong className="text-[var(--color-text)] font-semibold">Chẩn đoán / Thủ thuật:</strong>{" "}
-                  {apt.diagnosisNotes}
-                </p>
-              )}
-            </div>
+            {appointment.doctorName && <span className="flex items-center gap-2"><User className="size-4" />{appointment.doctorName}</span>}
           </div>
-        ))}
-      </div>
-    </div>
+          {!!appointment.plannedServices.length && (
+            <p className="text-sm">{appointment.plannedServices.map((service) => service.serviceName).join(", ")}</p>
+          )}
+          {appointment.reason && <p className="text-sm text-[var(--color-text-muted)]">{appointment.reason}</p>}
+        </article>
+      ))}
+
+      {result && (page > 1 || page * result.pageSize < result.totalCount) && (
+        <nav className="flex items-center justify-end gap-4 text-sm" aria-label="Phân trang lịch sử khám">
+          <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={page === 1} onClick={() => changePage(page - 1)}>Trang trước</button>
+          <span>Trang {page}</span>
+          <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={page * result.pageSize >= result.totalCount} onClick={() => changePage(page + 1)}>Trang sau</button>
+        </nav>
+      )}
+    </section>
   );
 }

@@ -9,7 +9,7 @@ import { ApiClientError } from "@/lib/api-client";
 function AdminLoginForm() {
   const searchParams = useSearchParams();
   const rawReturnUrl = searchParams.get("returnUrl");
-  const returnUrl = rawReturnUrl && rawReturnUrl.startsWith("/admin") ? rawReturnUrl : "/admin/dashboard";
+  const returnUrl = rawReturnUrl && rawReturnUrl.startsWith("/admin/") ? rawReturnUrl : "/admin/dashboard";
 
   const { login, logout } = useAuth();
 
@@ -253,7 +253,7 @@ function AdminLoginForm() {
           {/* Security Notice */}
           <div className="mt-8 border-t border-slate-800/80 pt-6 text-center text-xs text-slate-500 space-y-1">
             <p className="text-slate-400 font-medium">Khu vực Giám sát & Quản trị Cấp cao</p>
-            <p>Mọi hành động đăng nhập & truy cập đều được ghi nhật ký kiểm toán (Audit Logs).</p>
+            <p>Thay đổi tài khoản và phân quyền được ghi vào nhật ký kiểm toán.</p>
           </div>
         </div>
       </div>

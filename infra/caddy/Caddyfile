@@ -1,0 +1,10 @@
+{$DENTAL_PUBLIC_HOST} {
+	@api path /api/v1 /api/v1/* /health /health/live
+	handle @api {
+		reverse_proxy {$DENTAL_API_UPSTREAM:api:8080}
+	}
+
+	handle {
+		reverse_proxy {$DENTAL_FRONTEND_UPSTREAM:frontend:3000}
+	}
+}

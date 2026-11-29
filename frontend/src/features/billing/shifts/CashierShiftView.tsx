@@ -273,7 +273,6 @@ export function CashierShiftView({
                       <td className="px-4 py-3 text-right">
                         <input
                           type="number"
-                          min={0}
                           value={actualTransfer}
                           onChange={(e) => setActualTransfer(Number(e.target.value))}
                           className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-right font-bold text-gray-900 focus:border-blue-500 focus:outline-none"
@@ -307,7 +306,6 @@ export function CashierShiftView({
                       <td className="px-4 py-3 text-right">
                         <input
                           type="number"
-                          min={0}
                           value={actualCard}
                           onChange={(e) => setActualCard(Number(e.target.value))}
                           className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-right font-bold text-gray-900 focus:border-blue-500 focus:outline-none"

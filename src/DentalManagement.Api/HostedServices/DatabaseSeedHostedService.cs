@@ -71,6 +71,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Appointments.Read,
                     DefaultPermissions.Appointments.Create,
                     DefaultPermissions.Appointments.Update,
+                    DefaultPermissions.Appointments.Treat,
                     DefaultPermissions.Prescriptions.Read,
                     DefaultPermissions.Prescriptions.Create
                 ]);
@@ -80,7 +81,10 @@ public sealed class DatabaseSeedHostedService : IHostedService
             else
             {
                 doctorRole.AddPermission(DefaultPermissions.Doctors.Read);
+                doctorRole.AddPermission(DefaultPermissions.Appointments.Treat);
                 doctorRole.AddPermission(DefaultPermissions.Clinics.Read);
+                doctorRole.AddPermission(DefaultPermissions.Prescriptions.Read);
+                doctorRole.AddPermission(DefaultPermissions.Prescriptions.Create);
                 await roleRepo.UpdateAsync(doctorRole, cancellationToken);
             }
 
@@ -95,6 +99,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Patients.Create,
                     DefaultPermissions.Appointments.Read,
                     DefaultPermissions.Appointments.Create,
+                    DefaultPermissions.Appointments.Confirm,
                     DefaultPermissions.Appointments.CheckIn,
                     DefaultPermissions.Reception.Read,
                     DefaultPermissions.Invoices.Read,
@@ -109,6 +114,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 receptionistRole.AddPermission(DefaultPermissions.Doctors.Read);
                 receptionistRole.AddPermission(DefaultPermissions.Clinics.Read);
                 receptionistRole.AddPermission(DefaultPermissions.Appointments.CheckIn);
+                receptionistRole.AddPermission(DefaultPermissions.Appointments.Confirm);
                 receptionistRole.AddPermission(DefaultPermissions.Reception.Read);
                 await roleRepo.UpdateAsync(receptionistRole, cancellationToken);
             }

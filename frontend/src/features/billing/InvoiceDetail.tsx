@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { InvoiceDto } from "@/types/invoice";
+import type { InvoiceDto, PaymentDto } from "@/types/invoice";
 import { PAYMENT_METHOD_LABELS } from "@/types/invoice";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { RecordPaymentModal } from "./RecordPaymentModal";
+import { RecordRefundForm } from "./RecordRefundForm";
 import { InvoicePrintModal } from "./print/InvoicePrintModal";
 import { invoiceService } from "@/services/invoice-service";
 import { formatVND } from "@/lib/format";
+import { useAuth } from "@/hooks/useAuth";
 
 interface InvoiceDetailProps {
   invoice: InvoiceDto;
@@ -23,6 +25,17 @@ export function InvoiceDetail({
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [refundPaymentId, setRefundPaymentId] = useState<string>();
+  const { hasPermission } = useAuth();
+  const canRefund = hasPermission("invoices.refund");
+  const refundPayment = invoice.payments.find((payment) => payment.id && payment.id === refundPaymentId);
+
+  function refundable(payment: PaymentDto) {
+    if (!payment.id || payment.amount <= 0 || !["cash", "card", "transfer"].includes(payment.method.toLowerCase())) return 0;
+    const refunds = invoice.payments.filter((entry) => entry.refundedPaymentId === payment.id)
+      .reduce((sum, entry) => sum + entry.amount, 0);
+    return Math.max(0, Math.round((payment.amount + refunds) * 100) / 100);
+  }
 
   const canPay =
     invoice.status === "Unpaid" || invoice.status === "PartiallyPaid";
@@ -163,7 +176,7 @@ export function InvoiceDetail({
           {invoice.discountValue > 0 && (
             <div className="flex justify-between text-green-600">
               <span>
-                Chiết khấu
+                {invoice.appliedPromoCode ? `Khuyến mãi ${invoice.appliedPromoCode}` : "Chiết khấu"}
                 {invoice.discountPercent > 0
                   ? ` (${invoice.discountPercent}%)`
                   : ""}
@@ -210,15 +223,17 @@ export function InvoiceDetail({
                   <th className="px-4 py-3 text-left font-medium text-gray-500">
                     Mã tham chiếu
                   </th>
+                  {canRefund && <th className="px-4 py-3 text-left font-medium text-gray-500">Thao tác</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
                 {invoice.payments.map((p, i) => (
-                  <tr key={i}>
+                  <tr key={p.id ?? i}>
                     <td className="px-4 py-3 text-gray-700">
                       {new Date(p.paidAt).toLocaleString("vi-VN")}
                     </td>
                     <td className="px-4 py-3 text-gray-700">
+                      {p.refundedPaymentId && <span className="mr-2 font-medium text-amber-800">Hoàn tiền</span>}
                       {PAYMENT_METHOD_LABELS[
                         p.method as keyof typeof PAYMENT_METHOD_LABELS
                       ] ?? p.method}
@@ -228,13 +243,25 @@ export function InvoiceDetail({
                     </td>
                     <td className="px-4 py-3 text-gray-500">
                       {p.reference ?? "—"}
+                      {p.refundedPaymentId && p.note && <p className="max-w-xs whitespace-pre-wrap break-words text-xs">{p.note}</p>}
                     </td>
+                    {canRefund && <td className="px-4 py-3">
+                      {refundable(p) > 0 && <button type="button" className="font-semibold text-[var(--color-primary)] underline" onClick={() => setRefundPaymentId(p.id ?? undefined)}>
+                        Ghi nhận hoàn tiền
+                      </button>}
+                    </td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </div>
+      )}
+
+      {canRefund && refundPayment?.id && refundable(refundPayment) > 0 && (
+        <RecordRefundForm key={refundPayment.id} invoiceId={invoice.id} paymentId={refundPayment.id}
+          maximum={refundable(refundPayment)} method={refundPayment.method} onClose={() => setRefundPaymentId(undefined)}
+          onSaved={() => { setRefundPaymentId(undefined); onRefresh?.(); }} />
       )}
 
       {/* Record Payment Modal */}

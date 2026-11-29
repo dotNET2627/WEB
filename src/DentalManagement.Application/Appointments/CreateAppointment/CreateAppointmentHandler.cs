@@ -45,8 +45,12 @@ public sealed class CreateAppointmentHandler
 
         return await _transactionRunner.ExecuteAsync(async ct =>
         {
-            if (!await _appointments.LockDoctorScheduleAsync(command.DoctorId, command.ClinicId, ct))
+            var doctor = await _appointments.LockDoctorScheduleAsync(command.DoctorId, command.ClinicId, ct);
+            if (doctor is null)
                 return Result<Guid>.Failure("doctor.not_found", "Không tìm thấy bác sĩ trong phòng khám.");
+
+            if (!AppointmentSchedule.Covers(doctor, command.ClinicId, command.StartsAt, command.EndsAt))
+                return Result<Guid>.Failure("appointment.outside_schedule", "Thời gian hẹn phải nằm trong ca trực của bác sĩ tại phòng khám.");
 
             bool conflict = await _appointments.HasDoctorConflictAsync(
                 command.DoctorId,

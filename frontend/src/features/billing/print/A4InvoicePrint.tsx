@@ -220,6 +220,7 @@ export const A4InvoicePrint = React.forwardRef<HTMLDivElement, A4InvoicePrintPro
                     <tr key={i}>
                       <td className="border px-2 py-1">{new Date(p.paidAt).toLocaleString("vi-VN")}</td>
                       <td className="border px-2 py-1 text-center font-medium">
+                        {p.refundedPaymentId && "Hoàn tiền · "}
                         {p.method === "Cash" ? "Tiền mặt" : p.method === "Transfer" ? "VietQR" : p.method === "Card" ? "Thẻ POS" : p.method}
                       </td>
                       <td className="border px-2 py-1 text-right font-bold text-gray-900">{formatVND(p.amount)}</td>

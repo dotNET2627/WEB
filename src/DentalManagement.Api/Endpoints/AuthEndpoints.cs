@@ -1,6 +1,8 @@
 using DentalManagement.Api.Common;
 using DentalManagement.Api.Filters;
+using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Identity.Commands.ChangePassword;
 using DentalManagement.Application.Identity.Commands.Login;
 using DentalManagement.Application.Identity.Commands.RefreshToken;
 using DentalManagement.Application.Identity.Commands.RevokeToken;
@@ -192,6 +194,19 @@ public static class AuthEndpoints
         })
         .WithName("GetCurrentUser")
         .RequireAuthorization();
+
+        group.MapPost("/change-password", async (ChangeStaffPasswordRequest request, ICurrentUser user,
+            ChangeStaffPassword service, HttpContext context, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } id) return Results.Unauthorized();
+            var result = await service.ChangeAsync(id, request, context.Connection.RemoteIpAddress?.ToString(), ct);
+            if (result.IsFailure)
+                return Results.Problem(statusCode: result.Error!.Code == "auth.incorrect_password" ? 403 : 400,
+                    title: result.Error.Code, detail: result.Error.Message);
+
+            AuthCookieHelper.DeleteRefreshTokenCookie(context);
+            return Results.NoContent();
+        }).RequireAuthorization().RequireRateLimiting("credential-write");
 
         return endpoints;
     }

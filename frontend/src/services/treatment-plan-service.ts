@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { TreatmentPlan, CreateTreatmentPlanRequest } from "@/types/treatment-plan";
+import type { TreatmentPlan, CreateTreatmentPlanRequest, TreatmentPlanStatus } from "@/types/treatment-plan";
 
 export const treatmentPlanService = {
   getByPatientId: (patientId: string) =>
@@ -9,5 +9,15 @@ export const treatmentPlanService = {
     apiClient.post<{ data: string }, CreateTreatmentPlanRequest>(
       `/api/v1/patients/${patientId}/treatment-plans`,
       payload
+    ),
+
+  update: (patientId: string, planId: string, payload: CreateTreatmentPlanRequest) =>
+    apiClient.put<TreatmentPlan, CreateTreatmentPlanRequest>(
+      `/api/v1/patients/${patientId}/treatment-plans/${planId}`, payload
+    ),
+
+  changeStatus: (patientId: string, planId: string, status: TreatmentPlanStatus) =>
+    apiClient.patch<TreatmentPlan, { status: TreatmentPlanStatus }>(
+      `/api/v1/patients/${patientId}/treatment-plans/${planId}/status`, { status }
     )
 };

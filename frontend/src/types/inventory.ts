@@ -59,7 +59,12 @@ export type InventoryTransactionType =
   | "ProcedureExport"
   | "Disposal"
   | "PrescriptionDispense"
-  | "Adjustment";
+  | "Adjustment"
+  | "CountIncrease"
+  | "CountDecrease"
+  | "TransferOut"
+  | "TransferIn"
+  | "TransferReturn";
 
 export interface ConsumeStockFefoRequest {
   inventoryItemId: string;

@@ -40,17 +40,14 @@ public sealed class SwitchClinicCommandHandler : ICommandHandler<SwitchClinicCom
             return Result<SwitchClinicResponseDto>.Failure("auth.account_disabled", "Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.");
         }
 
-        var assignedClinics = user.GetAssignedClinicIds();
-        if ((assignedClinics.Count > 0 && !assignedClinics.Contains(command.TargetClinicId))
-            || await _clinics.GetByIdAsync(command.TargetClinicId, cancellationToken) is not { IsActive: true })
+        var roles = await ClinicSessionScope.ResolveAsync(user, command.TargetClinicId, _clinics, _roleRepository, cancellationToken);
+        if (roles.Count == 0)
         {
             return Result<SwitchClinicResponseDto>.Failure(
                 "auth.clinic_access_denied",
                 "Bạn không có quyền thao tác trên phòng khám này.");
         }
 
-        var roleIds = user.GetRoleIdsForClinic(command.TargetClinicId);
-        var roles = await _roleRepository.GetByIdsAsync(roleIds, cancellationToken);
         var roleNames = roles.Select(r => r.Name).Distinct().ToList();
         var permissions = roles.SelectMany(r => r.Permissions).Distinct().ToList();
 

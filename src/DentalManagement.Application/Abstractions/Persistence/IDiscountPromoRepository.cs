@@ -16,5 +16,6 @@ public interface IDiscountPromoRepository
         CancellationToken cancellationToken);
     Task AddAsync(DiscountPromo promo, CancellationToken cancellationToken);
     Task ReplaceAsync(DiscountPromo promo, CancellationToken cancellationToken);
+    Task RecordUsageAsync(DiscountPromo promo, CancellationToken cancellationToken);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);
 }

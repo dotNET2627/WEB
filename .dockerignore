@@ -11,6 +11,10 @@
 **/*.user
 **/*.suo
 **/TestResults/
+**/storage/medical-images/
+**/appsettings.Local.json
 .env
 .env.*
+**/*.env
+infra/mongo/keyfile
 !*.example

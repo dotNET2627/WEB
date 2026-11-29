@@ -8,7 +8,12 @@ public enum InventoryTransactionType
     ProcedureExport = 2,
     Disposal = 3,
     PrescriptionDispense = 4,
-    Adjustment = 5
+    Adjustment = 5,
+    CountIncrease = 6,
+    CountDecrease = 7,
+    TransferOut = 8,
+    TransferIn = 9,
+    TransferReturn = 10
 }
 
 public sealed class InventoryTransaction : Entity

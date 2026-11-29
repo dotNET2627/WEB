@@ -1,0 +1,101 @@
+using DentalManagement.Domain.Common;
+
+namespace DentalManagement.Domain.Prescriptions;
+
+public sealed record PrescriptionLine(
+    Guid? InventoryItemId, string Name, string Unit, int Quantity, string Dosage, string? Instructions);
+
+public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid doctorId, Guid? appointmentId)
+    : AuditableEntity(id)
+{
+    public Guid ClinicId { get; } = clinicId;
+    public Guid PatientId { get; } = patientId;
+    public Guid DoctorId { get; } = doctorId;
+    public Guid? AppointmentId { get; } = appointmentId;
+    public string Code => $"RX-{Id:N}".ToUpperInvariant();
+    public PrescriptionStatus Status { get; private set; }
+    public string Diagnosis { get; private set; } = string.Empty;
+    public string? Notes { get; private set; }
+    public IReadOnlyList<PrescriptionLine> Lines { get; private set; } = [];
+    public DateTimeOffset? IssuedAt { get; private set; }
+    public DateTimeOffset? DispensedAt { get; private set; }
+    public Guid? DispensedBy { get; private set; }
+
+    public Result SaveDraft(string diagnosis, string? notes, IReadOnlyCollection<PrescriptionLine> lines)
+    {
+        if (Status != PrescriptionStatus.Draft)
+            return InvalidState("Chỉ có thể sửa đơn nháp.");
+        if (string.IsNullOrWhiteSpace(diagnosis) || lines.Count == 0 ||
+            lines.Any(line => string.IsNullOrWhiteSpace(line.Name) || string.IsNullOrWhiteSpace(line.Unit) ||
+                string.IsNullOrWhiteSpace(line.Dosage) || line.Quantity < 1))
+            return Result.Failure("prescription.invalid", "Nhập chẩn đoán, tên thuốc, số lượng, đơn vị và liều dùng.");
+
+        Diagnosis = diagnosis.Trim();
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        Lines = lines.ToArray();
+        Touch();
+        return Result.Success();
+    }
+
+    public Result Issue(DateTimeOffset now)
+    {
+        if (Status == PrescriptionStatus.Issued)
+            return Result.Success();
+        if (Status != PrescriptionStatus.Draft || Lines.Count == 0)
+            return InvalidState("Chỉ có thể phát hành đơn nháp có thuốc.");
+
+        Status = PrescriptionStatus.Issued;
+        IssuedAt = now;
+        Touch();
+        return Result.Success();
+    }
+
+    public Result Cancel()
+    {
+        if (Status == PrescriptionStatus.Dispensed)
+            return InvalidState("Đơn đã cấp thuốc không thể hủy.");
+        if (Status == PrescriptionStatus.Cancelled)
+            return Result.Success();
+
+        Status = PrescriptionStatus.Cancelled;
+        Touch();
+        return Result.Success();
+    }
+
+    public Result Dispense(Guid userId, DateTimeOffset now)
+    {
+        if (Status == PrescriptionStatus.Dispensed)
+            return Result.Success();
+        if (Status != PrescriptionStatus.Issued)
+            return InvalidState("Chỉ có thể cấp thuốc cho đơn đã phát hành.");
+        if (Lines.Any(line => line.InventoryItemId is null))
+            return Result.Failure("prescription.external_medicine", "Đơn có thuốc ngoài kho phòng khám nên không thể cấp phát tại quầy.");
+
+        Status = PrescriptionStatus.Dispensed;
+        DispensedAt = now;
+        DispensedBy = userId;
+        Touch();
+        return Result.Success();
+    }
+
+    public static Prescription Restore(
+        Guid id, Guid clinicId, Guid patientId, Guid doctorId, Guid? appointmentId, PrescriptionStatus status,
+        string diagnosis, string? notes, IReadOnlyList<PrescriptionLine> lines, DateTimeOffset createdAt,
+        DateTimeOffset updatedAt, DateTimeOffset? issuedAt, DateTimeOffset? dispensedAt, Guid? dispensedBy)
+    {
+        var prescription = new Prescription(id, clinicId, patientId, doctorId, appointmentId)
+        {
+            Status = status,
+            Diagnosis = diagnosis,
+            Notes = notes,
+            Lines = lines,
+            IssuedAt = issuedAt,
+            DispensedAt = dispensedAt,
+            DispensedBy = dispensedBy
+        };
+        prescription.SetAuditDates(createdAt, updatedAt);
+        return prescription;
+    }
+
+    private static Result InvalidState(string message) => Result.Failure("prescription.invalid_state", message);
+}

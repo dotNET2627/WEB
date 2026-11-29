@@ -80,6 +80,12 @@ function LoginForm() {
             <p className="mt-1.5 text-sm text-slate-500">Hệ thống Quản lý Nha khoa & Phòng khám</p>
           </div>
 
+          {searchParams.get("passwordChanged") === "1" && (
+            <p className="mb-6 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">
+              Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu mới.
+            </p>
+          )}
+
           {/* Error Alert Box */}
           {errorMessage && (
             <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-800 animate-in fade-in slide-in-from-top-1">

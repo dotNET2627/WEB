@@ -25,6 +25,10 @@ public sealed class InvoiceDocument : MongoDocument
     [BsonElement("discountPercent")]
     public decimal DiscountPercent { get; init; }
 
+    [BsonElement("appliedPromoCode")]
+    [BsonIgnoreIfNull]
+    public string? AppliedPromoCode { get; init; }
+
     [BsonElement("notes")]
     public string? Notes { get; init; }
 
@@ -51,4 +55,6 @@ public sealed record PaymentDocument(
     DateTimeOffset PaidAt,
     string? Reference,
     string? Note = null,
-    Guid? Id = null);
+    Guid? Id = null,
+    [property: BsonIgnoreIfNull] Guid? RefundedPaymentId = null,
+    [property: BsonIgnoreIfNull] Guid? RefundedBy = null);

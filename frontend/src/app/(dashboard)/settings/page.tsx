@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
+import { ChangePasswordForm } from "@/features/staff-admin/ChangePasswordForm";
 import { Sliders, Lock, Bell, Shield, Save } from "lucide-react";
 
 export default function SettingsPage() {
@@ -273,6 +274,7 @@ export default function SettingsPage() {
             <span>Lưu tất cả thiết lập</span>
           </button>
         </div>
+        <ChangePasswordForm />
       </div>
 
       {/* Screen Lock Overlay Modal as per ADMIN_UI_RULES.md mục 8 */}

@@ -12,6 +12,7 @@ export interface InvoiceDto {
   discountAmount: number;
   discountPercent: number;
   discountValue: number;
+  appliedPromoCode?: string | null;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
@@ -33,12 +34,21 @@ export interface InvoiceLineDto {
 }
 
 export interface PaymentDto {
+  refundedPaymentId?: string | null;
+  refundedBy?: string | null;
   amount: number;
   method: string;
   paidAt: string;
   reference?: string | null;
   note?: string | null;
   id?: string | null;
+}
+
+export interface RecordRefundRequest {
+  requestId: string;
+  amount: number;
+  reason: string;
+  reference: string;
 }
 
 export interface InvoiceSummaryDto {
@@ -55,6 +65,7 @@ export interface InvoiceSummaryDto {
 }
 
 export interface CreateInvoiceRequest {
+  promoCode?: string | null;
   patientId: string;
   clinicId: string;
   appointmentId?: string | null;
@@ -91,6 +102,7 @@ export interface InvoiceVietQrDto {
   description: string;
   qrImageUrl: string;
   qrPayload: string;
+  automaticReconciliation: boolean;
 }
 
 export type PaymentMethod = "Cash" | "Card" | "Transfer" | "Insurance" | "Other";

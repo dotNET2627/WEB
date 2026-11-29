@@ -94,6 +94,10 @@ services:
       Jwt__Issuer: DentalManagement.Api
       Jwt__Audience: DentalManagement.Client
       Frontend__Origin: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      PatientGoogle__ClientId: ${PATIENT_GOOGLE_CLIENT_ID:-}
+      PatientOtp__RelayUrl: ${PATIENT_OTP_RELAY_URL:-}
+      PatientOtp__RelayToken: ${PATIENT_OTP_RELAY_TOKEN:-}
+      PatientOtp__CodeKey: ${PATIENT_OTP_CODE_KEY:-}
       Bootstrap__AdminEmail: ${BOOTSTRAP_ADMIN_EMAIL:-}
       Bootstrap__AdminPassword: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     volumes:

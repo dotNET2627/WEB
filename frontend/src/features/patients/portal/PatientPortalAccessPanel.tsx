@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Copy } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { apiClient } from "@/lib/api-client";
+import { dateTime } from "@/features/portal/portal-types";
+
+type AccessState = { inviteExpiresAt: string | null; sessionExpiresAt: string | null; googleLinked: boolean; otpLinked: boolean };
+type Invitation = { code: string; expiresAt: string };
+
+const empty: AccessState = { inviteExpiresAt: null, sessionExpiresAt: null, googleLinked: false, otpLinked: false };
+const action = "inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--color-border)] px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50";
+
+export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
+  const endpoint = `/api/v1/patients/${patientId}/portal-access`;
+  const [access, setAccess] = useState<AccessState>();
+  const [invite, setInvite] = useState<Invitation>();
+  const [link, setLink] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [confirm, setConfirm] = useState<"issue" | "revoke" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void apiClient.get<AccessState>(endpoint, { signal: controller.signal })
+      .then((state) => {
+        if (!controller.signal.aborted) setAccess(state);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Chưa thể tải quyền truy cập.");
+      });
+    return () => controller.abort();
+  }, [endpoint, attempt]);
+
+  const changeAccess = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      if (confirm === "issue") {
+        const next = await apiClient.post<Invitation, never>(endpoint + "/invite");
+        setInvite(next);
+        setLink(`${window.location.origin}/portal/activate#code=${encodeURIComponent(next.code)}`);
+        setAccess({ ...empty, inviteExpiresAt: next.expiresAt });
+      } else if (confirm === "revoke") {
+        await apiClient.delete(endpoint);
+        setInvite(undefined);
+        setLink("");
+        setAccess(empty);
+        setNotice("Đã thu hồi quyền truy cập cổng bệnh nhân.");
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Không thể cập nhật quyền truy cập.");
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  };
+
+  const issuance = confirm === "issue";
+
+  return (
+    <section className="space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-5 sm:p-6">
+      <div>
+        <h2 className="text-xl font-semibold">Quyền truy cập cổng bệnh nhân</h2>
+        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">Xác minh danh tính của bệnh nhân trước khi cấp mã. Trao mã hoặc liên kết trực tiếp cho đúng người.</p>
+      </div>
+      {!access && !error && <p role="status" className="text-sm">Đang tải quyền truy cập…</p>}
+      {access && (
+        <>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="font-semibold">Hạn mã kích hoạt</dt>
+              <dd className="mt-1 text-slate-700">{access.inviteExpiresAt ? dateTime.format(new Date(access.inviteExpiresAt)) : "Chưa có mã"}</dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="font-semibold">Hạn phiên đăng nhập</dt>
+              <dd className="mt-1 text-slate-700">{access.sessionExpiresAt ? dateTime.format(new Date(access.sessionExpiresAt)) : "Chưa có phiên"}</dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="font-semibold">Tài khoản Google</dt>
+              <dd className="mt-1 text-slate-700">{access.googleLinked ? "Đã liên kết" : "Chưa liên kết"}</dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="font-semibold">Đăng nhập OTP</dt>
+              <dd className="mt-1 text-slate-700">{access.otpLinked ? "Đã liên kết" : "Chưa liên kết"}</dd>
+            </div>
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={action} disabled={busy} onClick={() => setConfirm("issue")}>Cấp mã kích hoạt</button>
+            <button type="button" className={action + " text-rose-800"} disabled={busy || (!access.inviteExpiresAt && !access.sessionExpiresAt && !access.googleLinked && !access.otpLinked)}
+              onClick={() => setConfirm("revoke")}>Thu hồi quyền truy cập</button>
+            <button type="button" className={action} disabled={busy} onClick={() => {
+              setError("");
+              setAttempt((count) => count + 1);
+            }}>Cập nhật trạng thái</button>
+          </div>
+        </>
+      )}
+      {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+      {error && !access && <button type="button" className={action} onClick={() => {
+        setError("");
+        setAttempt((count) => count + 1);
+      }}>Tải lại</button>}
+      {invite && (
+        <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
+          <p>Mã dùng một lần, hết hạn lúc <time dateTime={invite.expiresAt} className="font-semibold">{dateTime.format(new Date(invite.expiresAt))}</time>.</p>
+          <label className="block font-medium">Liên kết kích hoạt
+            <input readOnly value={link} onFocus={(event) => event.currentTarget.select()} className="mt-1 w-full rounded-lg border border-teal-300 bg-white px-3 py-2 font-mono" />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {[[link, "Sao chép liên kết"], [invite.code, "Sao chép mã"]].map(([value, label]) => (
+              <button key={label} type="button" className={action + " bg-white"} onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(value);
+                  setNotice("Đã sao chép.");
+                } catch {
+                  setNotice("Hãy chọn và sao chép liên kết trong ô phía trên.");
+                }
+              }}><Copy size={16} aria-hidden="true" />{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {notice && <p className="text-sm text-teal-800" role="status">{notice}</p>}
+      <ConfirmDialog isOpen={confirm !== null} isLoading={busy} onClose={() => setConfirm(null)} onConfirm={changeAccess}
+        title={issuance ? "Cấp mã kích hoạt" : "Thu hồi quyền truy cập"} isDestructive={!issuance}
+        description={issuance
+          ? "Xác nhận bạn đã kiểm tra danh tính của người nhận. Cấp mã mới sẽ vô hiệu hóa mã, phiên và các liên kết đăng nhập trước đó."
+          : "Mã kích hoạt, phiên và các liên kết đăng nhập hiện tại sẽ mất hiệu lực ngay."}
+        confirmLabel={issuance ? "Đã xác minh, cấp mã" : "Thu hồi"} />
+    </section>
+  );
+}

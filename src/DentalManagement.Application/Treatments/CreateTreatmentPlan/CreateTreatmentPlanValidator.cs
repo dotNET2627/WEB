@@ -25,8 +25,8 @@ public sealed class CreateTreatmentPlanValidator : AbstractValidator<CreateTreat
             .WithMessage("Chi phí dự kiến không được là số âm.");
 
         RuleFor(x => x.EndDate)
-            .GreaterThan(x => x.StartDate)
-            .WithMessage("Ngày kết thúc dự kiến phải sau ngày bắt đầu.")
+            .GreaterThanOrEqualTo(x => x.StartDate)
+            .WithMessage("Ngày kết thúc dự kiến phải cùng ngày hoặc sau ngày bắt đầu.")
             .When(x => x.EndDate.HasValue);
     }
 }

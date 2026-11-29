@@ -38,7 +38,8 @@ public sealed class JsonWebTokenService : ITokenService
             new(JwtRegisteredClaimNames.Email, user.Email),
             new(JwtRegisteredClaimNames.Name, user.FullName),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            new("clinicId", activeClinicId.ToString())
+            new("clinicId", activeClinicId.ToString()),
+            new("sessionVersion", user.SessionVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
         };
 
         foreach (var role in roles)

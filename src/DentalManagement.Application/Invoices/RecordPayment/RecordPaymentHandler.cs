@@ -1,5 +1,6 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Invoices.VietQr;
 using DentalManagement.Domain.Billing;
 using DentalManagement.Domain.Common;
 
@@ -11,24 +12,40 @@ public sealed class RecordPaymentHandler
     private readonly IInvoiceRepository _invoices;
     private readonly ITransactionRunner _tx;
 
-    public RecordPaymentHandler(IInvoiceRepository invoices, ITransactionRunner tx)
+    private readonly TransferReconciliationOptions _options;
+    private readonly TransferReconciliation _reconciliation;
+
+    public RecordPaymentHandler(IInvoiceRepository invoices, ITransactionRunner tx,
+        TransferReconciliationOptions options, TransferReconciliation reconciliation)
     {
         _invoices = invoices;
         _tx = tx;
+        _options = options;
+        _reconciliation = reconciliation;
     }
 
-    public Task<Result> Handle(RecordPaymentCommand command, CancellationToken cancellationToken) =>
-        _tx.ExecuteAsync(async ct =>
+    public Task<Result> Handle(RecordPaymentCommand command, CancellationToken cancellationToken)
     {
-        var invoice = await _invoices.GetByIdAsync(command.InvoiceId, ct);
-        if (invoice is null || invoice.ClinicId != command.ClinicId)
-            return Result.Failure("invoice.not_found", $"Không tìm thấy hóa đơn '{command.InvoiceId}'.");
+        var method = command.Method?.Trim();
+        if (string.IsNullOrEmpty(method))
+            return Task.FromResult(Result.Failure("invoice.invalid_payment_method", "Chọn phương thức thanh toán."));
+        if (string.Equals(method, "Transfer", StringComparison.OrdinalIgnoreCase) &&
+            _options.ForClinic(command.ClinicId) is { } channel)
+            return _reconciliation.RecordManualAsync(channel, command.InvoiceId, command.Amount,
+                command.Reference, command.Note, cancellationToken);
 
-        var payment = new Payment(command.Amount, command.Method, DateTimeOffset.UtcNow, command.Reference, command.Note);
-        var result  = invoice.RegisterPayment(payment);
-        if (result.IsFailure) return result;
+        return _tx.ExecuteAsync(async ct =>
+        {
+            var invoice = await _invoices.GetByIdAsync(command.InvoiceId, ct);
+            if (invoice is null || invoice.ClinicId != command.ClinicId)
+                return Result.Failure("invoice.not_found", $"Không tìm thấy hóa đơn '{command.InvoiceId}'.");
 
-        await _invoices.ReplaceAsync(invoice, ct);
-        return Result.Success();
-    }, cancellationToken);
+            var payment = new Payment(command.Amount, method, DateTimeOffset.UtcNow, command.Reference, command.Note);
+            var result = invoice.RegisterPayment(payment);
+            if (result.IsFailure) return result;
+
+            await _invoices.ReplaceAsync(invoice, ct);
+            return Result.Success();
+        }, cancellationToken);
+    }
 }

@@ -32,9 +32,10 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
     public async Task<DiscountPromo?> GetByCodeAsync(string code, CancellationToken cancellationToken)
     {
         var normalized = code.Trim().ToUpperInvariant();
-        var document = await _context.DiscountPromos
-            .Find(x => x.Code == normalized)
-            .FirstOrDefaultAsync(cancellationToken);
+        var filter = Builders<DiscountPromoDocument>.Filter.Eq(x => x.Code, normalized);
+        var document = _sessionAccessor.Current is { } session
+            ? await _context.DiscountPromos.Find(session, filter).FirstOrDefaultAsync(cancellationToken)
+            : await _context.DiscountPromos.Find(filter).FirstOrDefaultAsync(cancellationToken);
 
         return document is null ? null : DiscountPromoDocumentMapper.ToDomain(document);
     }
@@ -113,20 +114,44 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
     public async Task ReplaceAsync(DiscountPromo promo, CancellationToken cancellationToken)
     {
         var document = DiscountPromoDocumentMapper.ToDocument(promo);
+        var update = Builders<DiscountPromoDocument>.Update
+            .Set(x => x.Title, document.Title)
+            .Set(x => x.Description, document.Description)
+            .Set(x => x.DiscountType, document.DiscountType)
+            .Set(x => x.DiscountValue, document.DiscountValue)
+            .Set(x => x.MaxDiscountAmount, document.MaxDiscountAmount)
+            .Set(x => x.MinOrderAmount, document.MinOrderAmount)
+            .Set(x => x.StartDate, document.StartDate)
+            .Set(x => x.EndDate, document.EndDate)
+            .Set(x => x.UsageLimit, document.UsageLimit)
+            .Set(x => x.Scope, document.Scope)
+            .Set(x => x.ApplicableServiceIds, document.ApplicableServiceIds)
+            .Set(x => x.ApplicableCategoryIds, document.ApplicableCategoryIds)
+            .Set(x => x.IsActive, document.IsActive)
+            .Set(x => x.UpdatedAt, document.UpdatedAt);
 
         if (_sessionAccessor.Current is { } session)
         {
-            await _context.DiscountPromos.ReplaceOneAsync(
+            await _context.DiscountPromos.UpdateOneAsync(
                 session,
                 x => x.Id == document.Id,
-                document,
+                update,
                 cancellationToken: cancellationToken);
             return;
         }
 
-        await _context.DiscountPromos.ReplaceOneAsync(
+        await _context.DiscountPromos.UpdateOneAsync(
             x => x.Id == document.Id,
-            document,
+            update,
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task RecordUsageAsync(DiscountPromo promo, CancellationToken cancellationToken)
+    {
+        var session = _sessionAccessor.Current
+            ?? throw new InvalidOperationException("A promotion must be recorded in the invoice transaction.");
+        await _context.DiscountPromos.UpdateOneAsync(session, x => x.Id == promo.Id,
+            Builders<DiscountPromoDocument>.Update.Inc(x => x.UsedCount, 1).Set(x => x.UpdatedAt, promo.UpdatedAt),
             cancellationToken: cancellationToken);
     }
 

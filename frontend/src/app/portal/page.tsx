@@ -8,11 +8,8 @@ import {
   ShieldCheck,
   ArrowRight,
   Headphones,
-  CheckCircle2,
   Sparkles,
-  Award,
-  ChevronRight,
-  Activity
+  ChevronRight
 } from "lucide-react";
 import { SITE } from "@/config/site";
 
@@ -102,15 +99,16 @@ export default function PatientPortalLandingPage() {
           {/* Action CTAs */}
           <div className="flex items-center gap-3">
             <a
-              href="tel:19006868"
+              href="#hotline"
+              onClick={(e) => scrollToSection(e, "hotline")}
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-indigo-600 bg-slate-100 hover:bg-slate-200/70 transition"
             >
               <Headphones className="w-4 h-4 text-indigo-600" />
-              <span>1900 6868</span>
+              <span>Hỗ trợ</span>
             </a>
 
             <Link
-              href="/portal/login"
+              href="/portal/dashboard"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.98] shadow-md shadow-indigo-600/25 transition-all cursor-pointer"
             >
               <span>Vào sổ khám</span>
@@ -149,13 +147,13 @@ export default function PatientPortalLandingPage() {
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
-                Không cần mang theo sổ giấy, không lo thất lạc đơn thuốc hay phim chụp X-quang. Chỉ với một cú chạm, bạn có thể theo dõi tiến độ điều trị, răng sứ, niềng răng và nhận lịch nhắc hẹn tự động ngay trên điện thoại.
+                Xem lịch hẹn, tra cứu toa thuốc đã phát hành và gửi yêu cầu đặt lịch tại nơi bạn đăng ký khám.
               </p>
 
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
                 <Link
-                  href="/portal/login"
+                  href="/portal/dashboard"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl font-bold text-base text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-500 shadow-xl shadow-indigo-600/30 active:scale-[0.99] transition-all cursor-pointer"
                 >
                   <span>Truy cập Sổ khám ngay</span>
@@ -170,22 +168,6 @@ export default function PatientPortalLandingPage() {
                   <span>Khám phá tính năng</span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </a>
-              </div>
-
-              {/* Trust Badges */}
-              <div className="pt-6 border-t border-slate-200/80 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs sm:text-sm font-semibold text-slate-600">
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  Đăng nhập OTP & Google
-                </span>
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  Bảo mật y tế đa tầng
-                </span>
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  Đồng bộ phác đồ tức thì
-                </span>
               </div>
 
             </div>
@@ -204,57 +186,19 @@ export default function PatientPortalLandingPage() {
                   <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-indigo-500/20">
-                        BN
+                        <ShieldCheck aria-hidden="true" size={22} />
                       </div>
                       <div>
-                        <h4 className="font-bold text-slate-900 text-base">Hồ Sơ Nụ Cười</h4>
-                        <p className="text-xs font-mono font-medium text-indigo-600">Mã BN: BN-2026-8888</p>
+                        <h2 className="font-bold text-slate-900 text-base">Đã có mã kích hoạt?</h2>
+                        <p className="text-xs text-slate-600">Mã do phòng khám cấp sau khi xác minh hồ sơ.</p>
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">
-                      ĐANG ĐIỀU TRỊ
-                    </span>
                   </div>
 
-                  {/* Active Treatment Progress */}
-                  <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-700">Chỉnh nha & Răng sứ Thẩm mỹ</span>
-                      <span className="font-bold text-indigo-700">Hoàn thành 85%</span>
-                    </div>
-                    <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
-                      <div className="bg-gradient-to-r from-indigo-600 to-teal-500 h-full w-[85%] rounded-full transition-all" />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Răng #11, #21, #22</span>
-                      <span className="text-emerald-600 font-semibold">Tái khám: 15/10/2026</span>
-                    </div>
-                  </div>
-
-                  {/* Feature Quick Grid inside Preview */}
-                  <div className="grid grid-cols-2 gap-3 text-left">
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                      <Calendar className="w-4 h-4 text-indigo-600" />
-                      <p className="font-bold text-xs text-slate-800">Lịch Hẹn Khám</p>
-                      <p className="text-[11px] text-slate-500">09:30 - Thứ Bảy tới</p>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                      <FileText className="w-4 h-4 text-teal-600" />
-                      <p className="font-bold text-xs text-slate-800">Đơn Thuốc Online</p>
-                      <p className="text-[11px] text-slate-500">3 loại thuốc chỉ định</p>
-                    </div>
-                  </div>
-
-                  {/* Callout */}
-                  <div className="p-3 rounded-xl bg-slate-900 text-white flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-teal-400" />
-                      Dữ liệu mã hóa bảo mật
-                    </span>
-                    <Link href="/portal/login" className="text-teal-300 font-bold hover:underline flex items-center gap-1">
-                      Xem chi tiết &rarr;
-                    </Link>
-                  </div>
+                  <p className="text-sm text-slate-600">Mỗi mã có hiệu lực trong 15 phút và dùng để mở đúng hồ sơ của bạn.</p>
+                  <Link href="/portal/activate" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 text-sm font-semibold text-white hover:bg-indigo-800">
+                    Nhập mã phòng khám cấp <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
 
                 </div>
 
@@ -284,20 +228,7 @@ export default function PatientPortalLandingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            
-            {/* Card 1: Tra cứu hồ sơ & phác đồ */}
-            <div className="p-7 rounded-3xl bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 hover:border-indigo-200 transition-all duration-300 space-y-4 group">
-              <div className="w-13 h-13 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 group-hover:scale-110 transition-transform">
-                <Activity className="w-6 h-6" />
-              </div>
-              <h4 className="text-lg font-bold text-slate-900">
-                Phác Đồ & Tiến Độ Trực Quan
-              </h4>
-              <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Xem chi tiết từng giai đoạn điều trị răng, hình ảnh chụp X-quang, mô phỏng kết quả sau khi niềng răng hoặc bọc sứ thẩm mỹ.
-              </p>
-            </div>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 
             {/* Card 2: Lịch hẹn & Nhắc hẹn tự động */}
             <div className="p-7 rounded-3xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200/80 hover:border-teal-200 transition-all duration-300 space-y-4 group">
@@ -305,10 +236,10 @@ export default function PatientPortalLandingPage() {
                 <Calendar className="w-6 h-6" />
               </div>
               <h4 className="text-lg font-bold text-slate-900">
-                Nhắc Lịch Tái Khám Tự Động
+                Lịch hẹn và đặt lịch khám
               </h4>
               <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Không lo quên lịch siết mắc cài, cạo vôi răng định kỳ. Nhận thông báo nhắc hẹn trước 24 giờ qua tin nhắn SMS và Zalo.
+                Chọn bác sĩ, chọn giờ trống và theo dõi trạng thái xác nhận của phòng khám.
               </p>
             </div>
 
@@ -318,23 +249,10 @@ export default function PatientPortalLandingPage() {
                 <FileText className="w-6 h-6" />
               </div>
               <h4 className="text-lg font-bold text-slate-900">
-                Đơn Thuốc & Hướng Dẫn Tại Nhà
+                Toa thuốc đã phát hành
               </h4>
               <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Xem lại liều dùng đơn thuốc chính xác của bác sĩ phụ trách và cẩm nang chăm sóc răng miệng sau nhổ răng hoặc phẫu thuật.
-              </p>
-            </div>
-
-            {/* Card 4: Minh bạch chi phí & Thẻ bảo hành */}
-            <div className="p-7 rounded-3xl bg-slate-50 hover:bg-emerald-50/50 border border-slate-200/80 hover:border-emerald-200 transition-all duration-300 space-y-4 group">
-              <div className="w-13 h-13 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 group-hover:scale-110 transition-transform">
-                <Award className="w-6 h-6" />
-              </div>
-              <h4 className="text-lg font-bold text-slate-900">
-                Bảo Hành & Lịch Sử Chi Phí
-              </h4>
-              <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Lưu trữ thẻ bảo hành chính hãng (răng sứ, trụ implant), hóa đơn điện tử minh bạch từng hạng mục thanh toán.
+                Xem tên thuốc, liều dùng và hướng dẫn do bác sĩ ghi trên toa.
               </p>
             </div>
 
@@ -358,7 +276,7 @@ export default function PatientPortalLandingPage() {
               ĐƠN GIẢN & NHANH CHÓNG
             </span>
             <h3 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              3 Bước Đăng Nhập Sổ Khám Trong 30 Giây
+              Kích hoạt hồ sơ
             </h3>
             <p className="text-sm sm:text-base text-slate-400 leading-relaxed font-normal">
               Không cần đăng ký phức tạp hay ghi nhớ mật khẩu rườm rà.
@@ -370,18 +288,18 @@ export default function PatientPortalLandingPage() {
             {/* Step 1 */}
             <div className="p-8 rounded-3xl bg-slate-800/60 border border-slate-700/70 relative space-y-4 backdrop-blur-md">
               <span className="text-5xl font-black text-indigo-400/30">01</span>
-              <h4 className="text-xl font-bold text-white">Nhập số điện thoại</h4>
+              <h4 className="text-xl font-bold text-white">Nhận mã từ phòng khám</h4>
               <p className="text-sm text-slate-300 leading-relaxed font-normal">
-                Nhập số điện thoại bạn đã đăng ký tại phòng khám hoặc chọn đăng nhập nhanh bằng tài khoản Google.
+                Liên hệ nơi bạn đăng ký khám để xác minh danh tính và nhận mã kích hoạt.
               </p>
             </div>
 
             {/* Step 2 */}
             <div className="p-8 rounded-3xl bg-slate-800/60 border border-slate-700/70 relative space-y-4 backdrop-blur-md">
               <span className="text-5xl font-black text-purple-400/30">02</span>
-              <h4 className="text-xl font-bold text-white">Nhập mã xác thực OTP</h4>
+              <h4 className="text-xl font-bold text-white">Dùng mã một lần</h4>
               <p className="text-sm text-slate-300 leading-relaxed font-normal">
-                Hệ thống gửi mã bảo mật 6 chữ số qua tin nhắn SMS tới điện thoại của bạn, có hiệu lực trong 5 phút.
+                Mở liên kết hoặc nhập mã trong vòng 15 phút kể từ lúc được cấp.
               </p>
             </div>
 
@@ -390,7 +308,7 @@ export default function PatientPortalLandingPage() {
               <span className="text-5xl font-black text-teal-400/30">03</span>
               <h4 className="text-xl font-bold text-white">Theo dõi hồ sơ ngay</h4>
               <p className="text-sm text-slate-300 leading-relaxed font-normal">
-                Truy cập ngay bảng điều khiển cá nhân, xem phác đồ điều trị, đơn thuốc và lịch hẹn tái khám đã sẵn sàng.
+                Xem lịch hẹn, toa thuốc và gửi yêu cầu đặt lịch mới.
               </p>
             </div>
 
@@ -398,10 +316,10 @@ export default function PatientPortalLandingPage() {
 
           <div className="text-center mt-12">
             <Link
-              href="/portal/login"
+              href="/portal/activate"
               className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl font-bold text-base text-slate-900 bg-white hover:bg-slate-100 shadow-xl transition-all cursor-pointer"
             >
-              <span>Trải nghiệm ngay</span>
+              <span>Nhập mã kích hoạt</span>
               <ArrowRight className="w-5 h-5 text-indigo-600" />
             </Link>
           </div>
@@ -423,10 +341,10 @@ export default function PatientPortalLandingPage() {
                   BẢO VỆ DỮ LIỆU Y TẾ
                 </span>
                 <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
-                  Thông Tin Bệnh Án Của Bạn Được Bảo Vệ Tuyệt Đối
+                  Truy cập theo hồ sơ được cấp
                 </h3>
                 <p className="text-sm sm:text-base text-indigo-200 leading-relaxed max-w-2xl font-normal">
-                  Mọi hồ sơ chụp chiếu, đơn thuốc và nhật ký điều trị được mã hóa chuẩn y khoa. Chỉ bạn mới có quyền truy cập thông qua mã OTP di động xác thực một lần hoặc tài khoản Google liên kết.
+                  Mã kích hoạt mở một hồ sơ tại chi nhánh đã cấp mã. Hãy giữ mã riêng và đăng xuất khi dùng thiết bị chung.
                 </p>
               </div>
 
@@ -459,21 +377,13 @@ export default function PatientPortalLandingPage() {
             <Headphones className="w-8 h-8" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Cần Hỗ Trợ Đăng Nhập Hoặc Đổi Số Điện Thoại?
+            Cần hỗ trợ kích hoạt?
           </h3>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal max-w-xl mx-auto">
-            Tổng đài chăm sóc khách hàng và lễ tân nha khoa luôn sẵn sàng hỗ trợ bạn kích hoạt hồ sơ, đặt lịch khẩn cấp hoặc giải đáp thắc mắc phác đồ điều trị.
+            Liên hệ nơi bạn đăng ký khám nếu mã đã hết hạn hoặc cần thu hồi quyền truy cập.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
-            <a
-              href="tel:19006868"
-              className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl font-bold text-base text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-600/25 transition cursor-pointer"
-            >
-              <Headphones className="w-5 h-5" />
-              <span>Gọi Hotline 1900 6868 (Giờ làm việc)</span>
-            </a>
-
             <Link
               href="/portal/login"
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-bold text-base text-slate-700 hover:text-indigo-600 bg-white border border-slate-200 hover:border-indigo-300 shadow-xs transition"

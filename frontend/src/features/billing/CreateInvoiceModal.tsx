@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { dentalServiceApi } from "@/services/dental-service";
 import { invoiceService } from "@/services/invoice-service";
 import type { CreateInvoiceLineRequest, CreateInvoiceRequest } from "@/types/invoice";
+import type { DentalService } from "@/types/service";
 import { formatVND } from "@/lib/format";
 
 interface CreateInvoiceModalProps {
@@ -18,7 +20,14 @@ interface LineItem extends CreateInvoiceLineRequest {
   _key: number;
 }
 
-type DiscountType = "none" | "percent" | "flat";
+const discountOptions = {
+  none: "Không",
+  percent: "Theo %",
+  flat: "Số tiền cố định",
+  promo: "Mã khuyến mãi"
+} as const;
+
+type DiscountType = keyof typeof discountOptions;
 
 let _keyCounter = 0;
 const nextKey = () => ++_keyCounter;
@@ -39,9 +48,20 @@ export function CreateInvoiceModal({
   const [discountType, setDiscountType] = useState<DiscountType>("none");
   const [discountPercent, setDiscountPercent] = useState(0);
   const [discountAmount, setDiscountAmount] = useState(0);
+  const [promoCode, setPromoCode] = useState("");
+  const [services, setServices] = useState<DentalService[]>([]);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    dentalServiceApi.getActiveServices()
+      .then((items) => { if (active) setServices(items); })
+      .catch(() => { if (active) setCatalogUnavailable(true); });
+    return () => { active = false; };
+  }, []);
 
   const subTotal = lines.reduce(
     (sum, l) => sum + l.quantity * l.unitPrice,
@@ -75,6 +95,10 @@ export function CreateInvoiceModal({
       setError("Vui lòng nhập mô tả cho tất cả dịch vụ.");
       return;
     }
+    if (discountType === "promo" && !promoCode.trim()) {
+      setError("Nhập mã khuyến mãi để áp dụng.");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -85,15 +109,17 @@ export function CreateInvoiceModal({
       notes: notes.trim() || null,
       discountPercent: discountType === "percent" ? discountPercent : 0,
       discountAmount: discountType === "flat" ? discountAmount : 0,
-      lines: lines.map(({ _key: _k, ...rest }) => rest),
+      promoCode: discountType === "promo" ? promoCode.trim() : null,
+      lines: lines.map(({ description, quantity, unitPrice, serviceId, toothNumber }) => ({
+        description, quantity, unitPrice, serviceId, toothNumber
+      })),
     };
 
     try {
       const { id } = await invoiceService.create(body);
       onSuccess(id);
     } catch (err) {
-      console.error(err);
-      setError("Không thể tạo hóa đơn. Vui lòng thử lại.");
+      setError(err instanceof Error ? err.message : "Không thể tạo hóa đơn. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
@@ -142,12 +168,29 @@ export function CreateInvoiceModal({
                 </button>
               </div>
 
+              {catalogUnavailable && <p className="mb-2 text-sm text-red-700">Không thể tải danh mục dịch vụ.</p>}
               <div className="space-y-2">
                 {lines.map((line, idx) => (
                   <div
                     key={line._key}
                     className="grid grid-cols-12 gap-2 items-start rounded-lg border border-gray-200 p-3"
                   >
+                    {services.length > 0 && (
+                      <select
+                        aria-label={`Dịch vụ trong danh mục, dòng ${idx + 1}`}
+                        value={line.serviceId ?? ""}
+                        onChange={(event) => {
+                          const service = services.find((item) => item.id === event.target.value);
+                          updateLine(line._key, service
+                            ? { serviceId: service.id, description: service.name, unitPrice: service.unitPrice }
+                            : { serviceId: undefined });
+                        }}
+                        className="col-span-12 w-full rounded border border-gray-300 px-2 py-1.5 text-sm"
+                      >
+                        <option value="">Nhập dịch vụ thủ công</option>
+                        {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+                      </select>
+                    )}
                     {/* Description */}
                     <div className="col-span-5">
                       {idx === 0 && (
@@ -245,8 +288,8 @@ export function CreateInvoiceModal({
               <h3 className="text-sm font-semibold text-gray-700 mb-2">
                 Chiết khấu
               </h3>
-              <div className="flex gap-3 mb-3">
-                {(["none", "percent", "flat"] as DiscountType[]).map((t) => (
+              <div className="flex flex-wrap gap-3 mb-3">
+                {(Object.keys(discountOptions) as DiscountType[]).map((t) => (
                   <label key={t} className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
                       type="radio"
@@ -256,7 +299,7 @@ export function CreateInvoiceModal({
                       onChange={() => setDiscountType(t)}
                       className="accent-blue-600"
                     />
-                    {t === "none" ? "Không" : t === "percent" ? "Theo %" : "Số tiền cố định"}
+                    {discountOptions[t]}
                   </label>
                 ))}
               </div>
@@ -289,6 +332,19 @@ export function CreateInvoiceModal({
                     className="w-40 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                   />
                   <span className="text-sm text-gray-500">₫</span>
+                </div>
+              )}
+              {discountType === "promo" && (
+                <div className="space-y-1">
+                  <label htmlFor="invoice-promo-code" className="block text-sm font-medium">Mã khuyến mãi</label>
+                  <input
+                    id="invoice-promo-code"
+                    value={promoCode}
+                    onChange={(event) => setPromoCode(event.target.value)}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    required
+                  />
+                  <p className="text-xs text-gray-600">Nếu mã chỉ áp dụng cho dịch vụ hoặc nhóm dịch vụ, chọn dịch vụ từ danh mục.</p>
                 </div>
               )}
             </div>
@@ -324,7 +380,7 @@ export function CreateInvoiceModal({
               )}
               <div className="flex justify-between font-bold text-base text-gray-900 border-t border-gray-200 pt-2">
                 <span>Tổng cộng</span>
-                <span>{formatVND(total)}</span>
+                <span>{discountType === "promo" ? "Tính khi tạo hóa đơn" : formatVND(total)}</span>
               </div>
             </div>
 

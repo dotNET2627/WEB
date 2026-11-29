@@ -75,7 +75,10 @@ test.describe("Cổng đăng nhập Bệnh nhân (/portal/login) - Tiêu chuẩn
     await expect(alertBox).toContainText("Vui lòng xác nhận đồng ý với Điều khoản");
   });
 
-  test("4. Luồng gửi OTP: Chuẩn hóa SĐT, Chống dò quét (Anti-Enumeration) & Màn hình nhập 6 số", async ({ page }) => {
+  test("4. OTP chưa mở và giao diện nhập mã khi có phản hồi gửi thành công", async ({ page }) => {
+    await page.route("**/api/auth/patient/send-otp", (route) => route.fulfill({
+      status: 503, json: { detail: "Đăng nhập bằng OTP hiện chưa mở." }
+    }), { times: 1 });
     await page.goto(TARGET_URL);
     await page.waitForLoadState("networkidle");
 
@@ -89,16 +92,17 @@ test.describe("Cổng đăng nhập Bệnh nhân (/portal/login) - Tiêu chuẩn
     );
     await page.click('button[type="submit"]');
 
-    if (process.env.PLAYWRIGHT_PRODUCTION === "1") {
-      expect((await otpResponse).status()).toBe(503);
-      await expect(page.getByRole("alert").filter({ hasText: "Đăng nhập bằng OTP hiện chưa mở" })).toBeVisible();
-      await expect(page.locator('input[aria-label^="Chữ số xác thực"]')).toHaveCount(0);
-      return;
-    }
+    expect((await otpResponse).status()).toBe(503);
+    await expect(page.getByRole("alert").filter({ hasText: "Đăng nhập bằng OTP hiện chưa mở" })).toBeVisible();
+    await expect(page.locator('input[aria-label^="Chữ số xác thực"]')).toHaveCount(0);
 
-    expect((await otpResponse).status()).toBe(200);
+    await page.route("**/api/auth/patient/send-otp", async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ phoneNumber: "0912345678" });
+      await route.fulfill({ json: { success: true, message: "Yêu cầu gửi mã đã được tiếp nhận." } });
+    }, { times: 1 });
+    await page.click('button[type="submit"]');
     // 3. Chuyển sang màn hình OTP
-    await expect(page.locator("text=Mã xác thực gồm 6 chữ số")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: "Xác thực mã bảo mật" })).toBeVisible();
 
     // 4. Hiển thị 6 ô nhập mã OTP
     const otpInputs = page.locator('input[aria-label^="Chữ số xác thực"]');
@@ -110,6 +114,23 @@ test.describe("Cổng đăng nhập Bệnh nhân (/portal/login) - Tiêu chuẩn
     // 6. Nút Đổi số quay lại bước 1
     const changePhoneBtn = page.locator("button:has-text('Đổi số')");
     await expect(changePhoneBtn).toBeVisible();
+  });
+
+  test("Mã phòng khám cấp và kiểm tra quyền truy cập cổng bệnh nhân", async ({ page, request }) => {
+    await page.goto("/portal/dashboard");
+    await expect(page).toHaveURL(/\/portal\/login$/);
+    await page.getByRole("link", { name: "Nhập mã phòng khám cấp" }).click();
+    await expect(page.getByRole("heading", { name: "Kích hoạt cổng bệnh nhân" })).toBeVisible();
+
+    const sampleCode = "a".repeat(64);
+    await page.goto(`/portal/activate#code=${sampleCode}`);
+    await expect(page.getByLabel("Mã kích hoạt")).toHaveValue(sampleCode);
+    await expect(page).toHaveURL(/\/portal\/activate$/);
+    const forged = await request.post("/api/portal/session", {
+      headers: { Origin: "https://other.example.test" }, data: { code: sampleCode }
+    });
+    expect(forged.status()).toBe(403);
+    expect((await request.get("/api/portal/me")).status()).toBe(401);
   });
 
   test("5. Kiểm toán tiếp cận WCAG AA bằng Axe Core", async ({ page }) => {

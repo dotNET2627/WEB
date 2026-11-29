@@ -1,5 +1,8 @@
 using DentalManagement.Application.Abstractions.Persistence;
+using DentalManagement.Application.Appointments;
+using DentalManagement.Application.Common;
 using DentalManagement.Domain.Appointments;
+using DentalManagement.Domain.Doctors;
 using DentalManagement.Infrastructure.Persistence.Documents;
 using DentalManagement.Infrastructure.Persistence.Mappings;
 using MongoDB.Driver;
@@ -42,12 +45,14 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
         CancellationToken cancellationToken)
     {
         var builder = Builders<AppointmentDocument>.Filter;
+        var earliestDefaultStart = from <= DateTimeOffset.MinValue.Add(Appointment.DefaultDuration)
+            ? DateTimeOffset.MinValue
+            : from.Subtract(Appointment.DefaultDuration);
 
-        // Appointment overlaps [from, to] if: StartsAt < to AND (EndsAt is null OR EndsAt > from)
         var filter = builder.And(
             builder.Lt(d => d.StartsAt, to),
             builder.Or(
-                builder.Eq(d => d.EndsAt, null),
+                builder.And(builder.Eq(d => d.EndsAt, null), builder.Gt(d => d.StartsAt, earliestDefaultStart)),
                 builder.Gt(d => d.EndsAt, from)));
 
         if (doctorId is not null)
@@ -66,9 +71,10 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
     public async Task<IReadOnlyList<Appointment>> GetByClinicAndDateAsync(
         Guid clinicId,
         DateOnly date,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? doctorId = null)
     {
-        var from = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
+        var from = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), AppointmentSchedule.ClinicOffset).ToUniversalTime();
         var to = from.AddDays(1);
 
         var builder = Builders<AppointmentDocument>.Filter;
@@ -76,6 +82,8 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
             builder.Eq(d => d.ClinicId, clinicId),
             builder.Gte(d => d.StartsAt, from),
             builder.Lt(d => d.StartsAt, to));
+        if (doctorId is { } assignedDoctor)
+            filter &= builder.Eq(d => d.DoctorId, assignedDoctor);
 
         var documents = _sessionAccessor.Current is { } session
             ? await _context.Appointments.Find(session, filter).SortBy(d => d.StartsAt).ToListAsync(cancellationToken)
@@ -84,7 +92,20 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
         return documents.Select(AppointmentDocumentMapper.ToDomain).ToList();
     }
 
-    public async Task<bool> LockDoctorScheduleAsync(Guid doctorId, Guid clinicId, CancellationToken cancellationToken)
+    public async Task<PagedResult<Appointment>> GetByPatientAsync(
+        Guid clinicId, Guid patientId, PagedQuery page, CancellationToken cancellationToken)
+    {
+        var filter = Builders<AppointmentDocument>.Filter.Where(x => x.ClinicId == clinicId && x.PatientId == patientId);
+        var size = page.NormalizedPageSize;
+        var number = page.NormalizedPage;
+        var documents = await _context.Appointments.Find(filter)
+            .SortByDescending(x => x.StartsAt).ThenByDescending(x => x.Id)
+            .Skip((number - 1) * size).Limit(size).ToListAsync(cancellationToken);
+        var count = await _context.Appointments.CountDocumentsAsync(filter, cancellationToken: cancellationToken);
+        return new PagedResult<Appointment>(documents.Select(AppointmentDocumentMapper.ToDomain).ToArray(), number, size, count);
+    }
+
+    public async Task<Doctor?> LockDoctorScheduleAsync(Guid doctorId, Guid clinicId, CancellationToken cancellationToken)
     {
         var session = _sessionAccessor.Current
             ?? throw new InvalidOperationException("A transaction is required to reserve a doctor's time slot.");
@@ -96,10 +117,11 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
                     schedule => schedule.ClinicId == clinicId && schedule.IsActive));
 
         // Different appointment inserts only conflict when both transactions write to the same doctor.
-        var updated = await _context.Doctors.UpdateOneAsync(session, filter,
+        var doctor = await _context.Doctors.FindOneAndUpdateAsync(session, filter,
             Builders<DoctorDocument>.Update.Inc("scheduleReservationVersion", 1L),
+            new FindOneAndUpdateOptions<DoctorDocument> { ReturnDocument = ReturnDocument.After },
             cancellationToken: cancellationToken);
-        return updated.MatchedCount == 1;
+        return doctor is null ? null : DoctorDocumentMapper.ToDomain(doctor);
     }
 
     public async Task<bool> HasDoctorConflictAsync(
@@ -109,7 +131,7 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
         Guid? excludingAppointmentId,
         CancellationToken cancellationToken)
     {
-        var requestedEnd = endsAt ?? startsAt.AddMinutes(30);
+        var requestedEnd = endsAt ?? startsAt.Add(Appointment.DefaultDuration);
         var builder = Builders<AppointmentDocument>.Filter;
         var filter = builder.And(
             builder.Eq(document => document.DoctorId, doctorId),
@@ -118,7 +140,7 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
             builder.Or(
                 builder.And(
                     builder.Eq(document => document.EndsAt, null),
-                    builder.Gt(document => document.StartsAt, startsAt.AddMinutes(-30))),
+                    builder.Gt(document => document.StartsAt, startsAt.Subtract(Appointment.DefaultDuration))),
                 builder.Gt(document => document.EndsAt, startsAt)));
 
         if (excludingAppointmentId is not null)

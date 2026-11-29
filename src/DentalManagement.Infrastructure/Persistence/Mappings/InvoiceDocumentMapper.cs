@@ -15,6 +15,7 @@ internal static class InvoiceDocumentMapper
         Status = invoice.Status.ToString(),
         DiscountAmount = invoice.DiscountAmount,
         DiscountPercent = invoice.DiscountPercent,
+        AppliedPromoCode = invoice.AppliedPromoCode,
         Notes = invoice.Notes,
         IssuedAt = invoice.IssuedAt,
         CreatedAt = invoice.CreatedAt,
@@ -23,7 +24,7 @@ internal static class InvoiceDocumentMapper
             .Select(l => new InvoiceLineDocument(l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber))
             .ToList(),
         Payments = invoice.Payments
-            .Select(p => new PaymentDocument(p.Amount, p.Method, p.PaidAt, p.Reference, p.Note, p.Id))
+            .Select(p => new PaymentDocument(p.Amount, p.Method, p.PaidAt, p.Reference, p.Note, p.Id, p.RefundedPaymentId, p.RefundedBy))
             .ToList()
     };
 
@@ -35,7 +36,7 @@ internal static class InvoiceDocumentMapper
             new InvoiceLine(l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber));
 
         var payments = doc.Payments.Select(p =>
-            new Payment(p.Amount, p.Method, p.PaidAt, p.Reference, p.Note, p.Id));
+            new Payment(p.Amount, p.Method, p.PaidAt, p.Reference, p.Note, p.Id, p.RefundedPaymentId, p.RefundedBy));
 
         return Invoice.Rehydrate(
             doc.Id,
@@ -51,6 +52,7 @@ internal static class InvoiceDocumentMapper
             doc.CreatedAt,
             doc.UpdatedAt,
             lines,
-            payments);
+            payments,
+            doc.AppliedPromoCode);
     }
 }

@@ -10,6 +10,7 @@ internal static class RefreshTokenDocumentMapper
         Id = token.Id,
         TokenHash = token.TokenHash,
         UserId = token.UserId,
+        SessionVersion = token.SessionVersion,
         ExpiresAt = token.ExpiresAt,
         CreatedAt = token.CreatedAt,
         RevokedAt = token.RevokedAt,
@@ -28,5 +29,6 @@ internal static class RefreshTokenDocumentMapper
             document.RevokedAt,
             document.ReplacedByTokenHash,
             document.CreatedByIp,
-            document.UserAgent);
+            document.UserAgent,
+            document.SessionVersion);
 }
