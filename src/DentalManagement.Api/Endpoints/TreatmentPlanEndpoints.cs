@@ -3,9 +3,12 @@ using DentalManagement.Api.Extensions;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Security;
+using DentalManagement.Application.Treatments.ApplyPromotion;
 using DentalManagement.Application.Treatments.Common;
 using DentalManagement.Application.Treatments.CreateTreatmentPlan;
+using DentalManagement.Application.Treatments.GetTreatmentPlanFinancialSummary;
 using DentalManagement.Application.Treatments.GetTreatmentPlansByPatient;
+using DentalManagement.Application.Treatments.RemovePromotion;
 using DentalManagement.Application.Treatments.UpdateTreatmentPlan;
 using DentalManagement.Domain.Common;
 using DentalManagement.Domain.Treatments;
@@ -119,6 +122,91 @@ public static class TreatmentPlanEndpoints
             return ToEditResponse(await handler.Handle(command, ct));
         })
         .WithName("ChangeTreatmentPlanStatus")
+        .RequireAuthorization(DefaultPermissions.Patients.Update);
+
+        // 3. Lấy bảng tổng kết tài chính dự kiến của phác đồ
+        var planGroup = endpoints.MapGroup("/api/v1/treatment-plans/{planId:guid}")
+            .WithTags("TreatmentPlans")
+            .RequireAuthorization();
+
+        planGroup.MapGet("/financial-summary", async (
+            Guid planId,
+            [FromServices] IQueryHandler<GetTreatmentPlanFinancialSummaryQuery, Result<TreatmentPlanFinancialSummaryDto>> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var query = new GetTreatmentPlanFinancialSummaryQuery(planId);
+            var result = await handler.Handle(query, cancellationToken);
+
+            if (result.IsFailure)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Không tìm thấy phác đồ",
+                    detail: result.Error!.Message);
+            }
+
+            return Results.Ok(new ApiResponse<TreatmentPlanFinancialSummaryDto>(result.Value!));
+        })
+        .WithName("GetTreatmentPlanFinancialSummary")
+        .RequireAuthorization(DefaultPermissions.Patients.Read);
+
+        // 4. Áp dụng mã khuyến mãi vào phác đồ
+        planGroup.MapPost("/apply-promo", async (
+            Guid planId,
+            [FromBody] ApplyPromotionToTreatmentPlanRequest request,
+            [FromServices] ICommandHandler<ApplyPromotionToTreatmentPlanCommand, Result<TreatmentPlanFinancialSummaryDto>> handler,
+            [FromServices] IValidator<ApplyPromotionToTreatmentPlanCommand> validator,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new ApplyPromotionToTreatmentPlanCommand(planId, request.PromoCode);
+            var validationResult = await validator.ValidateAsync(command, cancellationToken);
+            if (!validationResult.IsValid)
+            {
+                return Results.ValidationProblem(validationResult.ToDictionary());
+            }
+
+            var result = await handler.Handle(command, cancellationToken);
+            if (result.IsFailure)
+            {
+                var error = result.Error!;
+                return error.Code switch
+                {
+                    "treatment_plan.not_found" => Results.Problem(
+                        statusCode: StatusCodes.Status404NotFound,
+                        title: "Không tìm thấy phác đồ",
+                        detail: error.Message),
+                    _ => Results.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Lỗi áp dụng khuyến mãi",
+                        detail: error.Message)
+                };
+            }
+
+            return Results.Ok(new ApiResponse<TreatmentPlanFinancialSummaryDto>(result.Value!));
+        })
+        .WithName("ApplyPromotionToTreatmentPlan")
+        .RequireAuthorization(DefaultPermissions.Patients.Update);
+
+        // 5. Gỡ bỏ mã khuyến mãi khỏi phác đồ
+        planGroup.MapDelete("/remove-promo", async (
+            Guid planId,
+            [FromServices] ICommandHandler<RemovePromotionFromTreatmentPlanCommand, Result<TreatmentPlanFinancialSummaryDto>> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new RemovePromotionFromTreatmentPlanCommand(planId);
+            var result = await handler.Handle(command, cancellationToken);
+
+            if (result.IsFailure)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Không tìm thấy phác đồ",
+                    detail: result.Error!.Message);
+            }
+
+            return Results.Ok(new ApiResponse<TreatmentPlanFinancialSummaryDto>(result.Value!));
+        })
+        .WithName("RemovePromotionFromTreatmentPlan")
         .RequireAuthorization(DefaultPermissions.Patients.Update);
 
         return endpoints;

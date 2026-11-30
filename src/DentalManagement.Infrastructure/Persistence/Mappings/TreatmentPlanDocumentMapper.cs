@@ -17,6 +17,11 @@ internal static class TreatmentPlanDocumentMapper
         EndDate = plan.EndDate,
         Status = plan.Status.ToString(),
         Notes = plan.Notes,
+        TotalOriginalCost = plan.TotalOriginalCost,
+        DiscountPromoId = plan.DiscountPromoId,
+        PromotionCode = plan.PromotionCode,
+        DiscountAmount = plan.DiscountAmount,
+        FinalAmount = plan.FinalAmount,
         CreatedAt = plan.CreatedAt,
         UpdatedAt = plan.UpdatedAt
     };
@@ -38,6 +43,11 @@ internal static class TreatmentPlanDocumentMapper
             doc.DoctorId,
             status,
             doc.Notes,
+            doc.TotalOriginalCost,
+            doc.DiscountPromoId,
+            doc.PromotionCode,
+            doc.DiscountAmount,
+            doc.FinalAmount,
             doc.CreatedAt,
             doc.UpdatedAt);
     }

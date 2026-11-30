@@ -30,4 +30,19 @@ public sealed class TreatmentPlanDocument : MongoDocument
 
     [BsonElement("notes")]
     public string? Notes { get; init; }
+
+    [BsonElement("totalOriginalCost")]
+    public decimal TotalOriginalCost { get; init; }
+
+    [BsonElement("discountPromoId")]
+    public Guid? DiscountPromoId { get; init; }
+
+    [BsonElement("promotionCode")]
+    public string? PromotionCode { get; init; }
+
+    [BsonElement("discountAmount")]
+    public decimal DiscountAmount { get; init; }
+
+    [BsonElement("finalAmount")]
+    public decimal FinalAmount { get; init; }
 }
