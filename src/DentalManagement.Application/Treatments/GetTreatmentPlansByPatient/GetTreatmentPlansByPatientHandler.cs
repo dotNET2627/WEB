@@ -32,6 +32,11 @@ public sealed class GetTreatmentPlansByPatientHandler
             p.EndDate,
             p.Status,
             p.Notes,
+            p.TotalOriginalCost,
+            p.DiscountPromoId,
+            p.PromotionCode,
+            p.DiscountAmount,
+            p.FinalAmount,
             p.CreatedAt,
             p.UpdatedAt
         )).ToList();

@@ -1,0 +1,3 @@
+namespace DentalManagement.Application.Treatments.RemovePromotion;
+
+public sealed record RemovePromotionFromTreatmentPlanCommand(Guid TreatmentPlanId);
