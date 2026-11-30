@@ -53,6 +53,11 @@ public sealed class TreatmentPlan : AuditableEntity
         EndDate = endDate;
         Notes = notes?.Trim();
         Status = TreatmentPlanStatus.InProgress;
+
+        // Khởi tạo các giá trị tài chính dự toán
+        TotalOriginalCost = 0;
+        DiscountAmount = 0;
+        FinalAmount = 0;
     }
 
     public Guid PatientId { get; private set; }
@@ -64,6 +69,13 @@ public sealed class TreatmentPlan : AuditableEntity
     public DateTimeOffset? EndDate { get; private set; }
     public TreatmentPlanStatus Status { get; private set; }
     public string? Notes { get; private set; }
+
+    // Các trường tài chính & khuyến mãi tự động
+    public decimal TotalOriginalCost { get; private set; }
+    public Guid? DiscountPromoId { get; private set; }
+    public string? PromotionCode { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal FinalAmount { get; private set; }
 
     public void UpdateDetails(
         string name,
@@ -103,6 +115,67 @@ public sealed class TreatmentPlan : AuditableEntity
         Touch();
     }
 
+    /// <summary>
+    /// Cập nhật tổng chi phí gốc tổng hợp từ các hạng mục điều trị (TreatmentSteps)
+    /// và tự động tính lại FinalAmount tương ứng với số tiền giảm giá hiện tại.
+    /// </summary>
+    public void RecalculateTotalCost(decimal totalOriginalCost, decimal newDiscountAmount)
+    {
+        if (totalOriginalCost < 0)
+        {
+            throw new ArgumentException("Tổng chi phí gốc không được âm.", nameof(totalOriginalCost));
+        }
+
+        if (newDiscountAmount < 0)
+        {
+            throw new ArgumentException("Số tiền giảm giá không được âm.", nameof(newDiscountAmount));
+        }
+
+        TotalOriginalCost = totalOriginalCost;
+        DiscountAmount = Math.Min(newDiscountAmount, TotalOriginalCost);
+        FinalAmount = Math.Max(0, TotalOriginalCost - DiscountAmount);
+        Touch();
+    }
+
+    /// <summary>
+    /// Áp dụng chương trình khuyến mãi vào phác đồ điều trị.
+    /// </summary>
+    public void ApplyPromotion(string promoCode, Guid promoId, decimal discountAmount)
+    {
+        if (string.IsNullOrWhiteSpace(promoCode))
+        {
+            throw new ArgumentException("Mã khuyến mãi không được để trống.", nameof(promoCode));
+        }
+
+        if (promoId == Guid.Empty)
+        {
+            throw new ArgumentException("Mã chương trình khuyến mãi không hợp lệ.", nameof(promoId));
+        }
+
+        if (discountAmount < 0)
+        {
+            throw new ArgumentException("Số tiền giảm giá không được âm.", nameof(discountAmount));
+        }
+
+        PromotionCode = promoCode.Trim().ToUpperInvariant();
+        DiscountPromoId = promoId;
+        DiscountAmount = Math.Min(discountAmount, TotalOriginalCost);
+        FinalAmount = Math.Max(0, TotalOriginalCost - DiscountAmount);
+        Touch();
+    }
+
+    /// <summary>
+    /// Gỡ bỏ mã khuyến mãi đang áp dụng khỏi phác đồ điều trị.
+    /// </summary>
+    public void RemovePromotion()
+    {
+        PromotionCode = null;
+        DiscountPromoId = null;
+        DiscountAmount = 0;
+        FinalAmount = TotalOriginalCost;
+        Touch();
+    }
+
     public static TreatmentPlan Rehydrate(
         Guid id,
         Guid patientId,
@@ -114,6 +187,11 @@ public sealed class TreatmentPlan : AuditableEntity
         Guid? doctorId,
         TreatmentPlanStatus status,
         string? notes,
+        decimal totalOriginalCost,
+        Guid? discountPromoId,
+        string? promotionCode,
+        decimal discountAmount,
+        decimal finalAmount,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt)
     {
@@ -128,7 +206,12 @@ public sealed class TreatmentPlan : AuditableEntity
             doctorId,
             notes)
         {
-            Status = status
+            Status = status,
+            TotalOriginalCost = totalOriginalCost,
+            DiscountPromoId = discountPromoId,
+            PromotionCode = promotionCode,
+            DiscountAmount = discountAmount,
+            FinalAmount = finalAmount
         };
         plan.SetAuditDates(createdAt, updatedAt);
         return plan;
