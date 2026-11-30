@@ -13,6 +13,7 @@ import type { Doctor } from "@/types/doctor";
 import { treatmentStepService } from "@/services/treatment-step-service";
 import { dentalServiceApi } from "@/services/dental-service";
 import { StepFormModal } from "./step-form-modal";
+import { TreatmentFinancialSummary } from "./treatment-financial-summary";
 import {
   Kanban,
   GitCommit,
@@ -27,7 +28,8 @@ import {
   User,
   Sparkles,
   Layers,
-  X
+  X,
+  Calculator
 } from "lucide-react";
 
 interface TreatmentStepsManagerProps {
@@ -63,7 +65,7 @@ const STATUS_COLUMNS: {
 ];
 
 export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentStepsManagerProps) {
-  const [viewMode, setViewMode] = useState<"kanban" | "timeline">("kanban");
+  const [viewMode, setViewMode] = useState<"kanban" | "timeline" | "financial">("kanban");
   const [steps, setSteps] = useState<TreatmentStep[]>([]);
   const [services, setServices] = useState<DentalService[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,6 +188,17 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 <GitCommit className="h-3.5 w-3.5" />
                 Timeline
               </button>
+              <button
+                onClick={() => setViewMode("financial")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === "financial"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Calculator className="h-3.5 w-3.5" />
+                Tài chính & Ưu đãi
+              </button>
             </div>
 
             <button
@@ -224,6 +237,8 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 Bấm vào nút &quot;Thêm Giai Đoạn&quot; để bắt đầu xây dựng từng bước điều trị cho phác đồ này.
               </p>
             </div>
+          ) : viewMode === "financial" ? (
+            <TreatmentFinancialSummary planId={plan.id} onUpdated={loadData} />
           ) : viewMode === "kanban" ? (
             /* KANBAN VIEW */
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-full items-start">
