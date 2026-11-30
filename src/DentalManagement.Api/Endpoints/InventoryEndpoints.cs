@@ -1,6 +1,8 @@
 using DentalManagement.Api.Extensions;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Inventory.Alerts.GetInventoryAlerts;
+using DentalManagement.Application.Inventory.Audits;
 using DentalManagement.Application.Inventory.Batches.ConsumeStockFefo;
 using DentalManagement.Application.Inventory.Batches.ListInventoryBatches;
 using DentalManagement.Application.Inventory.Batches.ReceiveInventoryBatch;
@@ -247,6 +249,56 @@ public static class InventoryEndpoints
         .WithName("ListInventoryTransactions")
         .RequireAuthorization(DefaultPermissions.Inventory.Read);
 
+        // 8. Báo cáo tổng giá trị kho & cảnh báo cận hạn / dưới ngưỡng tối thiểu
+        group.MapGet("/alerts", async (
+            int? days,
+            [FromServices] ICurrentUser user,
+            IQueryHandler<GetInventoryAlertsQuery, Result<InventoryAlertsDto>> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await handler.Handle(new GetInventoryAlertsQuery(user.ClinicId!.Value, days ?? 30), cancellationToken);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: result.Error!.Message);
+        })
+        .WithName("GetInventoryAlerts")
+        .RequireAuthorization(DefaultPermissions.Inventory.Read);
+
+        // 9. Kiểm kê kho & cân bằng tồn kho thực tế (Audit Stock)
+        group.MapPost("/audits", async (
+            AuditBatchStockRequest request,
+            [FromServices] ICurrentUser user,
+            ICommandHandler<AuditBatchStockCommand, Result<AuditBatchStockResultDto>> handler,
+            IValidator<AuditBatchStockCommand> validator,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new AuditBatchStockCommand(
+                user.ClinicId!.Value,
+                request.InventoryBatchId,
+                request.ActualQuantity,
+                request.Reason);
+
+            var validationResult = await validator.ValidateAsync(command, cancellationToken);
+            if (!validationResult.IsValid)
+            {
+                return Results.ValidationProblem(validationResult.ToDictionary());
+            }
+
+            var result = await handler.Handle(command, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Không thể kiểm kê", detail: result.Error!.Message);
+            }
+
+            return Results.Ok(new
+            {
+                message = "Cân bằng tồn kho kiểm kê thành công.",
+                data = result.Value
+            });
+        })
+        .WithName("AuditBatchStock")
+        .RequireAuthorization(DefaultPermissions.Inventory.Adjust);
+
         return endpoints;
     }
 }
@@ -282,3 +334,8 @@ public sealed record ConsumeStockFefoRequest(
     string? TransactionType = null,
     string? ReferenceCode = null,
     string? Note = null);
+
+public sealed record AuditBatchStockRequest(
+    Guid InventoryBatchId,
+    int ActualQuantity,
+    string? Reason);
