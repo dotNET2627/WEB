@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Proactive Silent Refresh: Schedule background refresh 1 minute before expiry
-  const scheduleSilentRefresh = useCallback((expiresInSeconds: number) => {
+  const scheduleSilentRefresh = useCallback(function refreshSilently(expiresInSeconds: number) {
     clearRefreshTimer();
     const refreshDelayMs = Math.max(10, (expiresInSeconds - 60)) * 1000;
 
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const newToken = await executeRefreshToken();
       if (newToken) {
         // Continue scheduling next cycle (15m token -> refresh every 14m)
-        scheduleSilentRefresh(15 * 60);
+        refreshSilently(15 * 60);
       }
     }, refreshDelayMs);
   }, [clearRefreshTimer]);

@@ -56,11 +56,9 @@ export function TreatmentFinancialSummary({ planId, onUpdated }: TreatmentFinanc
       setPromoCodeInput("");
       setSuccessMsg(`Đã áp dụng mã khuyến mãi ${res.data.promotionCode} thành công!`);
       onUpdated?.();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err?.response?.data?.detail ||
-          err?.message ||
-          "Mã khuyến mãi không hợp lệ hoặc không đủ điều kiện áp dụng."
+        err instanceof Error ? err.message : "Mã khuyến mãi không hợp lệ hoặc không đủ điều kiện áp dụng."
       );
     } finally {
       setApplying(false);
@@ -76,8 +74,8 @@ export function TreatmentFinancialSummary({ planId, onUpdated }: TreatmentFinanc
       setSummary(res.data);
       setSuccessMsg("Đã gỡ bỏ mã khuyến mãi.");
       onUpdated?.();
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || "Không thể gỡ bỏ mã khuyến mãi.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Không thể gỡ bỏ mã khuyến mãi.");
     } finally {
       setApplying(false);
     }

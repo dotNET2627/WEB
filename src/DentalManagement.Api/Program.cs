@@ -12,7 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment())
 {
     // Local restarts should not depend on Windows profile keys from another process identity.
-    builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "obj", "DataProtection")))
+        .AddKeyManagementOptions(options =>
+            options.XmlEncryptor = new Microsoft.AspNetCore.DataProtection.XmlEncryption.NullXmlEncryptor());
 }
 
 builder.Logging.ClearProviders();

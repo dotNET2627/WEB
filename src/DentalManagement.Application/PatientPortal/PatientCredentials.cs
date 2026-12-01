@@ -14,7 +14,7 @@ public sealed class PatientCredentials(IPatientCredentialRepository credentials,
     {
         var normalized = NormalizeEmail(email);
         if (normalized is null || string.IsNullOrWhiteSpace(fullName) || fullName.Trim().Length > 150 ||
-            password is null || password.Length < 12 || password.Length > 128)
+            string.IsNullOrWhiteSpace(password) || password.Length < 12 || password.Length > 128)
             return Result<PortalSession>.Failure("account.invalid",
                 "Nhập họ tên, email hợp lệ và mật khẩu từ 12 đến 128 ký tự.");
 

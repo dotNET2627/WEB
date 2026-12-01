@@ -1,6 +1,6 @@
 ﻿# Đăng ký và đăng nhập cổng bệnh nhân
 
-Bệnh nhân mở `/portal/register` để tạo tài khoản bằng **Google** hoặc **Microsoft cá nhân**, rồi dùng lại nhà cung cấp đã chọn tại `/portal/login`. Hệ thống lưu định danh đã băm từ nhà cung cấp trong `patientPortalAccounts`. Tài khoản có thể tồn tại trước khi phòng khám cấp quyền xem hồ sơ.
+Bệnh nhân mở `/portal/register` để tạo tài khoản bằng **email và mật khẩu**, **Google** hoặc **Microsoft cá nhân**, rồi dùng lại nhà cung cấp đã chọn tại `/portal/login`. Hệ thống lưu định danh đã băm từ nhà cung cấp trong `patientPortalAccounts`. Tài khoản có thể tồn tại trước khi phòng khám cấp quyền xem hồ sơ.
 
 ## Quy trình tại phòng khám
 
@@ -11,7 +11,7 @@ Bệnh nhân mở `/portal/register` để tạo tài khoản bằng **Google** 
 
 Liên kết nằm trong `patientPortalAccess` và được xác định theo hồ sơ, chi nhánh và tài khoản đã xác thực. API kiểm tra quyền này trước khi trả lịch hẹn hay toa thuốc. Nhân viên có thể thu hồi liên kết từ màn hình quyền truy cập. Bệnh nhân vẫn đăng nhập được vào tài khoản và cần mã mới để mở hồ sơ.
 
-Người đã liên kết Google trước đây có thể đăng nhập lại bằng cùng tài khoản Google. Mã kích hoạt cũ vẫn mở được tại `/portal/activate`. Khu vực nhân viên và quản trị dùng tài khoản nội bộ như hiện tại. Mỗi liên kết hồ sơ hỗ trợ một định danh Google hoặc Microsoft. Khi đổi nhà cung cấp, dùng mã mới do phòng khám cấp cho tài khoản mới.
+Người đã liên kết Google trước đây có thể đăng nhập lại bằng cùng tài khoản Google. Mã kích hoạt cũ vẫn mở được tại `/portal/activate`. Khu vực nhân viên và quản trị dùng tài khoản nội bộ như hiện tại. Mỗi liên kết hồ sơ hỗ trợ một tài khoản email, Google hoặc Microsoft. Khi đổi nhà cung cấp, dùng mã mới do phòng khám cấp cho tài khoản mới.
 
 ## Cấu hình local
 

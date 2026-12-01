@@ -28,6 +28,7 @@ public sealed class PatientCredentialsTests
     [InlineData("", "patient@example.test", "long-password")]
     [InlineData("Patient", "invalid-email", "long-password")]
     [InlineData("Patient", "patient@example.test", "short")]
+    [InlineData("Patient", "patient@example.test", "            ")]
     public async Task InvalidRegistrationDoesNotWriteAnAccount(string name, string email, string password)
     {
         var store = new Store();

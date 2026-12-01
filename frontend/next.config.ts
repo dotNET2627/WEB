@@ -1,8 +1,12 @@
-import type { NextConfig } from "next";
+﻿import type { NextConfig } from "next";
 
+const devPort = process.env.DENTAL_DEV_PORT;
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  ...(process.env.DENTAL_DEV_PORT ? { distDir: `.next/dev-${process.env.DENTAL_DEV_PORT}` } : {}),
+  ...(devPort ? {
+    distDir: `.next-dev/dev-${devPort}`,
+    typescript: { tsconfigPath: `.next-dev/tsconfig.dev-${devPort}.json` },
+  } : {}),
   output: process.env.DENTAL_STANDALONE_BUILD === "1" ? "standalone" : undefined,
 };
 

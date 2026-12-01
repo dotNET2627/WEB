@@ -62,8 +62,8 @@ export default function SettingsPage() {
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const password = unlockPassword.trim();
-    if (!password) {
+    const password = unlockPassword;
+    if (!password.trim()) {
       setUnlockError("Vui lòng nhập mật khẩu xác nhận.");
       return;
     }

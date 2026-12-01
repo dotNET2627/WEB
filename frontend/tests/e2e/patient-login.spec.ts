@@ -125,7 +125,7 @@ test("Đăng ký và đăng nhập bằng email gửi đúng dữ liệu và gi�
   await page.getByLabel("Mật khẩu", { exact: true }).fill("sample-password");
   await page.getByLabel("Xác nhận mật khẩu").fill("different-password");
   await page.getByRole("button", { name: "Đăng ký tài khoản", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("Mật khẩu xác nhận chưa khớp.");
+  await expect(page.locator("#patient-form-error")).toContainText("Mật khẩu xác nhận chưa khớp.");
   await page.getByLabel("Xác nhận mật khẩu").fill("sample-password");
   await page.getByRole("button", { name: "Đăng ký tài khoản", exact: true }).click();
   await expect(page).toHaveURL(/\/portal\/account\?returnUrl=%2Fportal%2Fbooking$/);
@@ -146,10 +146,9 @@ test("Biểu tượng OAuth luôn hiển thị và báo rõ khi chưa cấu hìn
   await page.goto("/portal/register");
   const google = page.getByRole("button", { name: "Đăng ký bằng Google" });
   await expect(google.locator("img")).toHaveJSProperty("complete", true);
-  await google.click();
-  await expect(page.getByRole("status")).toHaveText(/Google chưa sẵn sàng/);
-  await page.getByRole("button", { name: "Đăng ký bằng Microsoft" }).click();
-  await expect(page.getByRole("status")).toHaveText(/Microsoft chưa sẵn sàng/);
+  await expect(google).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Đăng ký bằng Microsoft" })).toBeDisabled();
+  await expect(page.locator("#portal-provider-note")).toContainText("Google và Microsoft tạm thời chưa dùng được");
   expect((await request.post("/api/portal/email", {
     headers: { Origin: "https://other.example.test" },
     data: { operation: "login", email: "a@example.test", password: "sample-password" },

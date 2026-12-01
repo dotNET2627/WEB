@@ -250,6 +250,28 @@ Trong Rider, mở `DentalManagement.sln` rồi chuyển cửa sổ Explorer sang
 
 Nếu build báo `MSB3027` hoặc `MSB3021` và log ghi DLL đang bị khóa bởi `DentalManagement.Api`, hãy dừng phiên API cũ bằng `Ctrl+C` trong terminal hoặc nút **Stop** trong Rider. Giữ một phiên API local và chạy lại lệnh ở bước 3.
 
+### Chạy, dừng và khởi động lại cả dự án trên Windows
+
+Từ thư mục gốc `D:\Khanh\.Net`, chạy `.\dev.cmd`. Lệnh này dừng các phiên backend/frontend cũ có đường dẫn thực thi thuộc dự án, sau đó chạy lại API và Next.js. Khi cổng 3000 đang bận, frontend chọn cổng trống kế tiếp và in URL trong terminal.
+
+Bấm `Ctrl+C` tại terminal đang chạy để dừng cả hai ứng dụng và các tiến trình con. Có thể dừng từ terminal khác bằng `.\dev.cmd stop`, hoặc chạy `.\dev.cmd` lần nữa để khởi động lại. Bộ dừng đối chiếu đường dẫn dự án và thời điểm tạo tiến trình trước khi kết thúc PID.
+
+Khi chỉ làm frontend, `npm.cmd --prefix frontend run dev` cũng dừng cây tiến trình Next.js khi nhận `Ctrl+C`. Backend chạy bằng `dotnet run` hoặc Rider dùng thao tác dừng tương ứng của terminal hoặc IDE.
+
+### Cổng frontend khi chạy local
+
+Chạy `npm.cmd --prefix frontend run dev` từ thư mục gốc. Bộ khởi động thử cổng 3000 rồi chọn cổng trống kế tiếp nếu có tiến trình đang sử dụng. Địa chỉ thực tế được in trong terminal, ví dụ `http://localhost:3002`. Có thể chọn cổng bắt đầu bằng `npm.cmd --prefix frontend run dev -- --port 3100`.
+
+Mỗi cổng dùng cache và cấu hình TypeScript riêng trong `frontend/.next-dev`. Origin cổng bệnh nhân được đặt theo cổng đang chạy. Backend Development cho phép CORS từ localhost trên các cổng local. Khi dùng Google hoặc Microsoft, thêm địa chỉ local hoặc callback của cổng mới vào cấu hình OAuth của nhà cung cấp.
+
+### Backend local
+
+API đọc `MongoDb__ConnectionString` từ môi trường hoặc tệp `.env`. Chuỗi kết nối cần khớp chế độ xác thực của MongoDB đang dùng. Máy hiện tại dùng replica set tại `127.0.0.1:27018` và đã kiểm tra đọc được dữ liệu DentalManagement bằng kết nối local trực tiếp.
+
+Trong Development, khóa Data Protection nằm tại `src/DentalManagement.Api/obj/DataProtection` để tránh lỗi giải mã khóa Windows cũ. Khóa local được lưu dạng chưa mã hóa trong thư mục build đã được Git bỏ qua. Giữ thư mục này riêng tư như các cấu hình phát triển.
+
+Chạy `dotnet run --project src/DentalManagement.Api --launch-profile http`. Kiểm tra `http://localhost:5260/health/live` và `http://localhost:5260/health` sau khi terminal báo API đã lắng nghe. Khi API đang chạy trong Rider hoặc terminal khác, dừng phiên đó trước khi build và chạy lại.
+
 ## 8. Kiểm thử nên có
 
 - Domain: chuyển trạng thái lịch hẹn, thanh toán hóa đơn, đủ tồn kho.
@@ -268,3 +290,14 @@ Xem bảng tình trạng theo phân hệ trong [README.md](../README.md). Các b
 - [MongoDB .NET/C# Driver: GUID serialization](https://www.mongodb.com/docs/drivers/csharp/current/serialization/guids/)
 - [Next.js: App Router](https://nextjs.org/docs/app)
 - [Next.js: Environment Variables](https://nextjs.org/docs/pages/guides/environment-variables)
+
+
+## File local và thư viện
+
+Git bỏ qua cache `.next-dev`, file debug, bản sao `*.env` và `infra/mongo/keyfile`. Mẫu `.env.example`, mã nguồn và `package-lock.json` được lưu trong repository. Các file môi trường và keyfile từng commit vẫn tồn tại trong lịch sử Git, cần thay thông tin bí mật nếu đã chia sẻ.
+
+Khi clone mới để chạy MongoDB bằng Docker, tạo keyfile local trước khi khởi động theo hướng dẫn ở `docs/PRODUCTION_DEPLOYMENT.md`. Thư mục local `infra/mongo` cần tồn tại. Máy đang có replica set cần dùng keyfile tương ứng của chính replica set đó.
+
+Các gói .NET được cập nhật trong cùng major đang dùng, riêng các gói Microsoft giữ dòng 10.x phù hợp net10.0. Frontend đồng bộ Next.js và eslint-config-next 16.x, React 19.x, Tailwind 4.x, ESLint 9.x và TypeScript 5.x. Cài lại frontend bằng `npm.cmd --prefix frontend ci` để sử dụng đúng phiên bản trong lockfile.
+
+Hai quy tắc lint `react-hooks/set-state-in-effect` và `react-hooks/preserve-manual-memoization` được giữ ở mức cảnh báo cho mã React hiện tại. Cấu hình ứng dụng chưa bật React Compiler.

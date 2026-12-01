@@ -1,7 +1,8 @@
 ﻿import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { startManagedProcess } from "./managed-process.mjs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import nextEnv from "@next/env";
 
 const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -32,7 +33,17 @@ let port = firstPort;
 while (port <= 65535 && !await isAvailable(port)) port++;
 if (port > 65535) throw new Error("No available port was found.");
 if (port !== firstPort) console.log("Port " + firstPort + " is occupied. Using http://localhost:" + port);
-const child = spawn(process.execPath, [
+mkdirSync(path.join(directory, ".next-dev"), { recursive: true });
+writeFileSync(path.join(directory, ".next-dev", "tsconfig.dev-" + port + ".json"), JSON.stringify({
+  extends: "../tsconfig.json",
+  compilerOptions: { baseUrl: ".." },
+  exclude: ["../node_modules"],
+  include: [
+    "../next-env.d.ts", "../src/**/*.ts", "../src/**/*.tsx",
+    "./dev-" + port + "/types/**/*.ts", "./dev-" + port + "/dev/types/**/*.ts",
+  ],
+}, null, 2));
+const child = startManagedProcess(process.execPath, [
   path.join(directory, "node_modules/next/dist/bin/next"), "dev", "--port", String(port), ...forwarded,
 ], {
   cwd: directory,
@@ -46,6 +57,3 @@ const child = spawn(process.execPath, [
 });
 child.once("error", error => { console.error(error.message); process.exitCode = 1; });
 child.once("exit", code => { process.exitCode = code ?? 0; });
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => child.kill(signal));
-}
