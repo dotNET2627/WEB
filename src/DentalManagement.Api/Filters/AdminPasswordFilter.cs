@@ -11,7 +11,7 @@ public sealed class AdminPasswordFilter(IUserRepository users, ICurrentUser curr
         if (current.UserId is not { } id || secret.Length is < 1 or > 512 ||
             await users.GetByIdAsync(id, context.HttpContext.RequestAborted) is not { IsActive: true } user ||
             !passwords.Verify(secret, user.PasswordHash))
-            return Results.Problem(statusCode: 403, detail: "Nhập lại mật khẩu quản trị để xác nhận thao tác.");
+            return Results.Problem(statusCode: 403, detail: "Mật khẩu không chính xác.");
 
         return await next(context);
     }

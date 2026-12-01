@@ -6,10 +6,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiClient } from "@/lib/api-client";
 import { dateTime } from "@/features/portal/portal-types";
 
-type AccessState = { inviteExpiresAt: string | null; sessionExpiresAt: string | null; googleLinked: boolean; otpLinked: boolean };
+type AccessState = { inviteExpiresAt: string | null; sessionExpiresAt: string | null; emailLinked: boolean; googleLinked: boolean; microsoftLinked: boolean; otpLinked: boolean };
 type Invitation = { code: string; expiresAt: string };
 
-const empty: AccessState = { inviteExpiresAt: null, sessionExpiresAt: null, googleLinked: false, otpLinked: false };
+const empty: AccessState = { inviteExpiresAt: null, sessionExpiresAt: null, emailLinked: false, googleLinked: false, microsoftLinked: false, otpLinked: false };
 const action = "inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--color-border)] px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50";
 
 export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
@@ -71,18 +71,26 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
       {!access && !error && <p role="status" className="text-sm">Đang tải quyền truy cập…</p>}
       {access && (
         <>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-xl bg-slate-50 p-3">
               <dt className="font-semibold">Hạn mã kích hoạt</dt>
               <dd className="mt-1 text-slate-700">{access.inviteExpiresAt ? dateTime.format(new Date(access.inviteExpiresAt)) : "Chưa có mã"}</dd>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
-              <dt className="font-semibold">Hạn phiên đăng nhập</dt>
+              <dt className="font-semibold">Hạn phiên mở bằng mã hoặc OTP</dt>
               <dd className="mt-1 text-slate-700">{access.sessionExpiresAt ? dateTime.format(new Date(access.sessionExpiresAt)) : "Chưa có phiên"}</dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="font-semibold">Tài khoản email</dt>
+              <dd className="mt-1 text-slate-700">{access.emailLinked ? "Đã liên kết" : "Chưa liên kết"}</dd>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
               <dt className="font-semibold">Tài khoản Google</dt>
               <dd className="mt-1 text-slate-700">{access.googleLinked ? "Đã liên kết" : "Chưa liên kết"}</dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="font-semibold">Tài khoản Microsoft</dt>
+              <dd className="mt-1 text-slate-700">{access.microsoftLinked ? "Đã liên kết" : "Chưa liên kết"}</dd>
             </div>
             <div className="rounded-xl bg-slate-50 p-3">
               <dt className="font-semibold">Đăng nhập OTP</dt>
@@ -91,7 +99,7 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
           </dl>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={action} disabled={busy} onClick={() => setConfirm("issue")}>Cấp mã kích hoạt</button>
-            <button type="button" className={action + " text-rose-800"} disabled={busy || (!access.inviteExpiresAt && !access.sessionExpiresAt && !access.googleLinked && !access.otpLinked)}
+            <button type="button" className={action + " text-rose-800"} disabled={busy || (!access.inviteExpiresAt && !access.sessionExpiresAt && !access.emailLinked && !access.googleLinked && !access.microsoftLinked && !access.otpLinked)}
               onClick={() => setConfirm("revoke")}>Thu hồi quyền truy cập</button>
             <button type="button" className={action} disabled={busy} onClick={() => {
               setError("");

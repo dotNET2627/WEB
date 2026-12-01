@@ -122,6 +122,19 @@ public sealed class MongoIndexInitializer
                         PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.GoogleSubjectHash, BsonType.String)
                     }),
                 new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.EmailSubjectHash), new CreateIndexOptions<PatientPortalAccessDocument>
+                    {
+                        Name = "uq_portal_email_subject", Unique = true,
+                        PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.EmailSubjectHash, BsonType.String)
+                    }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.MicrosoftSubjectHash), new CreateIndexOptions<PatientPortalAccessDocument>
+                    {
+                        Name = "uq_portal_microsoft_subject",
+                        Unique = true,
+                        PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.MicrosoftSubjectHash, BsonType.String)
+                    }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
                     .Ascending(doc => doc.OtpPhoneHash), new CreateIndexOptions<PatientPortalAccessDocument>
                     {
                         Name = "uq_portal_otp_phone",
@@ -129,6 +142,11 @@ public sealed class MongoIndexInitializer
                         PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.OtpPhoneHash, BsonType.String)
                     })
             ], cancellationToken: cancellationToken);
+
+        await _context.PatientAccounts.Indexes.CreateOneAsync(
+            new CreateIndexModel<PatientAccountDocument>(
+                Builders<PatientAccountDocument>.IndexKeys.Ascending(doc => doc.SessionHash),
+                new CreateIndexOptions { Name = "ix_portal_account_session_hash" }), cancellationToken: cancellationToken);
 
         await _context.PatientPortalGoogleChallenges.Indexes.CreateOneAsync(
             new CreateIndexModel<PatientPortalGoogleChallengeDocument>(

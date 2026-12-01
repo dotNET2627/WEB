@@ -55,9 +55,10 @@ public static class CashierShiftEndpoints
             CancellationToken ct) =>
         {
             var result = await handler.Handle(new GetCurrentCashierShiftQuery(user.ClinicId!.Value, cashierId), ct);
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : Results.Problem(statusCode: 500, detail: result.Error!.Message);
+            if (result.IsFailure)
+                return Results.Problem(statusCode: 500, detail: result.Error!.Message);
+
+            return result.Value is null ? Results.NoContent() : Results.Ok(result.Value);
         })
         .WithName("GetCurrentCashierShift")
         .RequireAuthorization(DefaultPermissions.CashierShifts.Read);

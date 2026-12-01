@@ -1,145 +1,157 @@
-import { test, expect } from "@playwright/test";
+﻿import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const TARGET_URL = "http://localhost:3000/portal/login";
+async function providerConfig(page: Page, google: boolean, microsoft: boolean) {
+  await page.route("**/api/portal/google", (route) => route.fulfill({ json: { enabled: google } }));
+  await page.route("**/api/portal/microsoft", (route) => route.fulfill({ json: { enabled: microsoft } }));
+}
 
-test.describe("Cổng đăng nhập Bệnh nhân (/portal/login) - Tiêu chuẩn Bảo mật & UI/UX", () => {
+test("Hiển thị đăng ký và đăng nhập riêng cho bệnh nhân", async ({ page }) => {
+  await providerConfig(page, false, false);
+  await page.goto("/portal/login");
+  await expect(page.getByRole("heading", { name: "Đăng nhập sổ khám" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng nhập bằng Google" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng nhập bằng Microsoft" })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Mật khẩu", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /nhân viên|quản trị/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Cần hỗ trợ truy cập?" })).toHaveAttribute("href", "/portal#ho-tro");
 
-  test("1. Kiểm tra an ninh: Không để lộ demo, bypass OTP, hay liên kết nội bộ staff/admin", async ({ page }) => {
-    await page.goto(TARGET_URL);
-    await page.waitForLoadState("networkidle");
+  await page.getByRole("link", { name: "Đăng ký tài khoản", exact: true }).click();
+  await expect(page).toHaveURL(/\/portal\/register$/);
+  await expect(page.getByRole("heading", { name: "Đăng ký tài khoản" })).toBeVisible();
+  await expect(page.getByText(/liên kết hồ sơ bằng mã do phòng khám cấp/i)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Đăng nhập", exact: true })).toHaveAttribute("href", "/portal/login");
+});
 
-    const content = await page.content();
-
-    // 1. Không có số điện thoại demo hoặc nút điền nhanh
-    expect(content).not.toContain("SĐT mẫu");
-    expect(content).not.toContain("0912345678");
-    expect(content).not.toContain("123456");
-    expect(content).not.toContain("Điền nhanh mã");
-
-    // 2. Không có liên kết tới cổng nội bộ
-    expect(await page.locator('a[href="/login"]').count()).toBe(0);
-    expect(await page.locator('a[href="/admin/login"]').count()).toBe(0);
-    expect(content).not.toContain("Cổng Bác sĩ");
-    expect(content).not.toContain("SuperAdmin");
-  });
-
-  test("2. Kiểm tra tính chân thực: Không bịa số liệu, review giả, bác sĩ giả, huy hiệu HIPAA/SSL", async ({ page }) => {
-    await page.goto(TARGET_URL);
-
-    const content = await page.content();
-
-    // 1. Không chứa số liệu giả mạo
-    expect(content).not.toContain("48,200+");
-    expect(content).not.toContain("99.8%");
-    expect(content).not.toContain("12,400+ đánh giá");
-
-    // 2. Không chứa tên bác sĩ giả mạo hoặc bệnh nhân giả mạo
-    expect(content).not.toContain("ThS. BS. Nguyễn Hoàng Nam");
-    expect(content).not.toContain("Chị Hoàng Hà My");
-
-    // 3. Không chứa huy hiệu HIPAA / SSL giả
-    expect(content).not.toContain("HIPAA & SSL 256-bit");
-
-    // 4. Có thẻ HTML lang="vi"
-    const htmlLang = await page.getAttribute("html", "lang");
-    expect(htmlLang).toBe("vi");
-  });
-
-  test("Hỗ trợ và xác nhận trước khi gửi SMS", async ({ page }) => {
-    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: true } }));
-    await page.goto(TARGET_URL);
-    await expect(page.getByRole("link", { name: "Cần hỗ trợ truy cập?" })).toHaveAttribute("href", "/portal#ho-tro");
-    const consent = page.getByRole("checkbox", { name: /đồng ý nhận mã xác thực qua SMS/ });
-    await expect(consent).not.toBeChecked();
-    await page.getByLabel("Số điện thoại đã liên kết").fill("0912 345 678");
-    await page.getByRole("button", { name: "Nhận mã xác thực OTP" }).click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("Vui lòng xác nhận đồng ý nhận mã qua SMS.");
-    await expect(consent).toBeFocused();
-  });
-
-  test("Ẩn SMS khi phòng khám chưa bật OTP", async ({ page }) => {
-    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: false } }));
-    const otpStatus = page.waitForResponse("**/api/portal/otp");
-    await page.goto(TARGET_URL);
-    await otpStatus;
-    await expect(page.getByRole("link", { name: "Nhập mã phòng khám cấp" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Nhận mã xác thực OTP" })).toHaveCount(0);
-  });
-
-  test("4. OTP chưa mở và giao diện nhập mã khi có phản hồi gửi thành công", async ({ page }) => {
-    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: true } }));
-    await page.route("**/api/portal/otp", (route) => route.fulfill({ json: { enabled: true } }));
-    await page.route("**/api/auth/patient/send-otp", (route) => route.fulfill({
-      status: 503, json: { detail: "Đăng nhập bằng OTP hiện chưa mở." }
-    }), { times: 1 });
-    await page.goto(TARGET_URL);
-    await page.waitForLoadState("networkidle");
-
-    // 1. Nhập số điện thoại hợp lệ và tick consent
-    await page.fill("#patient-phone", "0912 345 678");
-    await page.check('input[type="checkbox"]');
-
-    // 2. Gửi yêu cầu OTP
-    const otpResponse = page.waitForResponse((response) =>
-      response.url().endsWith("/api/auth/patient/send-otp") && response.request().method() === "POST"
-    );
-    await page.click('button[type="submit"]');
-
-    expect((await otpResponse).status()).toBe(503);
-    await expect(page.getByRole("alert").filter({ hasText: "Đăng nhập bằng OTP hiện chưa mở" })).toBeVisible();
-    await expect(page.locator('input[aria-label^="Chữ số xác thực"]')).toHaveCount(0);
-
-    await page.route("**/api/auth/patient/send-otp", async (route) => {
-      expect(route.request().postDataJSON()).toEqual({ phoneNumber: "0912345678" });
-      await route.fulfill({ json: { success: true, message: "Yêu cầu gửi mã đã được tiếp nhận." } });
-    }, { times: 1 });
-    await page.click('button[type="submit"]');
-    // 3. Chuyển sang màn hình OTP
-    await expect(page.getByRole("heading", { name: "Xác thực mã bảo mật" })).toBeVisible();
-
-    // 4. Hiển thị 6 ô nhập mã OTP
-    const otpInputs = page.locator('input[aria-label^="Chữ số xác thực"]');
-    await expect(otpInputs).toHaveCount(6);
-
-    // 5. Hiển thị nút Gửi lại mã có đếm lùi thời gian
-    await expect(page.locator("text=Gửi lại sau")).toBeVisible();
-
-    // 6. Nút Đổi số quay lại bước 1
-    const changePhoneBtn = page.locator("button:has-text('Đổi số')");
-    await expect(changePhoneBtn).toBeVisible();
-  });
-
-  test("Mã phòng khám cấp và kiểm tra quyền truy cập cổng bệnh nhân", async ({ page, request }) => {
-    await page.goto("/portal/dashboard");
-    await expect(page).toHaveURL(/\/portal\/login$/);
-    await page.getByRole("link", { name: "Nhập mã phòng khám cấp" }).click();
-    await expect(page.getByRole("heading", { name: "Kích hoạt cổng bệnh nhân" })).toBeVisible();
-
-    const sampleCode = "a".repeat(64);
-    await page.goto(`/portal/activate#code=${sampleCode}`);
-    await expect(page.getByLabel("Mã kích hoạt")).toHaveValue(sampleCode);
-    await expect(page).toHaveURL(/\/portal\/activate$/);
-    const forged = await request.post("/api/portal/session", {
-      headers: { Origin: "https://other.example.test" }, data: { code: sampleCode }
+for (const mode of ["register", "login"] as const) {
+  test(`Gửi đúng thao tác Google khi ${mode}`, async ({ page }) => {
+    const nonce = "A".repeat(64);
+    let operation: string | undefined;
+    await page.route("https://accounts.google.com/gsi/client", (route) => route.fulfill({
+      contentType: "application/javascript",
+      body: `
+        let complete;
+        window.google = { accounts: { id: {
+          initialize(options) { complete = options.callback; },
+          renderButton(parent, options) {
+            const button = document.createElement("button");
+            button.textContent = options.text;
+            button.addEventListener("click", () => complete({ credential: "mock.google.proof" }));
+            parent.append(button);
+          }
+        } } };
+      `,
+    }));
+    await page.route("**/api/portal/google", (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { enabled: true } });
+      const proof = route.request().postDataJSON();
+      if (proof.operation === "challenge") return route.fulfill({ json: { clientId: "mock", nonce } });
+      operation = proof.operation;
+      expect(proof.credential).toBe("mock.google.proof");
+      return route.fulfill({ status: 204 });
     });
-    expect(forged.status()).toBe(403);
-    expect((await request.get("/api/portal/me")).status()).toBe(401);
+    await page.route("**/api/portal/microsoft", (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route(/\/portal\/account(?:\?.*)?$/, (route) => route.fulfill({
+      contentType: "text/html", body: "<title>Kiểm tra chuyển hướng tài khoản</title>",
+    }));
+    await page.goto(`/portal/${mode}?returnUrl=%2Fportal%2Fbooking`);
+    await expect(page.getByRole("button", { name: mode === "register" ? "Đăng ký bằng Microsoft" : "Đăng nhập bằng Microsoft" })).toBeVisible();
+    await page.getByRole("button", { name: mode === "register" ? "signup_with" : "signin_with" }).click();
+    await expect(page).toHaveURL(/\/portal\/account\?returnUrl=%2Fportal%2Fbooking$/);
+    expect(operation).toBe(mode === "register" ? "register" : "session");
   });
+}
 
-  test("5. Kiểm toán tiếp cận WCAG AA bằng Axe Core", async ({ page }) => {
-    await page.goto(TARGET_URL);
+test("Giữ đích đặt lịch và bảo vệ hồ sơ khi chưa có phiên", async ({ page, request }) => {
+  await providerConfig(page, false, false);
+  await page.goto("/portal/booking");
+  await expect(page).toHaveURL(/\/portal\/login\?returnUrl=%2Fportal%2Fbooking$/);
+  await page.getByRole("link", { name: "Đăng ký tài khoản" }).click();
+  await expect(page).toHaveURL(/\/portal\/register\?returnUrl=%2Fportal%2Fbooking$/);
+  await page.goto("/portal/account");
+  await expect(page).toHaveURL(/\/portal\/login$/);
+  expect((await request.get("/api/portal/me")).status()).toBe(401);
+});
 
-    const accessibilityScanResults = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
+test("Đọc mã mời từ liên kết và từ chối yêu cầu từ origin khác", async ({ page, request }) => {
+  const code = "a".repeat(64);
+  await page.goto(`/portal/activate#code=${code}`);
+  await expect(page.getByLabel("Mã kích hoạt")).toHaveValue(code);
+  await expect(page).toHaveURL(/\/portal\/activate$/);
+  for (const [path, data] of [
+    ["/api/portal/session", { code, linkAccount: true }],
+    ["/api/portal/google", { operation: "register", credential: "mock.google.proof" }],
+    ["/api/portal/microsoft", { mode: "register" }],
+  ] as const) {
+    const attempt = await request.post(path, { headers: { Origin: "https://other.example.test" }, data });
+    expect(attempt.status()).toBe(403);
+  }
+  const callback = await request.get("/api/portal/microsoft/callback?state=unknown&code=unused", { maxRedirects: 0 });
+  expect(callback.status()).toBe(303);
+  expect(callback.headers().location).toMatch(/\/portal\/login\?error=microsoft_failed$/);
+  expect(callback.headers()["set-cookie"]).toBeUndefined();
+});
 
-    // Lọc các vi phạm nghiêm trọng (critical / serious)
-    const seriousViolations = accessibilityScanResults.violations.filter(
-      (v) => v.impact === "critical" || v.impact === "serious"
-    );
+test("Kiểm tra khả năng tiếp cận trang tài khoản trên mobile", async ({ page }) => {
+  await providerConfig(page, false, true);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/portal/register");
+  await expect(page.getByRole("button", { name: "Đăng ký bằng Microsoft" })).toBeVisible();
+  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(scan.violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
 
-    expect(seriousViolations).toEqual([]);
+
+test("Đăng ký và đăng nhập bằng email gửi đúng dữ liệu và giữ đích đặt lịch", async ({ page }) => {
+  await providerConfig(page, false, false);
+  await page.route(/\/portal\/account(?:\?.*)?$/, route => route.fulfill({ contentType: "text/html", body: "<title>Account</title>" }));
+  let operation = "";
+  await page.route("**/api/portal/email", route => {
+    const body = route.request().postDataJSON();
+    expect(body.email).toBe("patient@example.test");
+    expect(body.password).toBe("sample-password");
+    operation = body.operation;
+    if (body.operation === "register") {
+      expect(body.fullName).toBe("Bệnh nhân thử nghiệm");
+      expect(body.confirmPassword).toBe("sample-password");
+    }
+    return route.fulfill({ status: 204 });
   });
+  await page.goto("/portal/register?returnUrl=%2Fportal%2Fbooking");
+  await page.getByLabel("Họ và tên").fill("Bệnh nhân thử nghiệm");
+  await page.getByLabel("Email", { exact: true }).fill("patient@example.test");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("sample-password");
+  await page.getByLabel("Xác nhận mật khẩu").fill("different-password");
+  await page.getByRole("button", { name: "Đăng ký tài khoản", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Mật khẩu xác nhận chưa khớp.");
+  await page.getByLabel("Xác nhận mật khẩu").fill("sample-password");
+  await page.getByRole("button", { name: "Đăng ký tài khoản", exact: true }).click();
+  await expect(page).toHaveURL(/\/portal\/account\?returnUrl=%2Fportal%2Fbooking$/);
+  expect(operation).toBe("register");
 
+  await page.goto("/portal/login");
+  await page.getByLabel("Email", { exact: true }).fill("patient@example.test");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("sample-password");
+  await page.getByRole("button", { name: "Hiện mật khẩu" }).click();
+  await expect(page.getByLabel("Mật khẩu", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL(/\/portal\/account$/);
+  expect(operation).toBe("login");
+});
+
+test("Biểu tượng OAuth luôn hiển thị và báo rõ khi chưa cấu hình", async ({ page, request }) => {
+  await providerConfig(page, false, false);
+  await page.goto("/portal/register");
+  const google = page.getByRole("button", { name: "Đăng ký bằng Google" });
+  await expect(google.locator("img")).toHaveJSProperty("complete", true);
+  await google.click();
+  await expect(page.getByRole("status")).toHaveText(/Google chưa sẵn sàng/);
+  await page.getByRole("button", { name: "Đăng ký bằng Microsoft" }).click();
+  await expect(page.getByRole("status")).toHaveText(/Microsoft chưa sẵn sàng/);
+  expect((await request.post("/api/portal/email", {
+    headers: { Origin: "https://other.example.test" },
+    data: { operation: "login", email: "a@example.test", password: "sample-password" },
+  })).status()).toBe(403);
 });

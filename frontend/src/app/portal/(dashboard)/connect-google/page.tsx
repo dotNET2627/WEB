@@ -11,7 +11,7 @@ export default function ConnectGooglePage() {
       {enabled ? (
         <>
           <p className="text-sm leading-relaxed text-slate-700">Chọn tài khoản Google cá nhân để mở hồ sơ này trong các lần đăng nhập sau. Bạn có 10 phút sau khi dùng mã để hoàn tất liên kết.</p>
-          <GooglePortalSignIn link />
+          <GooglePortalSignIn mode="link" />
         </>
       ) : enabled === false
         ? <p className="text-sm text-slate-700">Liên kết Google hiện chưa mở. Bạn có thể tiếp tục sử dụng hồ sơ.</p>

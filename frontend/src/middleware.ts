@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { PORTAL_COOKIE } from "@/lib/portal-auth";
+import { PORTAL_COOKIE, portalAuthPath } from "@/lib/portal-auth";
 
 // =========================================================================
 // DANH SÁCH CÁC ĐƯỜNG LINK ĐÃ CÓ TRONG HỆ THỐNG (KNOWN ROUTES)
@@ -13,6 +13,8 @@ const EXACT_KNOWN_ROUTES = new Set([
   "/forgot-password",
   "/portal",
   "/portal/login",
+  "/portal/register",
+  "/portal/account",
   "/portal/activate",
   "/portal/connect-google",
   "/portal/connect-otp",
@@ -57,7 +59,7 @@ const KNOWN_ROUTE_PREFIXES = [
 ];
 
 const CLINIC_PUBLIC_PATHS = ["/login", "/forgot-password"];
-const PATIENT_PUBLIC_PATHS = ["/portal", "/portal/login", "/portal/activate"];
+const PATIENT_PUBLIC_PATHS = ["/portal", "/portal/login", "/portal/register", "/portal/activate"];
 const LIVE_ADMIN_PATHS = new Set(["/admin", "/admin/login", "/admin/dashboard", "/admin/users", "/admin/roles", "/admin/audit-logs"]);
 
 function isKnownRoute(pathname: string): boolean {
@@ -79,12 +81,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // =========================================================================
-  // 0. CHUYỂN HƯỚNG TRANG CHỦ (localhost:3000 / "/") VÀO CỔNG THÔNG TIN (/portal)
-  // =========================================================================
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL("/portal", request.url));
-  }
+  if (pathname === "/") return NextResponse.next();
 
   // =========================================================================
   // 1. KIỂM TRA ĐƯỜNG LINK CÓ THUỘC CÁC ĐƯỜNG LINK ĐÃ CÓ KHÔNG
@@ -127,7 +124,7 @@ export function middleware(request: NextRequest) {
   const isPatientRoute = pathname === "/portal" || pathname.startsWith("/portal/");
   if (isPatientRoute) {
     if (!PATIENT_PUBLIC_PATHS.includes(pathname) && !request.cookies.has(PORTAL_COOKIE)) {
-      return NextResponse.redirect(new URL("/portal/login", request.url));
+      return NextResponse.redirect(new URL(portalAuthPath("login", pathname), request.url));
     }
 
     return NextResponse.next();

@@ -147,8 +147,9 @@ Không ánh xạ 34 bảng SQL thành 34 collection. Collection được tổ ch
 | `users`, `roles` | Tài khoản, role assignment theo phòng khám, quyền của role |
 | `clinics`, `doctors` | Phòng khám và hồ sơ bác sĩ |
 | `patients` | Bệnh nhân, tiền sử bệnh, bảo hiểm, sơ đồ răng được nhúng |
-| `patientPortalAccess` | Mã kích hoạt, phiên bệnh nhân và liên kết Google hoặc OTP theo hồ sơ và chi nhánh, lưu giá trị băm |
-| `patientPortalGoogleChallenges` | Giá trị băm của mã xác thực Google dùng một lần, có index TTL |
+| `patientPortalAccounts` | Tài khoản Google hoặc Microsoft, phiên và hạn phiên, lưu định danh và mã phiên đã băm |
+| `patientPortalAccess` | Mã kích hoạt và liên kết Google, Microsoft hoặc OTP theo hồ sơ và chi nhánh, lưu giá trị băm |
+| `patientPortalGoogleChallenges` | Nonce xác thực Google và Microsoft đã băm theo nhà cung cấp, dùng một lần, có index TTL |
 | `patientOtpChallenges` | Yêu cầu OTP, thời hạn, giới hạn gửi và số lần đoán. MongoDB dùng TTL để dọn các yêu cầu cũ |
 | `appointments` | Lịch hẹn và snapshot dịch vụ dự kiến |
 | `treatmentPlans`, `treatmentSteps` | Phác đồ và hạng mục điều trị |
@@ -213,7 +214,7 @@ Route groups:
 - `PatientPortal` trong Application kiểm tra quyền theo hồ sơ và chi nhánh, cấp phiên và tìm lịch trống. Yêu cầu đặt lịch đi qua cùng use case và ràng buộc trùng lịch với lịch hẹn của quầy tiếp đón.
 - `PatientPortalEndpoints` trong API phục vụ bệnh nhân tại `/api/v1/portal` và thao tác cấp, thu hồi quyền của nhân viên tại `/api/v1/patients/{id}/portal-access`.
 - `frontend/src/app/api/portal` chuyển tiếp các yêu cầu từ trình duyệt, giữ token trong cookie HttpOnly và gửi tới ASP.NET. `frontend/src/features/portal` cung cấp giao diện đặt lịch và kiểu dữ liệu hiển thị.
-- `PatientGoogleAuthentication` đăng ký scheme JWT riêng cho bệnh nhân. `PatientGoogleEndpoints` xác thực ID token và kiểm tra mã ngẫu nhiên dùng một lần. Application chỉ cho liên kết vào hồ sơ vừa mở bằng mã kích hoạt, trong thời hạn 10 phút.
+- Bệnh nhân đăng ký hoặc đăng nhập qua Google hay Microsoft cá nhân. Mã do phòng khám cấp liên kết tài khoản với hồ sơ đã xác minh. [Hướng dẫn cấu hình đăng nhập](PATIENT_SOCIAL_SIGN_IN.md)
 - `PatientOtp` xử lý liên kết số điện thoại và đăng nhập bằng OTP. `PatientOtpDeliveryWorker` gửi yêu cầu đang chờ tới bộ chuyển tiếp SMS. Worker chuẩn bị số nhận từ hồ sơ đang có quyền và gửi ra ngoài giao dịch MongoDB. [Cấu hình OTP SMS](PATIENT_OTP.md)
 
 `app/(dashboard)/layout.tsx` đặt sidebar/header dùng chung. Route group nằm trong ngoặc nên không xuất hiện trong URL.

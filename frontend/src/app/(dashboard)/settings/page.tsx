@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
 import { ChangePasswordForm } from "@/features/staff-admin/ChangePasswordForm";
+import { apiClient } from "@/lib/api-client";
 import { Sliders, Lock, Bell, Shield, Save } from "lucide-react";
 
 export default function SettingsPage() {
@@ -17,8 +18,10 @@ export default function SettingsPage() {
   // Screen lock timeout
   const [lockTimeoutMinutes, setLockTimeoutMinutes] = useState<number>(5);
   const [isScreenLocked, setIsScreenLocked] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
   const [unlockPassword, setUnlockPassword] = useState("");
   const [unlockError, setUnlockError] = useState("");
+  const unlockRef = useRef<HTMLInputElement>(null);
 
   // Sound notifications
   const [appointmentSound, setAppointmentSound] = useState(true);
@@ -57,17 +60,29 @@ export default function SettingsPage() {
     setUnlockError("");
   };
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!unlockPassword.trim()) {
+    const password = unlockPassword.trim();
+    if (!password) {
       setUnlockError("Vui lòng nhập mật khẩu xác nhận.");
       return;
     }
-    // Simple unlock simulation
-    setIsScreenLocked(false);
-    setUnlockPassword("");
+    setUnlocking(true);
     setUnlockError("");
-    showToast("Đã mở khóa màn hình làm việc.", "info");
+    try {
+      await apiClient.post<void, undefined>("/api/v1/auth/verify-password", undefined, {
+        headers: { "X-Admin-Password": password }
+      });
+      setIsScreenLocked(false);
+      setUnlockPassword("");
+      showToast("Đã mở khóa màn hình làm việc.", "info");
+    } catch (cause) {
+      setUnlockPassword("");
+      setUnlockError(cause instanceof Error && cause.message ? cause.message : "Mật khẩu không chính xác.");
+      unlockRef.current?.focus();
+    } finally {
+      setUnlocking(false);
+    }
   };
 
   return (
@@ -279,14 +294,14 @@ export default function SettingsPage() {
 
       {/* Screen Lock Overlay Modal as per ADMIN_UI_RULES.md mục 8 */}
       {isScreenLocked && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="screen-lock-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-sm bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius)] shadow-[var(--shadow-overlay)] p-6 space-y-4 text-center">
             <div className="mx-auto inline-flex p-3 rounded-[var(--radius)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]">
-              <Lock className="w-6 h-6" />
+              <Lock className="w-6 h-6" aria-hidden="true" />
             </div>
 
             <div>
-              <h2 className="text-[18px] font-semibold text-[var(--color-text)]">
+              <h2 id="screen-lock-title" className="text-[18px] font-semibold text-[var(--color-text)]">
                 Màn hình đang khóa
               </h2>
               <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1">
@@ -295,25 +310,32 @@ export default function SettingsPage() {
             </div>
 
             <form onSubmit={handleUnlock} className="space-y-3 text-left">
+              <label htmlFor="unlock-password" className="sr-only">Mật khẩu tài khoản</label>
               <input
+                id="unlock-password"
+                ref={unlockRef}
+                name="password"
                 type="password"
-                placeholder="Nhập mật khẩu xác nhận..."
+                autoComplete="current-password"
+                autoFocus
+                placeholder="Nhập mật khẩu xác nhận…"
                 value={unlockPassword}
                 onChange={(e) => setUnlockPassword(e.target.value)}
-                className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
               />
 
               {unlockError && (
-                <p className="text-[var(--text-xs)] text-[var(--color-danger)] font-medium">
+                <p role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)] font-medium">
                   {unlockError}
                 </p>
               )}
 
               <button
                 type="submit"
-                className="w-full py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+                disabled={unlocking}
+                className="w-full py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Mở khóa làm việc
+                {unlocking ? "Đang mở khóa…" : "Mở khóa làm việc"}
               </button>
             </form>
           </div>

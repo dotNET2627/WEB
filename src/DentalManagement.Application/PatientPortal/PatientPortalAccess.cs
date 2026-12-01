@@ -12,7 +12,7 @@ public sealed record PortalSession(string Token, DateTimeOffset ExpiresAt);
 
 public sealed class PatientPortalAccess(
     IPatientPortalAccessRepository access, IPatientRepository patients, IClinicRepository clinics,
-    IAuditRepository audit, ITransactionRunner transactions, IClock clock)
+    IAuditRepository audit, ITransactionRunner transactions, IClock clock, IPatientAccountRepository accounts)
 {
     public async Task<Result<PatientPortalAccessState>> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct)
     {
@@ -62,24 +62,67 @@ public sealed class PatientPortalAccess(
     public async Task<PatientPortalIdentity?> AuthenticateAsync(string? token, CancellationToken ct)
     {
         if (Normalize(token) is not { } secret) return null;
-        var identity = await access.FindSessionAsync(Hash(secret), clock.UtcNow, ct);
+        var hash = Hash(secret);
+        var now = clock.UtcNow;
+        var account = await accounts.FindSessionAsync(hash, now, ct);
+        var identity = account is null
+            ? await access.FindSessionAsync(hash, now, ct)
+            : await access.FindLinkedAccountAsync(account, ct);
         return identity is not null && await IsEnabledAsync(identity, ct) ? identity : null;
     }
 
-    public Task LogoutAsync(string? token, CancellationToken ct) =>
-        Normalize(token) is { } secret ? access.RevokeSessionAsync(Hash(secret), ct) : Task.CompletedTask;
+    public async Task LogoutAsync(string? token, CancellationToken ct)
+    {
+        if (Normalize(token) is not { } secret) return;
+        var hash = Hash(secret);
+        await accounts.RevokeSessionAsync(hash, ct);
+        await access.RevokeSessionAsync(hash, ct);
+    }
 
-    public async Task<string> CreateGoogleChallengeAsync(CancellationToken ct)
+    public async Task<string> CreateExternalChallengeAsync(PatientIdentityProvider provider, CancellationToken ct)
     {
         var nonce = NewSecret();
-        await access.StoreGoogleChallengeAsync(Hash(nonce), clock.UtcNow.AddMinutes(5), ct);
+        await access.StoreGoogleChallengeAsync(ChallengeHash(provider, nonce), clock.UtcNow.AddMinutes(5), ct);
         return nonce;
     }
 
-    public Task<bool> ConsumeGoogleChallengeAsync(string? nonce, CancellationToken ct) =>
+    public Task<bool> ConsumeExternalChallengeAsync(PatientIdentityProvider provider, string? nonce, CancellationToken ct) =>
         Normalize(nonce) is { } secret
-            ? access.ConsumeGoogleChallengeAsync(Hash(secret), clock.UtcNow, ct)
+            ? access.ConsumeGoogleChallengeAsync(ChallengeHash(provider, secret), clock.UtcNow, ct)
             : Task.FromResult(false);
+
+    public async Task<PatientAccountIdentity?> AuthenticateAccountAsync(string? token, CancellationToken ct) =>
+        Normalize(token) is { } secret
+            ? await accounts.FindSessionAsync(Hash(secret), clock.UtcNow, ct)
+            : null;
+
+    public async Task<bool> HasLinkedRecordAsync(PatientAccountIdentity account, CancellationToken ct) =>
+        await access.FindLinkedAccountAsync(account, ct) is { } identity && await IsEnabledAsync(identity, ct);
+
+    public async Task<bool> LinkAccountAsync(string? sessionToken, string? code, string? ip, CancellationToken ct)
+    {
+        if (Normalize(code) is not { } secret) return false;
+        var inviteHash = Hash(secret);
+        try
+        {
+            return await transactions.ExecuteAsync(async token =>
+            {
+                var now = clock.UtcNow;
+                var account = await AuthenticateAccountAsync(sessionToken, token);
+                if (account is null || await access.FindInvitationAsync(inviteHash, now, token) is not { } identity ||
+                    !await IsEnabledAsync(identity, token) ||
+                    !await access.RedeemForAccountAsync(identity, inviteHash, account, now, token))
+                    return false;
+                await audit.AppendAsync(new(Guid.NewGuid(), now, Guid.Empty, ip, "portal.account_link", "patient",
+                    identity.PatientId, null, null, null, identity.ClinicId), token);
+                return true;
+            }, ct);
+        }
+        catch (DuplicateIdentityException)
+        {
+            return false;
+        }
+    }
 
     public async Task<bool> LinkGoogleAsync(string? token, string subject, string? ip, CancellationToken ct)
     {
@@ -104,11 +147,17 @@ public sealed class PatientPortalAccess(
         }
     }
 
-    public async Task<PortalSession?> SignInWithGoogleAsync(string subject, CancellationToken ct)
+    public async Task<PortalSession?> StartAccountSessionAsync(PatientIdentityProvider provider, string subject,
+        bool register, CancellationToken ct)
     {
-        var session = new PortalSession(NewSecret(), clock.UtcNow.AddDays(7));
-        var identity = await access.StartGoogleSessionAsync(GoogleHash(subject), Hash(session.Token), session.ExpiresAt, ct);
-        return identity is not null && await IsEnabledAsync(identity, ct) ? session : null;
+        var subjectHash = provider == PatientIdentityProvider.Google ? GoogleHash(subject) : Hash("microsoft:" + subject);
+        var account = new PatientAccountIdentity(provider, subjectHash);
+        // Accounts linked with Google before self-registration can sign in without registering again.
+        var create = register || (provider == PatientIdentityProvider.Google && await HasLinkedRecordAsync(account, ct));
+        var now = clock.UtcNow;
+        var session = new PortalSession(NewSecret(), now.AddDays(7));
+        return await accounts.StartSessionAsync(account, Hash(session.Token), session.ExpiresAt, now, create, ct)
+            ? session : null;
     }
 
     private async Task<bool> IsEnabledAsync(PatientPortalIdentity identity, CancellationToken ct) =>
@@ -118,6 +167,8 @@ public sealed class PatientPortalAccess(
     internal static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     internal static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string GoogleHash(string subject) => Hash("google:" + subject);
+    private static string ChallengeHash(PatientIdentityProvider provider, string nonce) =>
+        provider == PatientIdentityProvider.Google ? Hash(nonce) : Hash("microsoft:" + nonce);
 
     internal static string? Normalize(string? code)
     {

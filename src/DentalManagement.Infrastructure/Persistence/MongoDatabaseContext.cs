@@ -36,6 +36,8 @@ public sealed class MongoDatabaseContext
     public IMongoCollection<ClinicDocument> Clinics => Database.GetCollection<ClinicDocument>(CollectionNames.Clinics);
     public IMongoCollection<DoctorDocument> Doctors => Database.GetCollection<DoctorDocument>(CollectionNames.Doctors);
     public IMongoCollection<PatientDocument> Patients => Database.GetCollection<PatientDocument>(CollectionNames.Patients);
+    public IMongoCollection<PatientAccountDocument> PatientAccounts =>
+        Database.GetCollection<PatientAccountDocument>(CollectionNames.PatientAccounts);
     public IMongoCollection<PatientPortalAccessDocument> PatientPortalAccess =>
         Database.GetCollection<PatientPortalAccessDocument>(CollectionNames.PatientPortalAccess);
     public IMongoCollection<PatientPortalGoogleChallengeDocument> PatientPortalGoogleChallenges =>

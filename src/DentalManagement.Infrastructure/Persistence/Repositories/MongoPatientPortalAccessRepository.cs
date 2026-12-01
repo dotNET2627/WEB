@@ -14,7 +14,7 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
     {
         var doc = await database.PatientPortalAccess.Find(ForPatient(identity)).FirstOrDefaultAsync(ct);
         return doc is null ? null : new(doc.InviteExpiresAt, doc.SessionExpiresAt,
-            doc.GoogleSubjectHash is not null, doc.OtpPhoneHash is not null);
+            doc.GoogleSubjectHash is not null, doc.OtpPhoneHash is not null, doc.MicrosoftSubjectHash is not null, doc.EmailSubjectHash is not null);
     }
 
     public Task IssueAsync(PatientPortalIdentity identity, string inviteHash, DateTimeOffset expiresAt, CancellationToken ct) =>
@@ -32,7 +32,7 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
     public async Task<PatientPortalIdentity?> RedeemAsync(string inviteHash, DateTimeOffset now, string sessionHash,
         DateTimeOffset sessionExpiresAt, DateTimeOffset? googleLinkUntil, DateTimeOffset? otpLinkUntil, CancellationToken ct)
     {
-        var filter = Filter.Eq(doc => doc.InviteHash, inviteHash) & Filter.Gt(doc => doc.InviteExpiresAt, now.UtcDateTime);
+        var filter = ValidInvitation(inviteHash, now);
         var update = Update.Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt)
             .Set(doc => doc.SessionHash, sessionHash).Set(doc => doc.SessionExpiresAt, sessionExpiresAt.UtcDateTime)
             .Set(doc => doc.GoogleLinkUntil, googleLinkUntil?.UtcDateTime)
@@ -45,7 +45,7 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
     {
         var filter = ForPatient(identity) & Filter.Eq(doc => doc.SessionHash, sessionHash) &
             Filter.Gt(doc => doc.SessionExpiresAt, now.UtcDateTime) & Filter.Gt(doc => doc.GoogleLinkUntil, now.UtcDateTime) &
-            Filter.Eq(doc => doc.GoogleSubjectHash, null);
+            Filter.Eq(doc => doc.GoogleSubjectHash, null) & Filter.Eq(doc => doc.MicrosoftSubjectHash, null) & Filter.Eq(doc => doc.EmailSubjectHash, null);
         var update = Update.Set(doc => doc.GoogleSubjectHash, subjectHash).Unset(doc => doc.GoogleLinkUntil);
         try
         {
@@ -58,14 +58,45 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
         }
     }
 
-    public async Task<PatientPortalIdentity?> StartGoogleSessionAsync(string subjectHash, string sessionHash,
-        DateTimeOffset expiresAt, CancellationToken ct)
+    public async Task<PatientPortalIdentity?> FindLinkedAccountAsync(PatientAccountIdentity account, CancellationToken ct)
     {
-        var update = Update.Set(doc => doc.SessionHash, sessionHash).Set(doc => doc.SessionExpiresAt, expiresAt.UtcDateTime)
-            .Unset(doc => doc.GoogleLinkUntil).Unset(doc => doc.OtpLinkUntil).Unset(doc => doc.OtpSession);
-        return Identity(await database.PatientPortalAccess.FindOneAndUpdateAsync(
-            Filter.Eq(doc => doc.GoogleSubjectHash, subjectHash), update, cancellationToken: ct));
+        var filter = account.Provider == PatientIdentityProvider.Google
+            ? Filter.Eq(doc => doc.GoogleSubjectHash, account.SubjectHash)
+            : account.Provider == PatientIdentityProvider.Microsoft
+                ? Filter.Eq(doc => doc.MicrosoftSubjectHash, account.SubjectHash)
+                : Filter.Eq(doc => doc.EmailSubjectHash, account.SubjectHash);
+        return Identity(await Find(filter).FirstOrDefaultAsync(ct));
     }
+
+    public async Task<PatientPortalIdentity?> FindInvitationAsync(string inviteHash, DateTimeOffset now, CancellationToken ct) =>
+        Identity(await Find(ValidInvitation(inviteHash, now)).FirstOrDefaultAsync(ct));
+
+    public async Task<bool> RedeemForAccountAsync(PatientPortalIdentity identity, string inviteHash, PatientAccountIdentity account,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var filter = ForPatient(identity) & ValidInvitation(inviteHash, now)
+            & Filter.Eq(doc => doc.GoogleSubjectHash, null) & Filter.Eq(doc => doc.MicrosoftSubjectHash, null) & Filter.Eq(doc => doc.EmailSubjectHash, null);
+        var link = account.Provider == PatientIdentityProvider.Google
+            ? Update.Set(doc => doc.GoogleSubjectHash, account.SubjectHash)
+            : account.Provider == PatientIdentityProvider.Microsoft
+                ? Update.Set(doc => doc.MicrosoftSubjectHash, account.SubjectHash)
+                : Update.Set(doc => doc.EmailSubjectHash, account.SubjectHash);
+        var update = Update.Combine(link, Update.Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt)
+            .Unset(doc => doc.GoogleLinkUntil).Unset(doc => doc.OtpLinkUntil)
+            .Unset(doc => doc.SessionHash).Unset(doc => doc.SessionExpiresAt).Unset(doc => doc.OtpSession));
+        try
+        {
+            var result = await database.PatientPortalAccess.UpdateOneAsync(Session(), filter, update, cancellationToken: ct);
+            return result.ModifiedCount == 1;
+        }
+        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            throw new DuplicateIdentityException(exception);
+        }
+    }
+
+    private static FilterDefinition<PatientPortalAccessDocument> ValidInvitation(string inviteHash, DateTimeOffset now) =>
+        Filter.Eq(doc => doc.InviteHash, inviteHash) & Filter.Gt(doc => doc.InviteExpiresAt, now.UtcDateTime);
 
     public Task StoreGoogleChallengeAsync(string nonceHash, DateTimeOffset expiresAt, CancellationToken ct) =>
         database.PatientPortalGoogleChallenges.InsertOneAsync(

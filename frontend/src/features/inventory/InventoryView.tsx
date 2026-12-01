@@ -393,11 +393,13 @@ function ClinicInventoryView() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-slate-200">
+      <div className="flex gap-2 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Khu vực kho">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "items"}
           onClick={() => setActiveTab("items")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
             activeTab === "items"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -408,8 +410,10 @@ function ClinicInventoryView() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "batches"}
           onClick={() => setActiveTab("batches")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
             activeTab === "batches"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -420,8 +424,10 @@ function ClinicInventoryView() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "transactions"}
           onClick={() => setActiveTab("transactions")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
             activeTab === "transactions"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -432,8 +438,10 @@ function ClinicInventoryView() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "alerts"}
           onClick={() => setActiveTab("alerts")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
             activeTab === "alerts"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"

@@ -3,7 +3,7 @@ namespace DentalManagement.Application.Abstractions.Persistence;
 public sealed record PatientPortalIdentity(Guid PatientId, Guid ClinicId);
 
 public sealed record PatientPortalAccessState(DateTimeOffset? InviteExpiresAt, DateTimeOffset? SessionExpiresAt,
-    bool GoogleLinked = false, bool OtpLinked = false);
+    bool GoogleLinked = false, bool OtpLinked = false, bool MicrosoftLinked = false, bool EmailLinked = false);
 
 public interface IPatientPortalAccessRepository
 {
@@ -13,7 +13,10 @@ public interface IPatientPortalAccessRepository
     Task<PatientPortalIdentity?> RedeemAsync(string inviteHash, DateTimeOffset now, string sessionHash,
         DateTimeOffset sessionExpiresAt, DateTimeOffset? googleLinkUntil, DateTimeOffset? otpLinkUntil, CancellationToken ct);
     Task<bool> LinkGoogleAsync(PatientPortalIdentity identity, string sessionHash, string subjectHash, DateTimeOffset now, CancellationToken ct);
-    Task<PatientPortalIdentity?> StartGoogleSessionAsync(string subjectHash, string sessionHash, DateTimeOffset expiresAt, CancellationToken ct);
+    Task<PatientPortalIdentity?> FindLinkedAccountAsync(PatientAccountIdentity account, CancellationToken ct);
+    Task<PatientPortalIdentity?> FindInvitationAsync(string inviteHash, DateTimeOffset now, CancellationToken ct);
+    Task<bool> RedeemForAccountAsync(PatientPortalIdentity identity, string inviteHash, PatientAccountIdentity account,
+        DateTimeOffset now, CancellationToken ct);
     Task StoreGoogleChallengeAsync(string nonceHash, DateTimeOffset expiresAt, CancellationToken ct);
     Task<bool> ConsumeGoogleChallengeAsync(string nonceHash, DateTimeOffset now, CancellationToken ct);
     Task<PatientPortalIdentity?> FindSessionAsync(string sessionHash, DateTimeOffset now, CancellationToken ct);

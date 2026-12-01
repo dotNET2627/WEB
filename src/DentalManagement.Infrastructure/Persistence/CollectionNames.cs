@@ -5,6 +5,7 @@ public static class CollectionNames
     public const string Users = "users";
     public const string Roles = "roles";
     public const string Patients = "patients";
+    public const string PatientAccounts = "patientPortalAccounts";
     public const string PatientPortalAccess = "patientPortalAccess";
     public const string PatientPortalGoogleChallenges = "patientPortalGoogleChallenges";
     public const string PatientOtpChallenges = "patientOtpChallenges";

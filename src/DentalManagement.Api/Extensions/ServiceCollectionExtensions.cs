@@ -74,7 +74,9 @@ public static class ServiceCollectionExtensions
         services.AddCors(options =>
         {
             options.AddPolicy("Frontend", policy => policy
-                .WithOrigins(frontendOrigin)
+                .SetIsOriginAllowed(origin => string.Equals(origin, frontendOrigin, StringComparison.OrdinalIgnoreCase)
+                    || (environment.IsDevelopment() && Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                        && uri.Scheme is "http" or "https" && uri.Host == "localhost"))
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials());
@@ -124,6 +126,7 @@ public static class ServiceCollectionExtensions
             };
         });
         authentication.AddPatientGoogle(configuration);
+        authentication.AddPatientMicrosoft(configuration);
 
         // Dynamic RBAC Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();
@@ -144,7 +147,7 @@ public static class ServiceCollectionExtensions
             options.AddPolicy("portal-access", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
-            options.AddPolicy("portal-google", context => RateLimitPartition.GetFixedWindowLimiter(
+            options.AddPolicy("portal-identity", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.AddPolicy("bank-transfer-event", context => RateLimitPartition.GetFixedWindowLimiter(

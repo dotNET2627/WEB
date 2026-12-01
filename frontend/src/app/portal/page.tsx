@@ -1,28 +1,37 @@
 ﻿import Link from "next/link";
-import { ArrowRight, CalendarDays, ClipboardList, KeyRound, LifeBuoy } from "lucide-react";
+import type { Metadata } from "next";
+import { ArrowRight, CalendarDays, ClipboardList, UserRoundPlus, LifeBuoy } from "lucide-react";
 import { SITE } from "@/config/site";
 
+export const metadata: Metadata = {
+  title: `Cổng bệnh nhân | ${SITE.name}`,
+  description: "Đăng ký, đăng nhập và theo dõi lịch hẹn, toa thuốc trong sổ khám trực tuyến của phòng khám nha khoa."
+};
+
 const steps = [
-  { title: "Nhận mã tại phòng khám", detail: "Nhân viên xác minh danh tính và cấp mã cho hồ sơ của bạn." },
-  { title: "Kích hoạt trong 15 phút", detail: "Mở liên kết đã nhận hoặc nhập mã một lần trên cổng bệnh nhân." },
+  { title: "Đăng ký tài khoản", detail: "Dùng email hoặc tài khoản Google, Microsoft cá nhân để tạo tài khoản cổng bệnh nhân." },
+  { title: "Liên kết hồ sơ", detail: "Sau khi xác minh danh tính tại phòng khám, nhập mã một lần trong thời hạn 15 phút." },
   { title: "Theo dõi lịch hẹn và toa thuốc", detail: "Bạn có thể xem thông tin và gửi yêu cầu đặt lịch tại chi nhánh đã cấp mã." },
 ];
 
 export default function PatientPortalLandingPage() {
   return (
     <div className="min-h-screen bg-white">
+      <a href="#noi-dung" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-30 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-brand">
+        Chuyển đến nội dung
+      </a>
       <header className="border-b border-slate-200">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
-          <Link href="/portal" className="text-lg font-semibold tracking-tight">{SITE.name}</Link>
+          <Link href="/portal" className="inline-flex min-h-11 items-center text-lg font-semibold tracking-tight">{SITE.name}</Link>
           <nav aria-label="Cổng bệnh nhân" className="order-last flex w-full flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600 sm:order-none sm:w-auto">
-            <a href="#kich-hoat" className="py-2 hover:text-brand">Cách kích hoạt</a>
-            <a href="#ho-tro" className="py-2 hover:text-brand">Hỗ trợ</a>
+            <a href="#kich-hoat" className="inline-flex min-h-11 items-center hover:text-brand">Cách kích hoạt</a>
+            <a href="#ho-tro" className="inline-flex min-h-11 items-center hover:text-brand">Hỗ trợ</a>
           </nav>
           <Link href="/portal/dashboard" className="ui-button">Vào sổ khám <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
       </header>
 
-      <main id="noi-dung">
+      <main id="noi-dung" tabIndex={-1}>
         <section aria-labelledby="portal-title" className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-12 sm:px-8 sm:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
           <div>
             <p className="mb-3 text-sm font-semibold text-brand">Cổng bệnh nhân</p>
@@ -33,7 +42,7 @@ export default function PatientPortalLandingPage() {
               Xem lịch hẹn, tra cứu toa thuốc đã phát hành và gửi yêu cầu đặt lịch tại nơi bạn đăng ký khám.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link href="/portal/activate" className="ui-button-primary"><KeyRound size={18} aria-hidden="true" /> Nhập mã kích hoạt</Link>
+              <Link href="/portal/register" className="ui-button-primary"><UserRoundPlus size={18} aria-hidden="true" /> Đăng ký tài khoản</Link>
               <Link href="/portal/login" className="ui-button">Đăng nhập</Link>
             </div>
           </div>
@@ -89,7 +98,7 @@ export default function PatientPortalLandingPage() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-slate-600 sm:px-8">
         <span>{SITE.name}</span>
-        <Link href="/login" className="font-medium text-brand hover:underline">Đăng nhập nhân viên</Link>
+        <Link href="/login" className="inline-flex min-h-11 items-center font-medium text-brand hover:underline">Đăng nhập nhân viên</Link>
       </footer>
     </div>
   );

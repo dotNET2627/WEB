@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { ProviderIcon } from "./ProviderIcon";
+import { portalAccountPath, portalDestination } from "@/lib/portal-auth";
 import { requestPortal } from "@/lib/portal-client";
 
 type Challenge = { clientId: string; nonce: string };
@@ -16,27 +18,31 @@ type GoogleIdentity = {
     type: "standard";
     theme: "outline";
     size: "large";
-    text: "signin_with" | "continue_with";
+    text: "signin_with" | "continue_with" | "signup_with";
     locale: string;
   }): void;
 };
 
-export function useGooglePortalEnabled() {
+export function usePortalProviderEnabled(provider: "google" | "microsoft") {
   const [enabled, setEnabled] = useState<boolean>();
   useEffect(() => {
     const controller = new AbortController();
-    void requestPortal<{ enabled: boolean }>("google", { signal: controller.signal })
+    void requestPortal<{ enabled: boolean }>(provider, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) setEnabled(data.enabled);
       }).catch(() => {
         if (!controller.signal.aborted) setEnabled(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [provider]);
   return enabled;
 }
 
-async function googleRequest<T>(operation: "challenge" | "link" | "session", credential?: string, signal?: AbortSignal) {
+export function useGooglePortalEnabled() {
+  return usePortalProviderEnabled("google");
+}
+
+async function googleRequest<T>(operation: "challenge" | "link" | "session" | "register", credential?: string, signal?: AbortSignal) {
   return requestPortal<T>("google", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -45,7 +51,9 @@ async function googleRequest<T>(operation: "challenge" | "link" | "session", cre
   });
 }
 
-export function GooglePortalSignIn({ link = false }: { link?: boolean }) {
+export function GooglePortalSignIn({ mode = "login", returnUrl }: {
+  mode?: "login" | "register" | "link"; returnUrl?: string;
+}) {
   const mount = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [challenge, setChallenge] = useState<Challenge>();
@@ -85,8 +93,8 @@ export function GooglePortalSignIn({ link = false }: { link?: boolean }) {
         submitted = true;
         setVerifying(true);
         try {
-          await googleRequest<void>(link ? "link" : "session", credential, controller.signal);
-          if (!controller.signal.aborted) window.location.replace("/portal/dashboard");
+          await googleRequest<void>(mode === "login" ? "session" : mode, credential, controller.signal);
+          if (!controller.signal.aborted) window.location.replace(mode === "link" ? portalDestination(returnUrl) : portalAccountPath(returnUrl));
         } catch (cause) {
           if (!controller.signal.aborted) {
             setVerifying(false);
@@ -96,12 +104,12 @@ export function GooglePortalSignIn({ link = false }: { link?: boolean }) {
       }
     });
     identity.renderButton(element, { type: "standard", theme: "outline", size: "large",
-      text: link ? "continue_with" : "signin_with", locale: "vi" });
+      text: mode === "login" ? "signin_with" : mode === "register" ? "signup_with" : "continue_with", locale: "vi" });
     return () => {
       controller.abort();
       element.replaceChildren();
     };
-  }, [challenge, link, scriptReady]);
+  }, [challenge, mode, returnUrl, scriptReady]);
 
   return (
     <div className="space-y-2">
@@ -112,10 +120,15 @@ export function GooglePortalSignIn({ link = false }: { link?: boolean }) {
           else setScriptFailed(true);
         }}
         onError={() => setScriptFailed(true)} />
+      {(!challenge || !scriptReady || verifying || scriptFailed || error) && (
+        <button type="button" className="ui-button w-full" disabled>
+          <ProviderIcon provider="google" />{mode === "register" ? "Đăng ký bằng Google" : "Đăng nhập bằng Google"}
+        </button>
+      )}
       {!scriptFailed && !error && (!challenge || !scriptReady || verifying) &&
         <p className="text-sm text-slate-600" role="status">{verifying ? "Đang xác minh tài khoản Google…" : "Đang tải nút Google…"}</p>}
       <div ref={mount} hidden={Boolean(error) || scriptFailed || verifying} />
-      {scriptFailed ? <p className="text-sm text-rose-800" role="alert">Không tải được Google. Hãy tải lại trang hoặc tiếp tục bằng mã phòng khám cấp.</p>
+      {scriptFailed ? <p className="text-sm text-rose-800" role="alert">Không tải được Google. Hãy tải lại trang hoặc dùng email và mật khẩu.</p>
         : error && (
           <div className="space-y-2">
             <p className="text-sm text-rose-800" role="alert">{error}</p>

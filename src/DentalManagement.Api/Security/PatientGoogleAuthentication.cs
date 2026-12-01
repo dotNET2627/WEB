@@ -12,7 +12,6 @@ public sealed record PatientGoogleOptions(string? ClientId)
 public static class PatientGoogleAuthentication
 {
     public const string Scheme = "PatientGoogle";
-    private const string HeaderPrefix = "Google ";
 
     public static void AddPatientGoogle(this AuthenticationBuilder authentication, IConfiguration configuration)
     {
@@ -39,17 +38,19 @@ public static class PatientGoogleAuthentication
             };
             bearer.Events = new JwtBearerEvents
             {
-                OnMessageReceived = context =>
-                {
-                    var authorization = context.Request.Headers.Authorization.ToString();
-                    if (authorization.StartsWith(HeaderPrefix, StringComparison.Ordinal) &&
-                        authorization.Length is > 7 and <= 8199)
-                        context.Token = authorization[HeaderPrefix.Length..];
-                    else
-                        context.NoResult();
-                    return Task.CompletedTask;
-                }
+                OnMessageReceived = context => ReadIdentityToken(context, "Google ")
             };
         });
+    }
+
+    internal static Task ReadIdentityToken(MessageReceivedContext context, string prefix)
+    {
+        var authorization = context.Request.Headers.Authorization.ToString();
+        if (authorization.StartsWith(prefix, StringComparison.Ordinal) &&
+            authorization.Length > prefix.Length && authorization.Length <= prefix.Length + 8192)
+            context.Token = authorization[prefix.Length..];
+        else
+            context.NoResult();
+        return Task.CompletedTask;
     }
 }

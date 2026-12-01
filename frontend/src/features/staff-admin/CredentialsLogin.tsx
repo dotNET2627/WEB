@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import { Suspense, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { AccessLoading, AccessPage } from "@/components/ui/access-page";
@@ -59,14 +58,14 @@ function CredentialsForm({ admin }: { admin: boolean }) {
       <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <div>
           <label className="mb-1.5 block text-sm font-semibold" htmlFor="staff-email">Email</label>
-          <input className="ui-field" id="staff-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <input className="ui-field" id="staff-email" name="email" type="email" autoComplete="username" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} required />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-semibold" htmlFor="staff-password">Mật khẩu</label>
           <div className="relative">
-            <input className="ui-field pr-12" id="staff-password" type={showPassword ? "text" : "password"} autoComplete="current-password"
+            <input className="ui-field pr-12" id="staff-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
               value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button type="button" className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-md text-slate-600 hover:bg-slate-100"
+            <button type="button" className="absolute inset-y-0 right-0 grid h-11 w-11 place-items-center rounded-md text-slate-600 hover:bg-slate-100"
               onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}>
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </button>
@@ -74,7 +73,7 @@ function CredentialsForm({ admin }: { admin: boolean }) {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <label className="inline-flex items-center gap-2">
-            <input className="size-4 accent-brand" type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
+            <input className="size-4 accent-brand" name="rememberMe" type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
             Ghi nhớ đăng nhập
           </label>
           {process.env.NODE_ENV !== "production" && (
@@ -87,7 +86,6 @@ function CredentialsForm({ admin }: { admin: boolean }) {
           {busy && <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />} {busy ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
-      {!admin && <Link href="/admin/login" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">Đăng nhập quản trị</Link>}
     </AccessPage>
   );
 }

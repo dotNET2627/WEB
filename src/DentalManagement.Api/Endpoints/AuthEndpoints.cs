@@ -208,6 +208,13 @@ public static class AuthEndpoints
             return Results.NoContent();
         }).RequireAuthorization().RequireRateLimiting("credential-write");
 
+        // 6. Verify current password (screen lock / re-authentication)
+        group.MapPost("/verify-password", () => Results.NoContent())
+            .WithName("VerifyPassword")
+            .RequireAuthorization()
+            .RequireRateLimiting("credential-write")
+            .AddEndpointFilter<AdminPasswordFilter>();
+
         return endpoints;
     }
 }

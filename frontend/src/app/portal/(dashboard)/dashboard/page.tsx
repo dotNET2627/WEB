@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, Pill } from "lucide-react";
+import { portalAccountPath, portalAuthPath } from "@/lib/portal-auth";
 import { PortalError, requestPortal } from "@/lib/portal-client";
 import { AppointmentBooking } from "@/features/portal/AppointmentBooking";
 import { dateTime, type Doctor, type Page, type Prescription, type Profile, type Visit } from "@/features/portal/portal-types";
@@ -17,7 +18,11 @@ const visitStatus: Record<string, string> = {
 };
 
 function expireSession() {
-  window.location.replace("/portal/login");
+  window.location.replace(portalAuthPath("login", currentDestination()));
+}
+
+function currentDestination() {
+  return window.location.hash === "#booking" ? "/portal/booking" : "/portal/dashboard";
 }
 
 function usePortalData<T>(resource: string, version = 0) {
@@ -32,6 +37,10 @@ function usePortalData<T>(resource: string, version = 0) {
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof PortalError && error.status === 401) return expireSession();
+        if (error instanceof PortalError && error.code === "portal.record_required") {
+          window.location.replace(portalAccountPath(currentDestination()));
+          return;
+        }
         setState({ key, error: error instanceof PortalError ? error.message : "Không thể tải dữ liệu. Hãy thử lại." });
       });
     return () => controller.abort();

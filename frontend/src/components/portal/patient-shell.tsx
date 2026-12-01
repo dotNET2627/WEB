@@ -27,9 +27,12 @@ export function PatientShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-30 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-brand">
+        Chuyển đến nội dung
+      </a>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <Link href="/portal/dashboard" className="font-semibold tracking-tight text-teal-900">{SITE.name}</Link>
+          <Link href="/portal/dashboard" className="inline-flex min-h-11 items-center font-semibold tracking-tight text-teal-900">{SITE.name}</Link>
           <button type="button" onClick={logout} disabled={loggingOut}
             className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-60">
             <LogOut size={16} aria-hidden="true" />
@@ -46,7 +49,7 @@ export function PatientShell({ children }: { children: ReactNode }) {
         </nav>
         {error && <p className="mx-auto max-w-6xl px-4 pb-3 text-sm text-rose-800 sm:px-8" role="alert">{error}</p>}
       </header>
-      <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">{children}</main>
     </div>
   );
 }

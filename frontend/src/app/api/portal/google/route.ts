@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     const operation = body?.operation;
     const credential = body?.credential;
-    if ((operation !== "session" && operation !== "link") ||
+    if ((operation !== "session" && operation !== "register" && operation !== "link") ||
         typeof credential !== "string" || credential.length > 8192 ||
         !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(credential)) {
       return portalProblem(400, "Yêu cầu xác thực Google không hợp lệ.");
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       headers: { Authorization: `Google ${credential}`, "Content-Type": "application/json" },
       body: JSON.stringify({ nonce, portalToken })
     });
-    const response = operation === "session" ? await portalSessionResponse(upstream) : portalResponse(upstream);
+    const response = operation === "link" ? portalResponse(upstream) : await portalSessionResponse(upstream);
     response.cookies.set(nonceCookie, "", { path: noncePath, maxAge: 0 });
     return response;
   } catch {

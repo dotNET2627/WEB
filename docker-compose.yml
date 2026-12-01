@@ -95,6 +95,7 @@ services:
       Jwt__Audience: DentalManagement.Client
       Frontend__Origin: ${FRONTEND_ORIGIN:-http://localhost:3000}
       PatientGoogle__ClientId: ${PATIENT_GOOGLE_CLIENT_ID:-}
+      PatientMicrosoft__ClientId: ${PATIENT_MICROSOFT_CLIENT_ID:-}
       PatientOtp__RelayUrl: ${PATIENT_OTP_RELAY_URL:-}
       PatientOtp__RelayToken: ${PATIENT_OTP_RELAY_TOKEN:-}
       PatientOtp__CodeKey: ${PATIENT_OTP_CODE_KEY:-}
