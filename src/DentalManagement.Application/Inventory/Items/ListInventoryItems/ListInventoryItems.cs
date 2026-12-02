@@ -15,7 +15,7 @@ public sealed record InventoryItemDto(
     string Category,
     string Unit,
     int MinimumStock,
-    int TotalQuantityOnHand,
+    long TotalQuantityOnHand,
     bool IsLowStock,
     string? Description,
     bool IsActive,
@@ -48,12 +48,12 @@ public sealed class ListInventoryItemsHandler : IQueryHandler<ListInventoryItems
         var stockByItem = batches
             .Where(b => b.QuantityOnHand > 0 && b.ExpirationDate >= today)
             .GroupBy(b => b.InventoryItemId)
-            .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityOnHand));
+            .ToDictionary(g => g.Key, g => g.Sum(b => (long)b.QuantityOnHand));
 
         var result = items
             .Select(item =>
             {
-                var totalStock = stockByItem.GetValueOrDefault(item.Id, 0);
+                var totalStock = stockByItem.GetValueOrDefault(item.Id, 0L);
                 return new InventoryItemDto(
                     item.Id,
                     item.ClinicId,

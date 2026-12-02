@@ -18,6 +18,7 @@ export function ClinicSwitcher({ className }: ClinicSwitcherProps) {
   const [isSwitching, setIsSwitching] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Phân biệt 2 cấp Admin:
   // 1. SuperAdmin (Quản trị toàn chuỗi): Được phép chuyển đổi giữa các phòng khám
@@ -40,7 +41,7 @@ export function ClinicSwitcher({ className }: ClinicSwitcherProps) {
     setIsLoadingClinics(true);
     clinicService.getClinics({ pageSize: 50 })
       .then((res) => {
-        if (isMounted) setClinics(res.items);
+        if (isMounted) setClinics(Array.isArray(res.items) ? res.items : []);
       })
       .catch(() => {
         if (isMounted) setClinics([]);
@@ -106,7 +107,7 @@ export function ClinicSwitcher({ className }: ClinicSwitcherProps) {
         </div>
         <div className="flex flex-col text-left">
           <div className="flex items-center gap-1.5">
-            <span className="text-[var(--text-table)] font-semibold leading-tight line-clamp-1 max-w-[190px]">
+            <span className="text-[var(--text-table)] font-semibold leading-tight line-clamp-1 max-w-[min(34vw,190px)]">
               {currentClinic?.name || "Chi nhánh được gán"}
             </span>
             <Lock className="w-3 h-3 text-[var(--color-text-muted)] shrink-0" aria-label="Cố định" />
@@ -122,24 +123,30 @@ export function ClinicSwitcher({ className }: ClinicSwitcherProps) {
   // TRƯỜNG HỢP 2: SUPERADMIN (Quản trị toàn bộ chi nhánh)
   // => Cho phép bấm Dropdown chuyển đổi linh hoạt giữa các phòng khám trong chuỗi
   return (
-    <div ref={dropdownRef} className={clsx("relative inline-block text-left", className)}>
+    <div ref={dropdownRef} className={clsx("relative inline-block text-left", className)} onKeyDown={(event) => {
+      if (isOpen && event.key === "Escape") {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={isSwitching}
-        className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-bg)] text-[var(--color-text)] transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+        className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)] text-[var(--color-text)] transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
         aria-haspopup="listbox"
+        ref={triggerRef}
         aria-expanded={isOpen}
       >
-        <div className="w-7 h-7 rounded bg-[var(--status-info-bg)] flex items-center justify-center text-[var(--status-info-fg)] shrink-0">
+        <div className="w-7 h-7 rounded bg-brand-soft flex items-center justify-center text-brand shrink-0">
           {isSwitching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Building2 className="w-4 h-4" />}
         </div>
         <div className="flex flex-col text-left">
-          <span className="text-[var(--text-table)] font-semibold leading-tight line-clamp-1 max-w-[210px]">
+          <span className="text-[var(--text-table)] font-semibold leading-tight line-clamp-1 max-w-[min(34vw,210px)]">
             {currentClinic?.name || (isLoadingClinics ? "Đang tải..." : "Chọn chi nhánh")}
           </span>
-          <span className="text-[var(--text-xs)] text-[var(--color-primary)] font-medium">
-            Toàn hệ thống chuỗi ▼
+          <span className="text-xs font-medium text-brand">
+            Quản trị chuỗi
           </span>
         </div>
         <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)] ml-1 shrink-0" />
@@ -147,7 +154,7 @@ export function ClinicSwitcher({ className }: ClinicSwitcherProps) {
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute left-0 mt-2 w-80 rounded-[var(--radius)] bg-white bg-[var(--color-surface)] border border-slate-200 border-[var(--color-border)] shadow-2xl z-50 py-1.5 focus:outline-none">
+        <div className="absolute left-0 mt-2 w-80 max-w-[calc(100vw-5rem)] rounded-[var(--radius)] bg-white bg-[var(--color-surface)] border border-slate-200 border-[var(--color-border)] shadow-2xl z-50 py-1.5 focus:outline-none">
           <div className="px-3.5 py-2 border-b border-slate-200 border-[var(--color-border)] bg-slate-50 bg-[var(--color-bg)] flex items-center justify-between">
             <span className="text-[var(--text-xs)] font-semibold text-slate-800 text-[var(--color-text)] uppercase tracking-wider">
               Chuyển đổi phòng khám

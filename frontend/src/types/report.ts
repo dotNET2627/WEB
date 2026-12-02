@@ -7,6 +7,7 @@ export interface FinancialReportDto {
 
   // KPI Overview
   totalCollected: number;
+  totalRefunded: number;
   cashCollected: number;
   transferCollected: number;
   cardCollected: number;
@@ -33,6 +34,7 @@ export interface FinancialReportDto {
 
 export interface FinancialPaymentTransactionDto {
   paymentId?: string | null;
+  refundedPaymentId?: string | null;
   invoiceId: string;
   invoiceNumber: string;
   patientId: string;

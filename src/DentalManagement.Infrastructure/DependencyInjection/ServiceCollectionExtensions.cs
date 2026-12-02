@@ -58,11 +58,19 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRefreshTokenRepository, MongoRefreshTokenRepository>();
 
         services.AddScoped<IPatientRepository, MongoPatientRepository>();
+        services.AddScoped<IPrescriptionRepository, MongoPrescriptionRepository>();
+        services.AddScoped<IAuditRepository, MongoAuditRepository>();
         services.AddScoped<IMedicalImageRepository, MongoMedicalImageRepository>();
         services.AddScoped<IClinicRepository, MongoClinicRepository>();
         services.AddScoped<IDoctorRepository, MongoDoctorRepository>();
         services.AddScoped<IAppointmentRepository, MongoAppointmentRepository>();
         services.AddScoped<IInventoryItemRepository, MongoInventoryItemRepository>();
+        services.AddScoped<IStockDocumentRepository, MongoStockDocumentRepository>();
+        services.AddScoped<ISupplierRepository, MongoSupplierRepository>();
+        services.AddScoped<IPatientPortalAccessRepository, MongoPatientPortalAccessRepository>();
+        services.AddScoped<IPatientAccountRepository, MongoPatientAccountRepository>();
+        services.AddScoped<IPatientCredentialRepository, MongoPatientAccountRepository>();
+        services.AddScoped<IPatientOtpRepository, MongoPatientOtpRepository>();
         services.AddScoped<IInventoryBatchRepository, MongoInventoryBatchRepository>();
         services.AddScoped<IInventoryTransactionRepository, MongoInventoryTransactionRepository>();
         services.AddScoped<ITreatmentPlanRepository, MongoTreatmentPlanRepository>();
@@ -71,6 +79,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IServiceCategoryRepository, MongoServiceCategoryRepository>();
         services.AddScoped<IDiscountPromoRepository, MongoDiscountPromoRepository>();
         services.AddScoped<IInvoiceRepository, MongoInvoiceRepository>();
+        services.AddScoped<IBankTransferReceiptRepository, MongoBankTransferReceiptRepository>();
         services.AddScoped<IInsuranceClaimRepository, MongoInsuranceClaimRepository>();
         services.AddScoped<ICashierShiftRepository, MongoCashierShiftRepository>();
         services.AddScoped<ITransactionRunner, MongoTransactionRunner>();

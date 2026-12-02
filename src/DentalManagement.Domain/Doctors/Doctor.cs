@@ -40,6 +40,10 @@ public sealed class Doctor : AuditableEntity
 
     public IReadOnlyCollection<WorkScheduleItem> WorkSchedules => _workSchedules.AsReadOnly();
 
+    public bool IsAssignedTo(Guid clinicId) =>
+        ClinicId is null || ClinicId == clinicId
+        || _workSchedules.Any(schedule => schedule.IsActive && schedule.ClinicId == clinicId);
+
     public void UpdateProfile(
         string medicalLicenseNumber,
         string? specialty,

@@ -1,0 +1,3 @@
+namespace DentalManagement.Application.Treatments.GetTreatmentPlanFinancialSummary;
+
+public sealed record GetTreatmentPlanFinancialSummaryQuery(Guid TreatmentPlanId);

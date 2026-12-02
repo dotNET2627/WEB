@@ -41,6 +41,129 @@ public sealed class MongoIndexInitializer
                 new CreateIndexOptions { Name = "ix_appointments_clinic_doctor_starts_at" }),
             cancellationToken: cancellationToken);
 
+        await _context.Appointments.Indexes.CreateOneAsync(
+            new CreateIndexModel<AppointmentDocument>(
+                Builders<AppointmentDocument>.IndexKeys.Ascending(x => x.ClinicId).Ascending(x => x.PatientId)
+                    .Descending(x => x.StartsAt).Descending(x => x.Id),
+                new CreateIndexOptions { Name = "ix_appointments_clinic_patient_history" }),
+            cancellationToken: cancellationToken);
+
+        await _context.Prescriptions.Indexes.CreateOneAsync(
+            new CreateIndexModel<PrescriptionDocument>(
+                Builders<PrescriptionDocument>.IndexKeys.Ascending(doc => doc.ClinicId)
+                    .Ascending(doc => doc.PatientId).Descending(doc => doc.CreatedAt).Descending(doc => doc.Id),
+                new CreateIndexOptions { Name = "ix_prescriptions_clinic_patient_created" }),
+            cancellationToken: cancellationToken);
+
+        await _context.AuditLogs.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<AuditDocument>(Builders<AuditDocument>.IndexKeys
+                    .Descending(doc => doc.CreatedAt).Descending(doc => doc.Id), new CreateIndexOptions { Name = "ix_audit_created" }),
+                new CreateIndexModel<AuditDocument>(Builders<AuditDocument>.IndexKeys
+                    .Ascending(doc => doc.ActorId).Descending(doc => doc.CreatedAt).Descending(doc => doc.Id),
+                    new CreateIndexOptions { Name = "ix_audit_actor_created" }),
+                new CreateIndexModel<AuditDocument>(Builders<AuditDocument>.IndexKeys
+                    .Ascending(doc => doc.Operation).Descending(doc => doc.CreatedAt).Descending(doc => doc.Id),
+                    new CreateIndexOptions { Name = "ix_audit_operation_created" })
+            ], cancellationToken: cancellationToken);
+
+        await _context.BankTransferReceipts.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<BankTransferReceiptDocument>(Builders<BankTransferReceiptDocument>.IndexKeys
+                    .Ascending(doc => doc.ClinicId).Descending(doc => doc.UpdatedAt).Descending(doc => doc.Id),
+                    new CreateIndexOptions { Name = "ix_bank_transfer_clinic_updated" }),
+                new CreateIndexModel<BankTransferReceiptDocument>(Builders<BankTransferReceiptDocument>.IndexKeys
+                    .Ascending(doc => doc.ClinicId).Ascending(doc => doc.Status).Descending(doc => doc.UpdatedAt).Descending(doc => doc.Id),
+                    new CreateIndexOptions { Name = "ix_bank_transfer_status_updated" }),
+                new CreateIndexModel<BankTransferReceiptDocument>(Builders<BankTransferReceiptDocument>.IndexKeys
+                    .Ascending(doc => doc.InvoiceId).Ascending(doc => doc.Status),
+                    new CreateIndexOptions { Name = "ix_bank_transfer_invoice_status" }),
+                new CreateIndexModel<BankTransferReceiptDocument>(Builders<BankTransferReceiptDocument>.IndexKeys
+                    .Ascending(doc => doc.PaymentId), new CreateIndexOptions<BankTransferReceiptDocument>
+                    {
+                        Name = "uq_bank_transfer_payment",
+                        Unique = true,
+                        PartialFilterExpression = Builders<BankTransferReceiptDocument>.Filter.Type(doc => doc.PaymentId, BsonType.Binary)
+                    })
+            ], cancellationToken: cancellationToken);
+
+        await _context.Invoices.Indexes.CreateOneAsync(
+            new CreateIndexModel<InvoiceDocument>(Builders<InvoiceDocument>.IndexKeys.Ascending(doc => doc.ClinicId)
+                .Ascending("payments.reference"), new CreateIndexOptions { Name = "ix_invoice_transfer_reference" }),
+            cancellationToken: cancellationToken);
+
+        await _context.Suppliers.Indexes.CreateOneAsync(
+            new CreateIndexModel<SupplierDocument>(Builders<SupplierDocument>.IndexKeys
+                .Ascending(doc => doc.ClinicId).Ascending(doc => doc.NameKey),
+                new CreateIndexOptions { Name = "uq_suppliers_clinic_name", Unique = true }),
+            cancellationToken: cancellationToken);
+
+        await _context.StockDocuments.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<StockPostingDocument>(Builders<StockPostingDocument>.IndexKeys
+                    .Ascending(doc => doc.ClinicId).Descending(doc => doc.CreatedAt).Descending(doc => doc.Id),
+                    new CreateIndexOptions { Name = "ix_stock_documents_source" }),
+                new CreateIndexModel<StockPostingDocument>(Builders<StockPostingDocument>.IndexKeys
+                    .Ascending(doc => doc.DestinationClinicId).Descending(doc => doc.CreatedAt).Descending(doc => doc.Id),
+                    new CreateIndexOptions { Name = "ix_stock_documents_destination" })
+            ], cancellationToken: cancellationToken);
+
+        await _context.PatientPortalAccess.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.InviteHash), new CreateIndexOptions { Name = "ix_portal_invite_hash" }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.SessionHash), new CreateIndexOptions { Name = "ix_portal_session_hash" }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.GoogleSubjectHash), new CreateIndexOptions<PatientPortalAccessDocument>
+                    {
+                        Name = "uq_portal_google_subject",
+                        Unique = true,
+                        PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.GoogleSubjectHash, BsonType.String)
+                    }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.EmailSubjectHash), new CreateIndexOptions<PatientPortalAccessDocument>
+                    {
+                        Name = "uq_portal_email_subject", Unique = true,
+                        PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.EmailSubjectHash, BsonType.String)
+                    }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.MicrosoftSubjectHash), new CreateIndexOptions<PatientPortalAccessDocument>
+                    {
+                        Name = "uq_portal_microsoft_subject",
+                        Unique = true,
+                        PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.MicrosoftSubjectHash, BsonType.String)
+                    }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.OtpPhoneHash), new CreateIndexOptions<PatientPortalAccessDocument>
+                    {
+                        Name = "uq_portal_otp_phone",
+                        Unique = true,
+                        PartialFilterExpression = Builders<PatientPortalAccessDocument>.Filter.Type(doc => doc.OtpPhoneHash, BsonType.String)
+                    })
+            ], cancellationToken: cancellationToken);
+
+        await _context.PatientAccounts.Indexes.CreateOneAsync(
+            new CreateIndexModel<PatientAccountDocument>(
+                Builders<PatientAccountDocument>.IndexKeys.Ascending(doc => doc.SessionHash),
+                new CreateIndexOptions { Name = "ix_portal_account_session_hash" }), cancellationToken: cancellationToken);
+
+        await _context.PatientPortalGoogleChallenges.Indexes.CreateOneAsync(
+            new CreateIndexModel<PatientPortalGoogleChallengeDocument>(
+                Builders<PatientPortalGoogleChallengeDocument>.IndexKeys.Ascending(doc => doc.ExpiresAt),
+                new CreateIndexOptions { Name = "ttl_portal_google_challenge", ExpireAfter = TimeSpan.Zero }),
+            cancellationToken: cancellationToken);
+
+        await _context.PatientOtpChallenges.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<PatientOtpChallengeDocument>(Builders<PatientOtpChallengeDocument>.IndexKeys
+                    .Ascending(doc => doc.RetainUntil), new CreateIndexOptions { Name = "ttl_patient_otp", ExpireAfter = TimeSpan.Zero }),
+                new CreateIndexModel<PatientOtpChallengeDocument>(Builders<PatientOtpChallengeDocument>.IndexKeys
+                    .Ascending(doc => doc.ChallengeHash), new CreateIndexOptions { Name = "uq_patient_otp_challenge", Unique = true }),
+                new CreateIndexModel<PatientOtpChallengeDocument>(Builders<PatientOtpChallengeDocument>.IndexKeys
+                    .Ascending(doc => doc.DeliverAt), new CreateIndexOptions { Name = "ix_patient_otp_delivery" })
+            ], cancellationToken: cancellationToken);
+
         await _context.InventoryBatches.Indexes.CreateOneAsync(
             new CreateIndexModel<InventoryBatchDocument>(
                 Builders<InventoryBatchDocument>.IndexKeys.Ascending(document => document.ClinicId).Ascending(document => document.InventoryItemId).Ascending(document => document.ExpirationDate),

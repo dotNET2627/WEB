@@ -64,6 +64,9 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             return Result<RefreshTokenResponseDto>.Failure("auth.account_disabled", "Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.");
         }
 
+        if (user.SessionVersion != existingToken.SessionVersion)
+            return Result<RefreshTokenResponseDto>.Failure("auth.session_revoked", "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.");
+
         // Token Rotation: Generate new token and mark old as revoked
         var (newRawToken, newTokenHash, newExpiresAt) = _tokenService.GenerateRefreshToken(rememberMe: true, now);
 
@@ -77,19 +80,22 @@ public sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCom
             newExpiresAt,
             now,
             command.IpAddress,
-            command.UserAgent);
+            command.UserAgent,
+            user.SessionVersion);
 
         await _refreshTokenRepository.AddAsync(newToken, cancellationToken);
 
         // Resolve roles and permissions
         var assignedClinics = user.GetAssignedClinicIds();
-        var activeClinicId = command.ClinicId is { } clinicId
-            && (assignedClinics.Count == 0 || assignedClinics.Contains(clinicId))
-            && await _clinics.GetByIdAsync(clinicId, cancellationToken) is { IsActive: true }
-            ? clinicId
-            : user.DefaultClinicId ?? assignedClinics.FirstOrDefault();
-        var roleIds = user.GetRoleIdsForClinic(activeClinicId);
-        var roles = await _roleRepository.GetByIdsAsync(roleIds, cancellationToken);
+        var activeClinicId = user.DefaultClinicId ?? assignedClinics.FirstOrDefault();
+        IReadOnlyList<Role> roles = [];
+        if (command.ClinicId is { } clinicId)
+        {
+            roles = await ClinicSessionScope.ResolveAsync(user, clinicId, _clinics, _roleRepository, cancellationToken);
+            if (roles.Count > 0) activeClinicId = clinicId;
+        }
+        if (roles.Count == 0)
+            roles = await _roleRepository.GetByIdsAsync(user.GetRoleIdsForClinic(activeClinicId), cancellationToken);
         var roleNames = roles.Select(r => r.Name).Distinct().ToList();
         var permissions = roles.SelectMany(r => r.Permissions).Distinct().ToList();
 

@@ -18,12 +18,8 @@ Next.js (frontend)
 ASP.NET Core API
         ▼
 Application (use cases)
-        ▼
-Domain (quy tắc nghiệp vụ)
-        ▼
-Infrastructure (MongoDB, file storage, integrations)
-        ▼
-MongoDB
+        ├──► Domain (quy tắc nghiệp vụ)
+        └──► Repository port → Infrastructure → MongoDB
 ```
 
 Mũi tên dependency trong source code đi vào trong:
@@ -62,7 +58,7 @@ docs/
   PROJECT_STRUCTURE.md
 ```
 
-`databaseshema.sql` được giữ lại để tham khảo quy tắc và quan hệ nghiệp vụ của schema SQL cũ. Nó không được chạy để tạo database cho kiến trúc MongoDB.
+Tài liệu di trú và schema MongoDB tham khảo nằm ở [DATABASE_MIGRATION_SQL_TO_MONGODB.md](DATABASE_MIGRATION_SQL_TO_MONGODB.md) và `docs/reference/`. Ứng dụng tạo index nghiệp vụ qua Infrastructure khi khởi động.
 
 ## 3. Backend Clean Architecture
 
@@ -87,9 +83,11 @@ Không đặt `[BsonId]`, `IMongoCollection`, `HttpContext`, DTO request/respons
 Project này định nghĩa **use case** của hệ thống. Mỗi use case đặt theo feature, chẳng hạn:
 
 ```text
-Patients/CreatePatient/
+Patients/PatientsService.cs
 Appointments/CreateAppointment/
-Billing/RegisterPayment/
+Prescriptions/PrescriptionService.cs
+Administration/StaffAdministration.cs
+Reports/OperationsOverview.cs
 ```
 
 Các abstraction quan trọng:
@@ -99,6 +97,8 @@ Các abstraction quan trọng:
 | `IPatientRepository` | Lưu và đọc aggregate bệnh nhân |
 | `IAppointmentRepository` | Kiểm tra trùng lịch và lưu lịch hẹn |
 | `IInvoiceRepository` | Lưu hóa đơn và thanh toán |
+| `IPrescriptionRepository` | Tra cứu đơn theo bệnh nhân và chi nhánh |
+| `IAuditRepository` | Ghi và truy vấn nhật ký quản trị |
 | `ITransactionRunner` | Bọc use case nhiều document trong transaction |
 | `ICurrentUser` | Lấy người dùng/phòng khám từ request |
 | `IClock` | Cung cấp thời gian để test được |
@@ -117,7 +117,7 @@ Persistence/
   Repositories/   Triển khai repository bằng MongoDB Driver
   Indexes/        Tạo index idempotent
 Transactions/     MongoDB transaction runner
-Storage/          File storage placeholder
+Storage/          Lưu nội dung tệp y tế vào thư mục hoặc volume cấu hình
 ```
 
 `MongoDatabaseContext` là điểm duy nhất truy cập collection. `MongoSerializationConfiguration` bắt buộc GUID dùng BSON UUID subtype 4 (`GuidRepresentation.Standard`). API vẫn trả GUID dạng chuỗi JSON.
@@ -134,9 +134,9 @@ API là composition root và presentation layer:
 - `Endpoints`: endpoint theo module, ví dụ `/api/v1/patients`.
 - `Middleware`: chuẩn hóa lỗi về `ProblemDetails`.
 
-Hiện endpoint hoạt động độc lập là `GET /health`. Các endpoint nghiệp vụ sẽ được thêm khi bạn hoàn tất package/reference rồi triển khai handler tương ứng.
+API nghiệp vụ dùng tiền tố `/api/v1`. `/health/live` kiểm tra tiến trình. `/health` kiểm tra MongoDB primary và Redis.
 
-`Frontend:Origin` mặc định là `http://localhost:3000`, phù hợp với Next.js development server. API đã bật CORS credentials để chuẩn bị cho cookie HTTP-only; chưa có xác thực thực tế.
+`Frontend:Origin` cấu hình CORS cho Next.js. Nhân viên dùng access JWT và refresh token trong cookie HttpOnly. API kiểm tra trạng thái tài khoản, phiên và quyền theo chi nhánh trước khi xử lý yêu cầu.
 
 ## 4. MongoDB document design
 
@@ -147,13 +147,19 @@ Không ánh xạ 34 bảng SQL thành 34 collection. Collection được tổ ch
 | `users`, `roles` | Tài khoản, role assignment theo phòng khám, quyền của role |
 | `clinics`, `doctors` | Phòng khám và hồ sơ bác sĩ |
 | `patients` | Bệnh nhân, tiền sử bệnh, bảo hiểm, sơ đồ răng được nhúng |
+| `patientPortalAccounts` | Tài khoản email hoặc Google, phiên và hạn phiên, lưu định danh và mã phiên đã băm |
+| `patientPortalAccess` | Mã kích hoạt và liên kết email, Google hoặc OTP theo hồ sơ và chi nhánh, lưu giá trị băm |
+| `patientPortalGoogleChallenges` | Nonce xác thực Google đã băm, dùng một lần, có index TTL |
+| `patientOtpChallenges` | Yêu cầu OTP, thời hạn, giới hạn gửi và số lần đoán. MongoDB dùng TTL để dọn các yêu cầu cũ |
 | `appointments` | Lịch hẹn và snapshot dịch vụ dự kiến |
-| `treatmentPlans` | Phác đồ và hạng mục điều trị được nhúng |
-| `services`, `discountPrograms` | Danh mục dịch vụ và khuyến mãi |
+| `treatmentPlans`, `treatmentSteps` | Phác đồ và hạng mục điều trị |
+| `services`, `discountPromos` | Danh mục dịch vụ và khuyến mãi |
 | `medicalImages` | Metadata ảnh; file nằm ở `IFileStorage` |
 | `inventoryItems`, `inventoryBatches`, `inventoryTransactions` | Vật tư, lô FEFO và lịch sử nhập/xuất |
+| `suppliers`, `stockDocuments` | Danh bạ nhà cung cấp theo chi nhánh và phiếu nhập/xuất, kiểm kê, điều chuyển có dòng chứng từ nhúng |
 | `prescriptions` | Đơn thuốc và chi tiết đơn nhúng |
 | `invoices` | Dòng hóa đơn và payment entries nhúng |
+| `bankTransferReceipts` | Giao dịch ghi Có, mã tham chiếu, trạng thái đối soát và liên kết tới hóa đơn cùng khoản thu |
 | `insuranceClaims` | Hồ sơ yêu cầu bảo hiểm |
 | `auditLogs` | Nhật ký append-only |
 
@@ -162,7 +168,9 @@ Index ban đầu:
 - `patients`: unique `clinicId + patientCode` khi có patient code.
 - `appointments`: `clinicId + doctorId + startsAt` để tìm lịch.
 - `inventoryBatches`: `clinicId + inventoryItemId + expirationDate` để xuất FEFO.
-- Khi triển khai collection còn lại: email user, invoice number, SKU, discount code và audit lookup cũng cần index.
+- `users`, `roles`: unique trên email và tên vai trò.
+- `prescriptions`: tra cứu theo chi nhánh, bệnh nhân và ngày tạo.
+- `auditLogs`: tra cứu theo thời gian và người thực hiện.
 
 Với kho, thanh toán hoặc nghiệp vụ thay đổi nhiều collection, dùng `ITransactionRunner`. MongoDB phải chạy replica set hoặc MongoDB Atlas để transaction nhiều document hoạt động.
 
@@ -184,24 +192,38 @@ Route groups:
 
 | URL | Chức năng |
 | --- | --- |
-| `/login` | Màn hình đăng nhập placeholder |
+| `/login` | Đăng nhập nhân viên |
 | `/dashboard` | Tổng quan phòng khám |
+| `/doctor/workspace` | Bàn khám của bác sĩ được phân công |
 | `/patients` | Bệnh nhân |
+| `/portal/activate`, `/portal/dashboard` | Kích hoạt từ mã của phòng khám, xem lịch hẹn và toa thuốc, đặt lịch khám |
 | `/appointments` | Lịch hẹn |
 | `/treatment-plans` | Phác đồ điều trị |
-| `/prescriptions` | Đơn thuốc |
+| `/prescriptions` | Đơn thuốc và cấp phát FEFO |
 | `/inventory` | Kho vật tư |
+| `/inventory/documents` | Chứng từ kho, kiểm kê, điều chuyển và nhà cung cấp |
 | `/invoices` | Hóa đơn và thanh toán |
+| `/invoices/reconciliation` | Kiểm tra VietQR và xử lý giao dịch cần đối soát |
 | `/insurance` | Bảo hiểm |
-| `/settings` | Thiết lập, người dùng, phân quyền |
+| `/settings` | Thiết lập cá nhân và đổi mật khẩu |
+| `/admin/dashboard` | Báo cáo toàn chuỗi cho SuperAdmin |
+| `/admin/users`, `/admin/roles`, `/admin/audit-logs` | Tài khoản, vai trò và nhật ký quản trị |
+
+### Cổng bệnh nhân
+
+- `PatientPortal` trong Application kiểm tra quyền theo hồ sơ và chi nhánh, cấp phiên và tìm lịch trống. Yêu cầu đặt lịch đi qua cùng use case và ràng buộc trùng lịch với lịch hẹn của quầy tiếp đón.
+- `PatientPortalEndpoints` trong API phục vụ bệnh nhân tại `/api/v1/portal` và thao tác cấp, thu hồi quyền của nhân viên tại `/api/v1/patients/{id}/portal-access`.
+- `frontend/src/app/api/portal` chuyển tiếp các yêu cầu từ trình duyệt, giữ token trong cookie HttpOnly và gửi tới ASP.NET. `frontend/src/features/portal` cung cấp giao diện đặt lịch và kiểu dữ liệu hiển thị.
+- Bệnh nhân đăng ký hoặc đăng nhập qua email và mật khẩu hoặc Google. Mã do phòng khám cấp liên kết tài khoản với hồ sơ đã xác minh. [Hướng dẫn cấu hình đăng nhập](PATIENT_SOCIAL_SIGN_IN.md)
+- `PatientOtp` xử lý liên kết số điện thoại và đăng nhập bằng OTP. `PatientOtpDeliveryWorker` gửi yêu cầu đang chờ tới bộ chuyển tiếp SMS. Worker chuẩn bị số nhận từ hồ sơ đang có quyền và gửi ra ngoài giao dịch MongoDB. [Cấu hình OTP SMS](PATIENT_OTP.md)
 
 `app/(dashboard)/layout.tsx` đặt sidebar/header dùng chung. Route group nằm trong ngoặc nên không xuất hiện trong URL.
 
 `ApiClient` gọi trực tiếp REST API bằng `fetch`, luôn dùng `credentials: "include"` và không lưu token trong `localStorage`. `NEXT_PUBLIC_API_BASE_URL` chỉ chứa URL công khai của API; không đặt connection string, JWT secret hay API key trong biến có tiền tố `NEXT_PUBLIC_`.
 
-## 6. Package và reference bạn cần tự thêm
+## 6. Package và project reference
 
-Theo yêu cầu hiện tại, các `.csproj` và `frontend/package.json` không khai báo hoặc cài dependency.
+Xem dependency đang dùng trong từng `.csproj` và `frontend/package.json`. Dùng `dotnet list DentalManagement.sln package` để xem package đã khai báo.
 
 ### .NET project references
 
@@ -215,28 +237,40 @@ Infrastructure.Tests → Infrastructure
 Api.Tests      → Api
 ```
 
-### .NET packages tối thiểu
-
-- `Infrastructure`: `MongoDB.Driver`, `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Configuration.Abstractions`, `Microsoft.Extensions.Hosting.Abstractions`.
-- `Application`: `Microsoft.Extensions.DependencyInjection.Abstractions`; tùy chọn thêm MediatR và FluentValidation.
-- `Api`: tùy chọn `Microsoft.AspNetCore.OpenApi`, Swagger UI và JWT bearer authentication.
-- Test projects: framework test bạn chọn, assertion library và Testcontainers MongoDB nếu dùng integration test.
-
-### Frontend packages tối thiểu
-
-Thêm Next.js, React, React DOM, TypeScript, React/Node type definitions, ESLint, `eslint-config-next`, Tailwind CSS, `@tailwindcss/postcss` và PostCSS. File `package.json` hiện chỉ có scripts để bạn tự quyết định version và cài đặt.
-
-Trên Windows PowerShell hiện tại, dùng `npm.cmd` thay vì `npm`, vì execution policy đang chặn `npm.ps1`.
+Trong Rider, mở `DentalManagement.sln` rồi chuyển cửa sổ Explorer sang Solution. `dotnet sln DentalManagement.sln list` liệt kê project có trong solution. Khi cần thay đổi reference, nhấp phải project sử dụng dependency, chọn **Add → Add Reference** và chọn project được tham chiếu.
 
 ## 7. Cấu hình và chạy local
 
-1. Tạo MongoDB database `DentalManagement`; dùng replica set nếu cần transaction đa document.
-2. Đặt `MongoDb:ConnectionString` trong User Secrets hoặc `appsettings.Development.json` không commit vào Git.
-3. Hoàn tất package và project references nêu trên; thêm namespace `DentalManagement.Application.DependencyInjection` và `DentalManagement.Infrastructure.DependencyInjection` vào `Program.cs`, rồi bỏ comment hai lệnh `AddApplication()` và `AddInfrastructure(builder.Configuration)`.
-4. Chạy API tại `http://localhost:5260`.
-5. Copy `frontend/.env.example` thành `frontend/.env.local`.
-6. Cài package frontend rồi chạy `npm.cmd run dev` trong thư mục `frontend`.
-7. Mở `http://localhost:3000`; dashboard frontend sẽ gọi API qua `NEXT_PUBLIC_API_BASE_URL` khi các endpoint nghiệp vụ được triển khai.
+1. Bật MongoDB replica set có primary và Redis. Cấu hình Development kết nối Redis tại `127.0.0.1:6379` theo mặc định.
+2. Đặt `MongoDb__ConnectionString` và `MongoDb__DatabaseName` cho MongoDB đang chạy. Đặt `Redis__ConnectionString` nếu Redis dùng địa chỉ khác hoặc yêu cầu mật khẩu. Các biến này có thể đặt trong `.env` ở thư mục gốc dự án. Cấu hình khóa ký JWT và origin giao diện qua biến môi trường hoặc User Secrets.
+3. Chạy `dotnet restore DentalManagement.sln` rồi chạy `dotnet run --project src/DentalManagement.Api --launch-profile http`. Trong Rider, chọn profile `http` của `DentalManagement.Api`. Kiểm tra `http://localhost:5260/health/live` để xác nhận API đã khởi động và `http://localhost:5260/health` để xác nhận MongoDB và Redis sẵn sàng.
+4. Copy `frontend/.env.example` thành `frontend/.env.local` và trỏ `NEXT_PUBLIC_API_BASE_URL` tới địa chỉ API.
+5. Chạy `npm.cmd ci` và `npm.cmd run dev` trong thư mục `frontend` trên Windows.
+6. Mở `http://localhost:3000`. Dùng `/login` cho nhân viên và `/admin/login` cho SuperAdmin.
+
+Nếu build báo `MSB3027` hoặc `MSB3021` và log ghi DLL đang bị khóa bởi `DentalManagement.Api`, hãy dừng phiên API cũ bằng `Ctrl+C` trong terminal hoặc nút **Stop** trong Rider. Giữ một phiên API local và chạy lại lệnh ở bước 3.
+
+### Chạy, dừng và khởi động lại cả dự án trên Windows
+
+Từ thư mục gốc `D:\Khanh\.Net`, chạy `.\dev.cmd`. Lệnh này dừng các phiên backend/frontend cũ có đường dẫn thực thi thuộc dự án, sau đó chạy lại API và Next.js. Khi cổng 3000 đang bận, frontend chọn cổng trống kế tiếp và in URL trong terminal.
+
+Bấm `Ctrl+C` tại terminal đang chạy để dừng cả hai ứng dụng và các tiến trình con. Có thể dừng từ terminal khác bằng `.\dev.cmd stop`, hoặc chạy `.\dev.cmd` lần nữa để khởi động lại. Bộ dừng đối chiếu đường dẫn dự án và thời điểm tạo tiến trình trước khi kết thúc PID.
+
+Khi chỉ làm frontend, `npm.cmd --prefix frontend run dev` cũng dừng cây tiến trình Next.js khi nhận `Ctrl+C`. Backend chạy bằng `dotnet run` hoặc Rider dùng thao tác dừng tương ứng của terminal hoặc IDE.
+
+### Cổng frontend khi chạy local
+
+Chạy `npm.cmd --prefix frontend run dev` từ thư mục gốc. Bộ khởi động thử cổng 3000 rồi chọn cổng trống kế tiếp nếu có tiến trình đang sử dụng. Địa chỉ thực tế được in trong terminal, ví dụ `http://localhost:3002`. Có thể chọn cổng bắt đầu bằng `npm.cmd --prefix frontend run dev -- --port 3100`.
+
+Mỗi cổng dùng cache và cấu hình TypeScript riêng trong `frontend/.next-dev`. Origin cổng bệnh nhân được đặt theo cổng đang chạy. Backend Development cho phép CORS từ localhost trên các cổng local. Khi dùng Google, thêm origin của cổng frontend vào cấu hình OAuth của Google.
+
+### Backend local
+
+API đọc `MongoDb__ConnectionString` từ môi trường hoặc tệp `.env`. Chuỗi kết nối cần khớp chế độ xác thực của MongoDB đang dùng. Máy hiện tại dùng replica set tại `127.0.0.1:27018` và đã kiểm tra đọc được dữ liệu DentalManagement bằng kết nối local trực tiếp.
+
+Trong Development, khóa Data Protection nằm tại `src/DentalManagement.Api/obj/DataProtection` để tránh lỗi giải mã khóa Windows cũ. Khóa local được lưu dạng chưa mã hóa trong thư mục build đã được Git bỏ qua. Giữ thư mục này riêng tư như các cấu hình phát triển.
+
+Chạy `dotnet run --project src/DentalManagement.Api --launch-profile http`. Kiểm tra `http://localhost:5260/health/live` và `http://localhost:5260/health` sau khi terminal báo API đã lắng nghe. Khi API đang chạy trong Rider hoặc terminal khác, dừng phiên đó trước khi build và chạy lại.
 
 ## 8. Kiểm thử nên có
 
@@ -246,15 +280,9 @@ Trên Windows PowerShell hiện tại, dùng `npm.cmd` thay vì `npm`, vì execu
 - API: health check, ProblemDetails, authorization và endpoint contract.
 - Frontend: typecheck/lint, component dashboard và API client error handling.
 
-## 9. Các phần chưa triển khai chủ đích
+## 9. Tình trạng nghiệp vụ và vận hành
 
-- JWT/cookie authentication và phân quyền runtime.
-- CRUD nghiệp vụ hoàn chỉnh cho các module.
-- File storage thật cho ảnh X-quang và ảnh y tế.
-- Migration dữ liệu từ PostgreSQL/SQL schema cũ sang MongoDB.
-- Hóa đơn, kho và lịch hẹn đầy đủ transaction/locking policy.
-
-Các phần này nên được triển khai theo từng use case, bắt đầu từ Identity, Patients và Appointments trước.
+Xem bảng tình trạng theo phân hệ trong [README.md](../README.md). Các bước lưu archive MongoDB, sao lưu tệp y tế và khôi phục trên môi trường riêng nằm ở [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
 
 ## 10. Tài liệu tham khảo
 
@@ -262,3 +290,14 @@ Các phần này nên được triển khai theo từng use case, bắt đầu t
 - [MongoDB .NET/C# Driver: GUID serialization](https://www.mongodb.com/docs/drivers/csharp/current/serialization/guids/)
 - [Next.js: App Router](https://nextjs.org/docs/app)
 - [Next.js: Environment Variables](https://nextjs.org/docs/pages/guides/environment-variables)
+
+
+## File local và thư viện
+
+Git bỏ qua cache `.next-dev`, file debug, bản sao `*.env` và `infra/mongo/keyfile`. Mẫu `.env.example`, mã nguồn và `package-lock.json` được lưu trong repository. Các file môi trường và keyfile từng commit vẫn tồn tại trong lịch sử Git, cần thay thông tin bí mật nếu đã chia sẻ.
+
+Khi clone mới để chạy MongoDB bằng Docker, tạo keyfile local trước khi khởi động theo hướng dẫn ở `docs/PRODUCTION_DEPLOYMENT.md`. Thư mục local `infra/mongo` cần tồn tại. Máy đang có replica set cần dùng keyfile tương ứng của chính replica set đó.
+
+Các gói .NET được cập nhật trong cùng major đang dùng, riêng các gói Microsoft giữ dòng 10.x phù hợp net10.0. Frontend đồng bộ Next.js và eslint-config-next 16.x, React 19.x, Tailwind 4.x, ESLint 9.x và TypeScript 5.x. Cài lại frontend bằng `npm.cmd --prefix frontend ci` để sử dụng đúng phiên bản trong lockfile.
+
+Hai quy tắc lint `react-hooks/set-state-in-effect` và `react-hooks/preserve-manual-memoization` được giữ ở mức cảnh báo cho mã React hiện tại. Cấu hình ứng dụng chưa bật React Compiler.

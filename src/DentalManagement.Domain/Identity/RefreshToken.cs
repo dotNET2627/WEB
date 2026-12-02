@@ -11,7 +11,8 @@ public sealed class RefreshToken : Entity
         DateTimeOffset expiresAt,
         DateTimeOffset createdAt,
         string? createdByIp = null,
-        string? userAgent = null)
+        string? userAgent = null,
+        long sessionVersion = 0)
         : base(id)
     {
         TokenHash = tokenHash;
@@ -20,10 +21,12 @@ public sealed class RefreshToken : Entity
         CreatedAt = createdAt;
         CreatedByIp = createdByIp;
         UserAgent = userAgent;
+        SessionVersion = sessionVersion;
     }
 
     public string TokenHash { get; private set; }
     public Guid UserId { get; private set; }
+    public long SessionVersion { get; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
@@ -50,9 +53,10 @@ public sealed class RefreshToken : Entity
         DateTimeOffset? revokedAt,
         string? replacedByTokenHash,
         string? createdByIp,
-        string? userAgent)
+        string? userAgent,
+        long sessionVersion = 0)
     {
-        var token = new RefreshToken(id, tokenHash, userId, expiresAt, createdAt, createdByIp, userAgent);
+        var token = new RefreshToken(id, tokenHash, userId, expiresAt, createdAt, createdByIp, userAgent, sessionVersion);
         token.RevokedAt = revokedAt;
         token.ReplacedByTokenHash = replacedByTokenHash;
         return token;

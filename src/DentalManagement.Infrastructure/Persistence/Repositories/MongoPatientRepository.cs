@@ -11,7 +11,8 @@ using MongoDB.Driver;
 namespace DentalManagement.Infrastructure.Persistence.Repositories;
 
 public sealed class MongoPatientRepository(
-    MongoDatabaseContext context, MongoSessionAccessor sessionAccessor) : IPatientRepository
+    MongoDatabaseContext context, MongoSessionAccessor sessionAccessor, ITransactionRunner transactions,
+    IPatientPortalAccessRepository portalAccess) : IPatientRepository
 {
     private static FilterDefinition<PatientDocument> Active(Guid clinicId) =>
         Builders<PatientDocument>.Filter.Eq(x => x.ClinicId, clinicId) &
@@ -26,8 +27,9 @@ public sealed class MongoPatientRepository(
 
     public async Task<Patient?> GetByIdAsync(Guid clinicId, Guid id, CancellationToken cancellationToken)
     {
-        var document = await context.Patients.Find(Active(clinicId) &
-            Builders<PatientDocument>.Filter.Eq(x => x.Id, id)).FirstOrDefaultAsync(cancellationToken);
+        var filter = Active(clinicId) & Builders<PatientDocument>.Filter.Eq(x => x.Id, id);
+        var find = sessionAccessor.Current is { } session ? context.Patients.Find(session, filter) : context.Patients.Find(filter);
+        var document = await find.FirstOrDefaultAsync(cancellationToken);
         return document is null ? null : PatientDocumentMapper.ToDomain(document);
     }
 
@@ -88,7 +90,12 @@ public sealed class MongoPatientRepository(
         }
     }
 
-    public async Task<bool> UpdateProfileAsync(Patient patient, CancellationToken cancellationToken)
+    public Task<bool> UpdateProfileAsync(Patient patient, CancellationToken cancellationToken) =>
+        sessionAccessor.Current is { } session
+            ? UpdateProfileAsync(session, patient, cancellationToken)
+            : transactions.ExecuteAsync(ct => UpdateProfileAsync(sessionAccessor.Current!, patient, ct), cancellationToken);
+
+    private async Task<bool> UpdateProfileAsync(IClientSessionHandle session, Patient patient, CancellationToken cancellationToken)
     {
         // Update only profile fields, preserving medical history, createdAt and deletion state.
         var filter = Active(patient.ClinicId) & Builders<PatientDocument>.Filter.Eq(x => x.Id, patient.Id);
@@ -100,10 +107,15 @@ public sealed class MongoPatientRepository(
             .Set(x => x.UpdatedAt, patient.UpdatedAt);
         try
         {
-            var result = sessionAccessor.Current is { } session
-                ? await context.Patients.UpdateOneAsync(session, filter, update, cancellationToken: cancellationToken)
-                : await context.Patients.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
-            return result.MatchedCount > 0;
+            var previous = await context.Patients.FindOneAndUpdateAsync(session, filter, update, cancellationToken: cancellationToken);
+            if (previous is null) return false;
+            if (MobilePhone.Normalize(previous.PhoneNumber) != MobilePhone.Normalize(patient.PhoneNumber))
+                await portalAccess.ClearOtpContactAsync(new(patient.Id, patient.ClinicId), cancellationToken);
+            return true;
+        }
+        catch (MongoCommandException ex) when (ex.Code == 11000)
+        {
+            throw new DuplicatePatientCodeException(ex);
         }
         catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
@@ -245,14 +257,18 @@ public sealed class MongoPatientRepository(
         return true;
     }
 
-    public async Task<bool> SoftDeleteAsync(Guid clinicId, Guid id, CancellationToken cancellationToken)
+    public Task<bool> SoftDeleteAsync(Guid clinicId, Guid id, CancellationToken cancellationToken) =>
+        sessionAccessor.Current is { } session
+            ? SoftDeleteAsync(session, clinicId, id, cancellationToken)
+            : transactions.ExecuteAsync(ct => SoftDeleteAsync(sessionAccessor.Current!, clinicId, id, ct), cancellationToken);
+
+    private async Task<bool> SoftDeleteAsync(IClientSessionHandle session, Guid clinicId, Guid id, CancellationToken cancellationToken)
     {
         var filter = Active(clinicId) & Builders<PatientDocument>.Filter.Eq(x => x.Id, id);
         var update = Builders<PatientDocument>.Update.Set(x => x.IsDeleted, true)
             .Set(x => x.UpdatedAt, DateTimeOffset.UtcNow);
-        var result = sessionAccessor.Current is { } session
-            ? await context.Patients.UpdateOneAsync(session, filter, update, cancellationToken: cancellationToken)
-            : await context.Patients.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
+        var result = await context.Patients.UpdateOneAsync(session, filter, update, cancellationToken: cancellationToken);
+        if (result.MatchedCount > 0) await portalAccess.RevokeAsync(new(id, clinicId), cancellationToken);
         return result.MatchedCount > 0;
     }
 

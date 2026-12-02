@@ -28,6 +28,11 @@ export interface AppointmentDetail extends AppointmentListItem {
   updatedAt: string;
 }
 
+export type PatientAppointmentRecord = Pick<
+  AppointmentDetail,
+  "id" | "startsAt" | "endsAt" | "status" | "doctorName" | "reason" | "plannedServices"
+>;
+
 // ── Reception / today screen (from /api/v1/reception/today) ──────────────
 export interface TodayAppointment {
   id: string;

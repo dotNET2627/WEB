@@ -1,0 +1,235 @@
+{
+  "source": {
+    "name": "Nha Khoa Kim – Chi nhánh 49",
+    "url": "https://nhakhoakim.com/chi-nhanh/500-502-nguyen-thi-minh-khai-phuong-2-quan-3",
+    "accessedOn": "2026-11-29",
+    "currency": "VND",
+    "priceNote": "Giá ở cột Giá dịch vụ VNĐ của bảng công khai. Thuế, ưu đãi và chi phí kèm theo cần được xác nhận khi lập bảng giá của phòng khám."
+  },
+  "categories": [
+    {
+      "key": "KHAM",
+      "name": "Khám răng",
+      "description": "Khám và đánh giá ban đầu."
+    },
+    {
+      "key": "NHACHU",
+      "name": "Vệ sinh và nha chu",
+      "description": "Vệ sinh răng miệng và dịch vụ nha chu."
+    },
+    {
+      "key": "TRAM",
+      "name": "Hàn trám",
+      "description": "Phục hồi hình thể răng bằng hàn trám."
+    },
+    {
+      "key": "NOINHA",
+      "name": "Nội nha",
+      "description": "Điều trị ống tủy, điều trị lại và chốt sợi."
+    },
+    {
+      "key": "NHORANG",
+      "name": "Nhổ răng",
+      "description": "Dịch vụ nhổ răng sữa và răng vĩnh viễn."
+    },
+    {
+      "key": "PHUCHINH",
+      "name": "Phục hình",
+      "description": "Các loại mão răng sứ."
+    },
+    {
+      "key": "IMPLANT",
+      "name": "Implant",
+      "description": "Danh mục trụ implant theo dòng sản phẩm."
+    },
+    {
+      "key": "CHINHNHA",
+      "name": "Chỉnh nha",
+      "description": "Danh mục liệu trình chỉnh nha theo loại khí cụ."
+    }
+  ],
+  "services": [
+    {
+      "code": "REF-KIM-KHAM-TONG-QUAT",
+      "categoryKey": "KHAM",
+      "name": "Khám nha khoa tổng quát",
+      "unitPrice": 0,
+      "unit": "Lần"
+    },
+    {
+      "code": "REF-KIM-CAO-VOI",
+      "categoryKey": "NHACHU",
+      "name": "Cạo vôi kèm đánh bóng",
+      "unitPrice": 500000,
+      "unit": "2 hàm"
+    },
+    {
+      "code": "REF-KIM-CAO-VOI-TRE-EM",
+      "categoryKey": "NHACHU",
+      "name": "Cạo vôi cho trẻ em",
+      "unitPrice": 200000,
+      "unit": "2 hàm"
+    },
+    {
+      "code": "REF-KIM-NHA-CHU-CAP-1",
+      "categoryKey": "NHACHU",
+      "name": "Xử lý mặt gốc răng (nha chu cấp 1)",
+      "unitPrice": 400000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-NHA-CHU-CAP-2",
+      "categoryKey": "NHACHU",
+      "name": "Xử lý mặt gốc răng có lật vạt (nha chu cấp 2)",
+      "unitPrice": 1000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TRAM-SUA",
+      "categoryKey": "TRAM",
+      "name": "Hàn trám răng sữa",
+      "unitPrice": 200000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TRAM-THAM-MY-1",
+      "categoryKey": "TRAM",
+      "name": "Hàn trám thẩm mỹ mức 1",
+      "unitPrice": 700000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TRAM-THAM-MY-2",
+      "categoryKey": "TRAM",
+      "name": "Hàn trám thẩm mỹ mức 2",
+      "unitPrice": 900000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TUY-RANG-TRUOC",
+      "categoryKey": "NOINHA",
+      "name": "Điều trị tủy răng cửa hoặc răng nanh",
+      "unitPrice": 2000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TUY-TIEN-HAM",
+      "categoryKey": "NOINHA",
+      "name": "Điều trị tủy răng tiền hàm",
+      "unitPrice": 3000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TUY-HAM-LON",
+      "categoryKey": "NOINHA",
+      "name": "Điều trị tủy răng hàm lớn",
+      "unitPrice": 4000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TAI-TUY-RANG-TRUOC",
+      "categoryKey": "NOINHA",
+      "name": "Điều trị lại tủy răng cửa hoặc răng nanh",
+      "unitPrice": 3000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TAI-TUY-TIEN-HAM",
+      "categoryKey": "NOINHA",
+      "name": "Điều trị lại tủy răng tiền hàm",
+      "unitPrice": 4000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-TAI-TUY-HAM-LON",
+      "categoryKey": "NOINHA",
+      "name": "Điều trị lại tủy răng hàm lớn",
+      "unitPrice": 5000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-CHOT-SOI",
+      "categoryKey": "NOINHA",
+      "name": "Đặt chốt sợi",
+      "unitPrice": 1000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-NHO-SUA",
+      "categoryKey": "NHORANG",
+      "name": "Nhổ răng sữa",
+      "unitPrice": 100000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-NHO-CHAN-LUNG-LAY",
+      "categoryKey": "NHORANG",
+      "name": "Nhổ chân răng hoặc răng lung lay",
+      "unitPrice": 500000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-NHO-VINH-VIEN-DON-GIAN",
+      "categoryKey": "NHORANG",
+      "name": "Nhổ răng vĩnh viễn mức đơn giản",
+      "unitPrice": 1000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-NHO-VINH-VIEN-KHO-1",
+      "categoryKey": "NHORANG",
+      "name": "Nhổ răng vĩnh viễn mức khó I",
+      "unitPrice": 2000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-NHO-VINH-VIEN-KHO-2",
+      "categoryKey": "NHORANG",
+      "name": "Nhổ răng vĩnh viễn mức khó II",
+      "unitPrice": 3000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-MAO-TITAN",
+      "categoryKey": "PHUCHINH",
+      "name": "Mão sứ kim loại Titan",
+      "unitPrice": 3000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-MAO-ARGEN",
+      "categoryKey": "PHUCHINH",
+      "name": "Mão toàn sứ Argen",
+      "unitPrice": 6000000,
+      "unit": "Răng"
+    },
+    {
+      "code": "REF-KIM-IMPLANT-DIO",
+      "categoryKey": "IMPLANT",
+      "name": "Trụ implant Dio",
+      "unitPrice": 21000000,
+      "unit": "Trụ"
+    },
+    {
+      "code": "REF-KIM-IMPLANT-STRAUMANN",
+      "categoryKey": "IMPLANT",
+      "name": "Trụ implant Straumann",
+      "unitPrice": 30000000,
+      "unit": "Trụ"
+    },
+    {
+      "code": "REF-KIM-MAC-CAI-KIM-LOAI-DON-GIAN",
+      "categoryKey": "CHINHNHA",
+      "name": "Chỉnh nha mắc cài kim loại mức đơn giản",
+      "unitPrice": 40000000,
+      "unit": "Liệu trình"
+    },
+    {
+      "code": "REF-KIM-MAC-CAI-KIM-LOAI-PHUC-TAP",
+      "categoryKey": "CHINHNHA",
+      "name": "Chỉnh nha mắc cài kim loại mức phức tạp",
+      "unitPrice": 50000000,
+      "unit": "Liệu trình"
+    }
+  ]
+}

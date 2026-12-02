@@ -7,7 +7,8 @@ public sealed record CreateInvoiceCommand(
     string? Notes,
     decimal DiscountAmount,
     decimal DiscountPercent,
-    IReadOnlyList<InvoiceLineRequest> Lines);
+    IReadOnlyList<InvoiceLineRequest> Lines,
+    string? PromoCode = null);
 
 public sealed record InvoiceLineRequest(
     string Description,

@@ -322,7 +322,7 @@ export function InsuranceClaimDetailModal({
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                        className="rounded-lg bg-brand px-4 py-1.5 text-xs font-bold text-white hover:bg-brand-hover disabled:opacity-50"
                       >
                         {submitting ? "Đang xử lý..." : "Xác nhận duyệt"}
                       </button>
@@ -366,7 +366,7 @@ export function InsuranceClaimDetailModal({
                     <button
                       type="button"
                       onClick={() => setShowApproveForm(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-xs"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white hover:bg-brand-hover shadow-xs"
                     >
                       ✓ Duyệt chi trả bảo hiểm
                     </button>

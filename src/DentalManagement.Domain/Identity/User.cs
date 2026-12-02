@@ -20,6 +20,7 @@ public sealed class User : AuditableEntity
     public string FullName { get; private set; }
     public string PasswordHash { get; private set; }
     public bool IsActive { get; private set; }
+    public long SessionVersion { get; private set; }
     public int AccessFailedCount { get; private set; }
     public DateTimeOffset? LockoutEnd { get; private set; }
     public Guid? DefaultClinicId { get; private set; }
@@ -58,6 +59,7 @@ public sealed class User : AuditableEntity
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(newPasswordHash);
         PasswordHash = newPasswordHash;
+        SessionVersion++;
         Touch();
     }
 
@@ -69,7 +71,9 @@ public sealed class User : AuditableEntity
 
     public void Deactivate()
     {
+        if (!IsActive) return;
         IsActive = false;
+        SessionVersion++;
         Touch();
     }
 
@@ -123,11 +127,13 @@ public sealed class User : AuditableEntity
         Guid? defaultClinicId,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
-        IEnumerable<RoleAssignment> assignments)
+        IEnumerable<RoleAssignment> assignments,
+        long sessionVersion = 0)
     {
         var user = new User(id, email, fullName, passwordHash, defaultClinicId)
         {
             IsActive = isActive,
+            SessionVersion = sessionVersion,
             AccessFailedCount = accessFailedCount,
             LockoutEnd = lockoutEnd
         };

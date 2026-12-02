@@ -6,7 +6,8 @@ namespace DentalManagement.Application.Appointments.GetTodayAppointments;
 /// </summary>
 public sealed record GetTodayAppointmentsQuery(
     Guid ClinicId,
-    DateOnly? Date = null);
+    DateOnly? Date = null,
+    Guid? DoctorId = null);
 
 public sealed record TodayAppointmentDto(
     Guid Id,

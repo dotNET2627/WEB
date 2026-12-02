@@ -58,8 +58,10 @@ public sealed class MongoInventoryItemRepository : IInventoryItemRepository
                 builder.Regex(d => d.Category, regex));
         }
 
-        var documents = await _context.InventoryItems
-            .Find(filter)
+        var query = _sessionAccessor.Current is { } session
+            ? _context.InventoryItems.Find(session, filter)
+            : _context.InventoryItems.Find(filter);
+        var documents = await query
             .SortBy(d => d.Name)
             .ToListAsync(cancellationToken);
 

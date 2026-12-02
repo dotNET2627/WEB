@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { patientService } from "@/services/patient-service";
 import type { PatientDetail, MedicalHistoryItem } from "@/types/patient";
 import { useToast } from "@/components/ui/toast";
@@ -11,6 +12,7 @@ import { OdontogramView } from "@/features/patients/odontogram/OdontogramView";
 import { MedicalImageGallery } from "@/features/patients/images/MedicalImageGallery";
 import { MedicalHistoryTab } from "@/features/patients/history/MedicalHistoryTab";
 import { PatientAppointmentsTab } from "@/features/patients/appointments/PatientAppointmentsTab";
+import { PatientPortalAccessPanel } from "@/features/patients/portal/PatientPortalAccessPanel";
 import {
   ArrowLeft,
   Phone,
@@ -64,6 +66,7 @@ function calculateAge(dateStr?: string | null): number | null {
 
 export default function PatientDetailPage() {
   const params = useParams();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const patientId = params?.id as string;
 
@@ -76,7 +79,8 @@ export default function PatientDetailPage() {
   const [isPhoneUnmasked, setIsPhoneUnmasked] = useState(false);
 
   // Active Tab: 1: Odontogram, 2: Images, 3: Medical History, 4: Appointments
-  const [activeTab, setActiveTab] = useState<"odontogram" | "images" | "history" | "appointments">("odontogram");
+  const [activeTab, setActiveTab] = useState<"odontogram" | "images" | "history" | "appointments" | "portal">("odontogram");
+  const canManagePortal = hasPermission("patients.portal.manage");
 
   // Edit Drawer
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -348,6 +352,15 @@ export default function PatientDetailPage() {
             <Clock className="w-4 h-4" />
             <span>4. Lịch hẹn & Lịch sử khám</span>
           </button>
+          {canManagePortal && (
+            <button type="button" onClick={() => setActiveTab("portal")}
+              className={`flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 font-medium transition ${
+                activeTab === "portal" ? "border-[var(--color-primary)] text-[var(--color-primary)]" : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              }`}>
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Cổng bệnh nhân
+            </button>
+          )}
         </div>
       </div>
 
@@ -365,9 +378,9 @@ export default function PatientDetailPage() {
         {activeTab === "appointments" && (
           <PatientAppointmentsTab
             patientId={patient.id}
-            patientName={patient.fullName}
           />
         )}
+        {activeTab === "portal" && canManagePortal && <PatientPortalAccessPanel key={patient.id} patientId={patient.id} />}
       </div>
 
       {/* Edit Patient Drawer */}

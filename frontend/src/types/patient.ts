@@ -82,12 +82,3 @@ export interface MedicalImage {
   notes?: string;
   comparisonRole?: "before" | "after" | "regular";
 }
-
-export interface PatientAppointmentRecord {
-  id: string;
-  appointmentDate: string; // dd/MM/yyyy HH:mm
-  doctorName: string;
-  serviceName: string;
-  status: "completed" | "scheduled" | "in_progress" | "cancelled" | "no_show";
-  diagnosisNotes?: string;
-}

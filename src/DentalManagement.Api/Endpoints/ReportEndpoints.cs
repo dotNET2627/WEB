@@ -1,8 +1,10 @@
 using DentalManagement.Api.Extensions;
+using DentalManagement.Api.Security;
 using DentalManagement.Application.Abstractions.Services;
 using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Invoices.Reports.GetFinancialReport;
+using DentalManagement.Application.Reports;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
 
@@ -32,6 +34,20 @@ public static class ReportEndpoints
         .WithName("GetFinancialReport")
         .RequireAuthorization(DefaultPermissions.System.ViewReports);
 
+        group.MapGet("/overview", async (DateOnly? date, ICurrentUser current, OperationsOverview service, CancellationToken ct) =>
+            ToOverview(await service.GetAsync(current.ClinicId!.Value, date, ct)))
+            .RequireAuthorization(DefaultPermissions.System.ViewReports);
+
+        endpoints.MapGet("/api/v1/admin/dashboard/summary",
+            async (DateOnly? date, Guid? clinicId, OperationsOverview service, CancellationToken ct) =>
+                ToOverview(await service.GetAsync(clinicId, date, ct)))
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionAuthorizationHandler.SuperAdminPolicy, DefaultPermissions.System.ViewReports);
+
         return endpoints;
     }
+
+    private static IResult ToOverview(Result<OperationsOverviewResult> result) =>
+        result.IsSuccess ? Results.Ok(result.Value) : Results.Problem(
+            statusCode: result.Error!.Code == "clinic.not_found" ? 404 : 400, detail: result.Error.Message);
 }

@@ -64,7 +64,8 @@ public sealed class GetFinancialReportHandler
                         p.Method,
                         p.PaidAt,
                         p.Reference,
-                        p.Note));
+                        p.Note,
+                        p.RefundedPaymentId));
                 }
             }
         }

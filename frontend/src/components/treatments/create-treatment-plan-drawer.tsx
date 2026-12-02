@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { FormField } from "@/components/ui/form-field";
 import { treatmentPlanService } from "@/services/treatment-plan-service";
-import type { CreateTreatmentPlanRequest } from "@/types/treatment-plan";
+import type { CreateTreatmentPlanRequest, TreatmentPlan } from "@/types/treatment-plan";
+import { clinicDate } from "@/lib/format";
 import type { Doctor } from "@/types/doctor";
 import { useToast } from "@/components/ui/toast";
 
@@ -14,6 +15,7 @@ interface CreateTreatmentPlanDrawerProps {
   patientId: string;
   patientName?: string;
   doctors?: Doctor[];
+  plan?: TreatmentPlan;
   onSuccess: () => void;
 }
 
@@ -23,18 +25,19 @@ export function CreateTreatmentPlanDrawer({
   patientId,
   patientName,
   doctors = [],
+  plan,
   onSuccess
 }: CreateTreatmentPlanDrawerProps) {
   const { showToast } = useToast();
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    estimatedCost: "",
-    startDate: new Date().toISOString().split("T")[0],
-    endDate: "",
-    doctorId: "",
-    notes: ""
-  });
+  const [formData, setFormData] = useState(() => ({
+    name: plan?.name ?? "",
+    estimatedCost: plan ? String(plan.estimatedCost) : "",
+    startDate: plan ? clinicDate(new Date(plan.startDate)) : clinicDate(),
+    endDate: plan?.endDate ? clinicDate(new Date(plan.endDate)) : "",
+    doctorId: plan?.doctorId ?? "",
+    notes: plan?.notes ?? ""
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const validate = () => {
@@ -65,27 +68,19 @@ export function CreateTreatmentPlanDrawer({
       const payload: CreateTreatmentPlanRequest = {
         name: formData.name.trim(),
         estimatedCost: Number(formData.estimatedCost) || 0,
-        startDate: new Date(formData.startDate).toISOString(),
-        endDate: formData.endDate ? new Date(formData.endDate).toISOString() : null,
+        startDate: `${formData.startDate}T00:00:00+07:00`,
+        endDate: formData.endDate ? `${formData.endDate}T00:00:00+07:00` : null,
         doctorId: formData.doctorId ? formData.doctorId : null,
         notes: formData.notes.trim() || null
       };
 
-      await treatmentPlanService.create(patientId, payload);
-      showToast("Khởi tạo phác đồ điều trị thành công!", "success");
+      if (plan) await treatmentPlanService.update(patientId, plan.id, payload);
+      else await treatmentPlanService.create(patientId, payload);
+      showToast(plan ? "Đã lưu phác đồ điều trị." : "Đã tạo phác đồ điều trị.", "success");
       onSuccess();
       onClose();
-      // Reset form
-      setFormData({
-        name: "",
-        estimatedCost: "",
-        startDate: new Date().toISOString().split("T")[0],
-        endDate: "",
-        doctorId: "",
-        notes: ""
-      });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Đã có lỗi xảy ra khi tạo phác đồ.";
+      const message = err instanceof Error ? err.message : "Không thể lưu phác đồ.";
       showToast(message, "error");
     } finally {
       setSubmitting(false);
@@ -96,8 +91,8 @@ export function CreateTreatmentPlanDrawer({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Tạo Phác Đồ Điều Trị Dài Hạn"
-      description={`Khởi tạo kế hoạch điều trị cho bệnh nhân: ${patientName || "Đang chọn"}`}
+      title={plan ? "Sửa phác đồ điều trị" : "Tạo phác đồ điều trị"}
+      description={patientName}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-4">
         <FormField label="Tên phác đồ điều trị" required error={errors.name}>
@@ -179,9 +174,9 @@ export function CreateTreatmentPlanDrawer({
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
           >
-            {submitting ? "Đang lưu..." : "Tạo phác đồ"}
+            {submitting ? "Đang lưu…" : plan ? "Lưu thay đổi" : "Tạo phác đồ"}
           </button>
         </div>
       </form>

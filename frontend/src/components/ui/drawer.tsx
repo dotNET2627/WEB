@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
 
@@ -25,39 +25,54 @@ export function Drawer({
   width = "default",
   placement = "center"
 }: DrawerProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
   const drawerRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedElement = useRef<HTMLElement | null>(null);
 
-  // Esc key and focus management
   useEffect(() => {
-    if (isOpen) {
-      previouslyFocusedElement.current = document.activeElement as HTMLElement;
+    if (!isOpen) return;
+    previouslyFocusedElement.current = document.activeElement as HTMLElement | null;
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          onClose();
-        }
-      };
+    const focusable = () => Array.from(drawerRef.current?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
+    ) ?? []).filter((element) => element.getClientRects().length > 0 && element.tabIndex >= 0);
+    const focusInitial = setTimeout(() => (focusable()[0] ?? drawerRef.current)?.focus(), 0);
 
-      document.addEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "hidden";
-
-      // Focus first focusable element inside drawer/modal
-      const timer = setTimeout(() => {
-        const focusable = drawerRef.current?.querySelector<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        focusable?.focus();
-      }, 50);
-
-      return () => {
-        document.removeEventListener("keydown", handleKeyDown);
-        document.body.style.overflow = "";
-        clearTimeout(timer);
-        previouslyFocusedElement.current?.focus();
-      };
+    function handleKeyDown(event: KeyboardEvent) {
+      const panel = drawerRef.current;
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (!panel || dialogs[dialogs.length - 1] !== panel) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      const first = items[0];
+      const last = items.at(-1);
+      const active = document.activeElement;
+      if (!first || !panel.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last ?? panel : first ?? panel).focus();
+      } else if ((event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     }
-  }, [isOpen, onClose]);
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = oldOverflow;
+      clearTimeout(focusInitial);
+      if (previouslyFocusedElement.current?.isConnected) previouslyFocusedElement.current.focus();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -98,7 +113,9 @@ export function Drawer({
         ref={drawerRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="drawer-title"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
         className={clsx(
           "relative z-10 flex flex-col w-full bg-white bg-[var(--color-surface)] shadow-2xl overflow-hidden",
           isCenter
@@ -110,11 +127,11 @@ export function Drawer({
         {/* Header */}
         <div className="flex items-start justify-between px-6 py-4 border-b border-slate-200 border-[var(--color-border)] bg-slate-50 bg-[var(--color-bg)] shrink-0">
           <div>
-            <h2 id="drawer-title" className="text-[18px] font-semibold text-slate-900 text-[var(--color-text)] leading-snug">
+            <h2 id={titleId} className="text-[18px] font-semibold text-slate-900 text-[var(--color-text)] leading-snug">
               {title}
             </h2>
             {description && (
-              <p className="mt-1 text-[var(--text-sm)] text-slate-600 text-[var(--color-text-muted)]">
+              <p id={descriptionId} className="mt-1 text-[var(--text-sm)] text-slate-600 text-[var(--color-text-muted)]">
                 {description}
               </p>
             )}
@@ -123,7 +140,7 @@ export function Drawer({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="p-1 text-slate-500 text-[var(--color-text-muted)] hover:text-slate-800 hover:text-[var(--color-text)] hover:bg-slate-200/60 rounded-[var(--radius)] transition cursor-pointer"
+            className="grid size-11 shrink-0 place-items-center text-slate-500 text-[var(--color-text-muted)] hover:text-slate-800 hover:text-[var(--color-text)] hover:bg-slate-200/60 rounded-[var(--radius)] transition cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>

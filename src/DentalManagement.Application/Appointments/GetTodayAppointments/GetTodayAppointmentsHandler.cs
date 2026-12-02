@@ -28,10 +28,10 @@ public sealed class GetTodayAppointmentsHandler
         GetTodayAppointmentsQuery query,
         CancellationToken cancellationToken)
     {
-        var date = query.Date ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var date = query.Date ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(AppointmentSchedule.ClinicOffset).DateTime);
 
         var appointments = await _appointments.GetByClinicAndDateAsync(
-            query.ClinicId, date, cancellationToken);
+            query.ClinicId, date, cancellationToken, query.DoctorId);
 
         // Batch-load patients and doctors to avoid N+1
         var patientIds = appointments.Select(a => a.PatientId).Distinct().ToList();

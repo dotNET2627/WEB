@@ -5,7 +5,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { treatmentPlanService } from "@/services/treatment-plan-service";
 import { doctorService } from "@/services/doctor-service";
 import { patientService } from "@/services/patient-service";
-import type { TreatmentPlan } from "@/types/treatment-plan";
+import type { TreatmentPlan, TreatmentPlanStatus } from "@/types/treatment-plan";
+import { useToast } from "@/components/ui/toast";
 import type { PatientListItem } from "@/types/patient";
 import type { Doctor } from "@/types/doctor";
 import { DataTable, type Column } from "@/components/ui/data-table";
@@ -26,12 +27,17 @@ export function TreatmentPlansView() {
 }
 
 function ClinicTreatmentPlansView() {
+  const { hasPermission } = useAuth();
+  const { showToast } = useToast();
+  const canEdit = hasPermission("patients.update");
   const [patients, setPatients] = useState<PatientListItem[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>("");
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [plans, setPlans] = useState<TreatmentPlan[]>([]);
   const [loading, setLoading] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<TreatmentPlan>();
+  const [changingStatus, setChangingStatus] = useState<string | null>(null);
   const [activePlanForSteps, setActivePlanForSteps] = useState<TreatmentPlan | null>(null);
 
   // Load danh sách bệnh nhân và bác sĩ ban đầu
@@ -76,6 +82,19 @@ function ClinicTreatmentPlansView() {
   }, [loadPlans]);
 
   const selectedPatient = patients.find((p) => p.id === selectedPatientId);
+
+  async function changeStatus(plan: TreatmentPlan, status: TreatmentPlanStatus) {
+    setChangingStatus(plan.id);
+    try {
+      const updated = await treatmentPlanService.changeStatus(plan.patientId, plan.id, status);
+      setPlans((current) => current.map((item) => item.id === updated.id ? updated : item));
+      showToast("Đã cập nhật trạng thái phác đồ.", "success");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Không thể cập nhật trạng thái.", "error");
+    } finally {
+      setChangingStatus(null);
+    }
+  }
 
   const getDoctorName = (doctorId?: string | null) => {
     if (!doctorId) return "Chưa chỉ định";
@@ -145,6 +164,21 @@ function ClinicTreatmentPlansView() {
       header: "Trạng thái",
       render: (row) => {
         const { label, variant } = getStatusVariant(row.status);
+        if (canEdit) {
+          return (
+            <select
+              aria-label={`Trạng thái phác đồ ${row.name}`}
+              className="rounded border border-[var(--border)] px-2 py-1 text-sm"
+              value={row.status}
+              disabled={changingStatus !== null}
+              onChange={(event) => void changeStatus(row, event.target.value as TreatmentPlanStatus)}
+            >
+              {(["InProgress", "Completed", "Paused", "Cancelled"] as const).map((status) => (
+                <option key={status} value={status}>{getStatusVariant(status).label}</option>
+              ))}
+            </select>
+          );
+        }
         return <StatusTag variant={variant}>{label}</StatusTag>;
       }
     },
@@ -152,13 +186,21 @@ function ClinicTreatmentPlansView() {
       key: "actions",
       header: "Giai đoạn & Tiến trình",
       render: (row) => (
-        <button
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit && (
+            <button type="button" className="text-sm font-medium text-blue-700 hover:underline"
+              onClick={() => { setEditingPlan(row); setIsDrawerOpen(true); }}>
+              Sửa phác đồ
+            </button>
+          )}
+          <button
           onClick={() => setActivePlanForSteps(row)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 hover:text-blue-800 transition shadow-2xs"
         >
           <Layers className="h-3.5 w-3.5 text-blue-600" />
           Xem Giai Đoạn (Kanban/Timeline)
-        </button>
+          </button>
+        </div>
       )
     }
   ];
@@ -177,14 +219,14 @@ function ClinicTreatmentPlansView() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsDrawerOpen(true)}
+        {canEdit && <button
+          onClick={() => { setEditingPlan(undefined); setIsDrawerOpen(true); }}
           disabled={!selectedPatientId}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50 transition"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50 transition"
         >
           <Plus className="h-4 w-4" />
           Tạo Phác Đồ Mới
-        </button>
+        </button>}
       </div>
 
       {/* Patient Selector Filter */}
@@ -231,13 +273,14 @@ function ClinicTreatmentPlansView() {
       </div>
 
       {/* Drawer Create Form */}
-      {selectedPatientId && (
+      {selectedPatientId && isDrawerOpen && (
         <CreateTreatmentPlanDrawer
           isOpen={isDrawerOpen}
           onClose={() => setIsDrawerOpen(false)}
           patientId={selectedPatientId}
           patientName={selectedPatient?.fullName}
           doctors={doctors}
+          plan={editingPlan}
           onSuccess={loadPlans}
         />
       )}

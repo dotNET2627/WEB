@@ -12,6 +12,7 @@ internal static class UserDocumentMapper
         FullName = user.FullName,
         PasswordHash = user.PasswordHash,
         IsActive = user.IsActive,
+        SessionVersion = user.SessionVersion,
         AccessFailedCount = user.AccessFailedCount,
         LockoutEnd = user.LockoutEnd,
         DefaultClinicId = user.DefaultClinicId,
@@ -34,5 +35,6 @@ internal static class UserDocumentMapper
             document.DefaultClinicId,
             document.CreatedAt,
             document.UpdatedAt,
-            document.Assignments.Select(a => new RoleAssignment(a.RoleId, a.ClinicId, a.AssignedAt, a.AssignedBy)));
+            document.Assignments.Select(a => new RoleAssignment(a.RoleId, a.ClinicId, a.AssignedAt, a.AssignedBy)),
+            document.SessionVersion);
 }

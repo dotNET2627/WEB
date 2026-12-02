@@ -7,6 +7,7 @@ using DentalManagement.Application.Invoices.CreateInvoice;
 using DentalManagement.Application.Invoices.GetInvoice;
 using DentalManagement.Application.Invoices.ListInvoices;
 using DentalManagement.Application.Invoices.RecordPayment;
+using DentalManagement.Application.Invoices.Refunds;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
 
@@ -26,11 +27,16 @@ public static class InvoiceEndpoints
             ICommandHandler<CreateInvoiceCommand, Result<Guid>> handler,
             CancellationToken ct) =>
         {
+            if (req.Lines is not { Count: > 0 } || req.Lines.Any(line => line is null ||
+                string.IsNullOrWhiteSpace(line.Description) || line.Quantity <= 0 || line.UnitPrice < 0))
+                return Results.Problem(statusCode: 400, detail: "Mỗi dòng hóa đơn cần có mô tả, số lượng dương và đơn giá hợp lệ.");
+
             var command = new CreateInvoiceCommand(
                 req.PatientId, user.ClinicId!.Value, req.AppointmentId,
                 req.Notes, req.DiscountAmount, req.DiscountPercent,
                 req.Lines.Select(l => new InvoiceLineRequest(
-                    l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber)).ToList());
+                    l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber)).ToList(),
+                req.PromoCode);
 
             var result = await handler.Handle(command, ct);
             if (result.IsFailure)
@@ -105,6 +111,16 @@ public static class InvoiceEndpoints
         .WithName("RecordPayment")
         .RequireAuthorization(DefaultPermissions.Invoices.Pay);
 
+        group.MapPost("/{id:guid}/payments/{paymentId:guid}/refund", async (
+            Guid id, Guid paymentId, RecordRefundRequest request, ICurrentUser user, RecordRefundService service,
+            HttpContext context, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } actor) return Results.Unauthorized();
+            var result = await service.RecordAsync(user.ClinicId!.Value, actor, id, paymentId, request,
+                context.Connection.RemoteIpAddress?.ToString(), ct);
+            return result.IsSuccess ? Results.Ok(new { id = result.Value }) : MapError(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Invoices.Refund);
+
         // PATCH /{id}/cancel — hủy hóa đơn
         group.MapPatch("/{id:guid}/cancel", async (
             Guid id,
@@ -126,6 +142,11 @@ public static class InvoiceEndpoints
     private static IResult MapError(Error error) => error.Code switch
     {
         "invoice.not_found"   => Results.Problem(statusCode: 404, title: "Không tìm thấy", detail: error.Message),
+        "invoice.payment_not_found" => Results.Problem(statusCode: 404, title: error.Code, detail: error.Message),
+        "invoice.refund_request_conflict" or "invoice.refund_exceeds_payment" or "invoice.refund_reference_conflict" =>
+            Results.Problem(statusCode: 409, title: error.Code, detail: error.Message),
+        "transfer.reference_conflict" =>
+            Results.Problem(statusCode: 409, title: error.Code, detail: error.Message),
         "invoice.paid"        => Results.Problem(statusCode: 422, title: "Hóa đơn đã thanh toán", detail: error.Message),
         "invoice.cancelled"   => Results.Problem(statusCode: 422, title: "Hóa đơn đã hủy", detail: error.Message),
         "invoice.overpayment" => Results.Problem(statusCode: 422, title: "Thanh toán vượt mức", detail: error.Message),
@@ -144,7 +165,8 @@ public sealed record CreateInvoiceRequest(
     string? Notes,
     decimal DiscountAmount,
     decimal DiscountPercent,
-    IReadOnlyList<CreateInvoiceLineRequest> Lines);
+    IReadOnlyList<CreateInvoiceLineRequest> Lines,
+    string? PromoCode = null);
 
 public sealed record CreateInvoiceLineRequest(
     string Description,

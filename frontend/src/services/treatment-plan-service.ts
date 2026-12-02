@@ -1,5 +1,11 @@
 import { apiClient } from "@/lib/api-client";
-import type { TreatmentPlan, CreateTreatmentPlanRequest } from "@/types/treatment-plan";
+import type {
+  TreatmentPlan,
+  CreateTreatmentPlanRequest,
+  TreatmentPlanStatus,
+  TreatmentPlanFinancialSummary,
+  ApplyPromotionRequest
+} from "@/types/treatment-plan";
 
 export const treatmentPlanService = {
   getByPatientId: (patientId: string) =>
@@ -9,5 +15,31 @@ export const treatmentPlanService = {
     apiClient.post<{ data: string }, CreateTreatmentPlanRequest>(
       `/api/v1/patients/${patientId}/treatment-plans`,
       payload
+    ),
+
+  update: (patientId: string, planId: string, payload: CreateTreatmentPlanRequest) =>
+    apiClient.put<TreatmentPlan, CreateTreatmentPlanRequest>(
+      `/api/v1/patients/${patientId}/treatment-plans/${planId}`, payload
+    ),
+
+  changeStatus: (patientId: string, planId: string, status: TreatmentPlanStatus) =>
+    apiClient.patch<TreatmentPlan, { status: TreatmentPlanStatus }>(
+      `/api/v1/patients/${patientId}/treatment-plans/${planId}/status`, { status }
+    ),
+
+  getFinancialSummary: (planId: string) =>
+    apiClient.get<{ data: TreatmentPlanFinancialSummary }>(
+      `/api/v1/treatment-plans/${planId}/financial-summary`
+    ),
+
+  applyPromo: (planId: string, promoCode: string) =>
+    apiClient.post<{ data: TreatmentPlanFinancialSummary }, ApplyPromotionRequest>(
+      `/api/v1/treatment-plans/${planId}/apply-promo`,
+      { promoCode }
+    ),
+
+  removePromo: (planId: string) =>
+    apiClient.delete<{ data: TreatmentPlanFinancialSummary }>(
+      `/api/v1/treatment-plans/${planId}/remove-promo`
     )
 };

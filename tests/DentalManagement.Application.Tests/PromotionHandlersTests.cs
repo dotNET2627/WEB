@@ -282,6 +282,9 @@ internal sealed class FakeDiscountPromoRepository : IDiscountPromoRepository
         return Task.CompletedTask;
     }
 
+    public Task RecordUsageAsync(DiscountPromo promo, CancellationToken cancellationToken) =>
+        ReplaceAsync(promo, cancellationToken);
+
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         _promos.RemoveAll(p => p.Id == id);

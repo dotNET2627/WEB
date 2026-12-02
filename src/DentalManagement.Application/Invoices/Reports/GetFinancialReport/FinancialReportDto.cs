@@ -24,7 +24,11 @@ public sealed record FinancialReportDto(
     // Detailed Lists
     IReadOnlyList<FinancialPaymentTransactionDto> Transactions,
     IReadOnlyList<FinancialInvoiceSummaryDto> Invoices,
-    IReadOnlyList<PatientDebtSummaryDto> Debtors);
+    IReadOnlyList<PatientDebtSummaryDto> Debtors)
+{
+    public decimal TotalRefunded => -Transactions.Where(transaction => transaction.RefundedPaymentId.HasValue)
+        .Sum(transaction => transaction.Amount);
+}
 
 public sealed record FinancialPaymentTransactionDto(
     Guid? PaymentId,
@@ -37,7 +41,8 @@ public sealed record FinancialPaymentTransactionDto(
     string Method,
     DateTimeOffset PaidAt,
     string? Reference,
-    string? Note);
+    string? Note,
+    Guid? RefundedPaymentId = null);
 
 public sealed record FinancialInvoiceSummaryDto(
     Guid InvoiceId,

@@ -10,8 +10,6 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (credentials: LoginRequest) => Promise<User>;
-  loginWithPhoneOtp: (phoneNumber: string, otp: string) => Promise<User>;
-  loginWithGoogle: (idToken?: string) => Promise<User>;
   logout: (redirectPath?: string) => Promise<void>;
   switchClinic: (targetClinicId: string) => Promise<void>;
   hasPermission: (permission: string) => boolean;
@@ -57,7 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Proactive Silent Refresh: Schedule background refresh 1 minute before expiry
-  const scheduleSilentRefresh = useCallback((expiresInSeconds: number) => {
+  const scheduleSilentRefresh = useCallback(function refreshSilently(expiresInSeconds: number) {
     clearRefreshTimer();
     const refreshDelayMs = Math.max(10, (expiresInSeconds - 60)) * 1000;
 
@@ -65,24 +63,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const newToken = await executeRefreshToken();
       if (newToken) {
         // Continue scheduling next cycle (15m token -> refresh every 14m)
-        scheduleSilentRefresh(15 * 60);
+        refreshSilently(15 * 60);
       }
     }, refreshDelayMs);
   }, [clearRefreshTimer]);
 
   const logout = useCallback(async (redirectPath?: string) => {
     clearRefreshTimer();
-    const isPatient = user?.roles?.some((r) => r.toLowerCase() === "patient") ?? false;
     try {
-      if (isPatient) {
-        // Hủy session bệnh nhân server-side (in-memory) và xóa cookie
-        await fetch("/api/auth/patient/logout", {
-          method: "POST",
-          credentials: "include"
-        }).catch(() => undefined);
-      } else {
-        await apiClient.post("/api/v1/auth/revoke-token");
-      }
+      await apiClient.post("/api/v1/auth/revoke-token");
     } catch {
       // Ignore network failures during logout
     } finally {
@@ -106,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.push(target);
       }
     }
-  }, [clearRefreshTimer, router, user]);
+  }, [clearRefreshTimer, router]);
 
   // Initial session restoration on mount
   useEffect(() => {
@@ -128,6 +117,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     async function initializeAuth() {
+      // Trang giới thiệu công khai không cần khôi phục phiên nhân viên.
+      if (window.location.pathname === "/") {
+        setIsLoading(false);
+        return;
+      }
       try {
         const token = await executeRefreshToken();
         if (token) {
@@ -136,42 +130,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSessionCookies(profile);
           scheduleSilentRefresh(15 * 60);
         } else {
-          // Chế độ phát triển (Dev Mode): Tự động gán Bệnh nhân kiểm thử khi truy cập Cổng Bệnh nhân (/portal)
-          if (process.env.NODE_ENV !== "production") {
-            const isPortal = typeof window !== "undefined" && window.location.pathname.startsWith("/portal");
-            if (isPortal) {
-              const devPatient: User = {
-                id: "bn-test-001",
-                email: "benhnhan.test@dentalcare.vn",
-                fullName: "Bệnh nhân Kiểm thử",
-                phoneNumber: "0900 000 001",
-                patientCode: "BN-2026-8888",
-                activeClinicId: null,
-                roles: ["Patient"],
-                permissions: ["patient.read_records", "patient.book_appointment"],
-                assignedClinicIds: []
-              };
-              setUser(devPatient);
-              return;
-            }
-          }
-
-          // Kiểm tra session cookie của bệnh nhân
-          const hasAuthSession = typeof document !== "undefined" && document.cookie.includes("auth_session=1");
-          const isPatientRole = typeof document !== "undefined" && document.cookie.includes("auth_role=patient");
-          if (hasAuthSession && isPatientRole) {
-            const patientUser: User = {
-              id: "patient-session",
-              email: "patient@dentalcare.vn",
-              fullName: "Bệnh nhân",
-              activeClinicId: null,
-              roles: ["Patient"],
-              permissions: ["patient.read_records", "patient.book_appointment"],
-              assignedClinicIds: []
-            };
-            setUser(patientUser);
-            return;
-          }
           clearSessionCookies();
         }
       } catch {
@@ -201,40 +159,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     scheduleSilentRefresh(response.expiresIn);
     return response.user;
   }, [scheduleSilentRefresh]);
-
-  const loginWithPhoneOtp = useCallback(async (phoneNumber: string, otp: string): Promise<User> => {
-    const response = await fetch("/api/auth/patient/verify-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phoneNumber, otp })
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || "Mã OTP không chính xác hoặc đã hết hạn.");
-    }
-
-    const patientUser: User = data.user;
-    setUser(patientUser);
-    return patientUser;
-  }, []);
-
-  const loginWithGoogle = useCallback(async (idToken?: string): Promise<User> => {
-    const response = await fetch("/api/auth/google", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(idToken ? { idToken } : {})
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || "Không thể đăng nhập bằng Google. Vui lòng thử lại sau.");
-    }
-
-    const patientUser: User = data.user;
-    setUser(patientUser);
-    return patientUser;
-  }, []);
 
   const switchClinic = useCallback(async (targetClinicId: string) => {
     const response = await apiClient.post<SwitchClinicResponse, { targetClinicId: string }>(
@@ -268,8 +192,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!user,
         isLoading,
         login,
-        loginWithPhoneOtp,
-        loginWithGoogle,
         logout,
         switchClinic,
         hasPermission

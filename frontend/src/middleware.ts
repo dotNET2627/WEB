@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { PORTAL_COOKIE, portalAuthPath } from "@/lib/portal-auth";
 
 // =========================================================================
 // DANH SÁCH CÁC ĐƯỜNG LINK ĐÃ CÓ TRONG HỆ THỐNG (KNOWN ROUTES)
@@ -12,6 +13,11 @@ const EXACT_KNOWN_ROUTES = new Set([
   "/forgot-password",
   "/portal",
   "/portal/login",
+  "/portal/register",
+  "/portal/account",
+  "/portal/activate",
+  "/portal/connect-google",
+  "/portal/connect-otp",
   "/portal/booking",
   "/portal/dashboard",
   "/admin",
@@ -53,7 +59,8 @@ const KNOWN_ROUTE_PREFIXES = [
 ];
 
 const CLINIC_PUBLIC_PATHS = ["/login", "/forgot-password"];
-const PATIENT_PUBLIC_PATHS = ["/portal", "/portal/login", "/portal/booking"];
+const PATIENT_PUBLIC_PATHS = ["/portal", "/portal/login", "/portal/register", "/portal/activate"];
+const LIVE_ADMIN_PATHS = new Set(["/admin", "/admin/login", "/admin/dashboard", "/admin/users", "/admin/roles", "/admin/audit-logs"]);
 
 function isKnownRoute(pathname: string): boolean {
   if (EXACT_KNOWN_ROUTES.has(pathname)) return true;
@@ -66,26 +73,15 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const authRole = request.cookies.get("auth_role")?.value?.toLowerCase();
   const production = process.env.NODE_ENV === "production";
-  const hasSession = request.cookies.has("auth_session") && (!production || authRole !== "patient");
+  const hasSession = request.cookies.has("auth_session") && authRole !== "patient";
 
   if (production) {
-    if (pathname === "/portal/dashboard" || pathname === "/portal/booking") {
-      return NextResponse.redirect(new URL("/portal/login", request.url));
-    }
-    if (pathname === "/dashboard" || pathname === "/doctor/workspace" || pathname === "/prescriptions") {
-      return NextResponse.redirect(new URL("/appointments", request.url));
-    }
-    if (pathname === "/admin" || pathname.startsWith("/admin/") && pathname !== "/admin/login") {
-      return NextResponse.redirect(new URL("/clinics", request.url));
+    if (pathname.startsWith("/admin/") && !LIVE_ADMIN_PATHS.has(pathname)) {
+      return NextResponse.redirect(new URL("/admin/dashboard", request.url));
     }
   }
 
-  // =========================================================================
-  // 0. CHUYỂN HƯỚNG TRANG CHỦ (localhost:3000 / "/") VÀO CỔNG THÔNG TIN (/portal)
-  // =========================================================================
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL("/portal", request.url));
-  }
+  if (pathname === "/") return NextResponse.next();
 
   // =========================================================================
   // 1. KIỂM TRA ĐƯỜNG LINK CÓ THUỘC CÁC ĐƯỜNG LINK ĐÃ CÓ KHÔNG
@@ -127,33 +123,8 @@ export function middleware(request: NextRequest) {
   // =========================================================================
   const isPatientRoute = pathname === "/portal" || pathname.startsWith("/portal/");
   if (isPatientRoute) {
-    const isPatientPublic = PATIENT_PUBLIC_PATHS.includes(pathname);
-
-    // Truy cập root /portal (Landing Page công khai giới thiệu Cổng Bệnh nhân)
-    if (pathname === "/portal") {
-      return NextResponse.next();
-    }
-
-    // Chế độ phát triển (Development): Bỏ qua kiểm tra đăng nhập để test trực tiếp giao diện Patient Portal
-    if (process.env.NODE_ENV !== "production") {
-      return NextResponse.next();
-    }
-
-    // Chưa có session mà vào trang bệnh nhân bảo vệ
-    if (!hasSession && !isPatientPublic) {
-      const patientLoginUrl = new URL("/portal/login", request.url);
-      patientLoginUrl.searchParams.set("returnUrl", pathname);
-      return NextResponse.redirect(patientLoginUrl);
-    }
-
-    // Đã có session nhưng không phải patient (ví dụ nhân viên/admin) vào trang bảo vệ bệnh nhân
-    if (hasSession && authRole !== "patient" && !isPatientPublic) {
-      return NextResponse.redirect(new URL("/portal/login?error=unauthorized", request.url));
-    }
-
-    // Đã đăng nhập bệnh nhân mà truy cập /portal/login
-    if (hasSession && authRole === "patient" && pathname === "/portal/login") {
-      return NextResponse.redirect(new URL("/portal/dashboard", request.url));
+    if (!PATIENT_PUBLIC_PATHS.includes(pathname) && !request.cookies.has(PORTAL_COOKIE)) {
+      return NextResponse.redirect(new URL(portalAuthPath("login", pathname), request.url));
     }
 
     return NextResponse.next();
@@ -166,10 +137,6 @@ export function middleware(request: NextRequest) {
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 
-  // CHẶN TRUY CẬP CHÉO: Bệnh nhân (patient) cố truy cập vào các trang nghiệp vụ phòng khám
-  if (hasSession && authRole === "patient" && !isClinicPublic && pathname !== "/") {
-    return NextResponse.redirect(new URL("/portal/dashboard", request.url));
-  }
 
   // Chưa có cookie mà vào các trang nghiệp vụ phòng khám (/dashboard, /patients,...)
   if (!hasSession && !isClinicPublic) {
@@ -190,10 +157,6 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // Bệnh nhân truy cập /login -> đá sang /portal/dashboard
-  if (hasSession && authRole === "patient" && pathname === "/login") {
-    return NextResponse.redirect(new URL("/portal/dashboard", request.url));
-  }
 
   return NextResponse.next();
 }

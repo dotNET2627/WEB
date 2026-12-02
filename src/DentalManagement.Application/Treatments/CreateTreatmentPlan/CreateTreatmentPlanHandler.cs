@@ -9,15 +9,18 @@ public sealed class CreateTreatmentPlanHandler : ICommandHandler<CreateTreatment
 {
     private readonly ITreatmentPlanRepository _treatmentPlans;
     private readonly IPatientRepository _patients;
+    private readonly IDoctorRepository _doctors;
     private readonly ITransactionRunner _transactionRunner;
 
     public CreateTreatmentPlanHandler(
         ITreatmentPlanRepository treatmentPlans,
         IPatientRepository patients,
+        IDoctorRepository doctors,
         ITransactionRunner transactionRunner)
     {
         _treatmentPlans = treatmentPlans;
         _patients = patients;
+        _doctors = doctors;
         _transactionRunner = transactionRunner;
     }
 
@@ -31,6 +34,13 @@ public sealed class CreateTreatmentPlanHandler : ICommandHandler<CreateTreatment
             return Result<Guid>.Failure(
                 "patient.not_found",
                 "Không tìm thấy thông tin bệnh nhân.");
+        }
+
+        if (command.DoctorId is { } doctorId)
+        {
+            var doctor = await _doctors.GetByIdAsync(doctorId, cancellationToken);
+            if (doctor is null || !doctor.IsAssignedTo(command.ClinicId))
+                return Result<Guid>.Failure("doctor.not_found", "Không tìm thấy bác sĩ tại phòng khám.");
         }
 
         var plan = new TreatmentPlan(

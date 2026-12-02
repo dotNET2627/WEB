@@ -83,13 +83,13 @@ public sealed class CashierShift : AuditableEntity
         if (Status == ShiftStatus.Closed)
             return Result.Failure("shift.already_closed", "Ca làm việc này đã được chốt trước đó.");
 
-        if (actualCash < 0 || actualTransfer < 0 || actualCard < 0)
-            return Result.Failure("shift.invalid_amount", "Số tiền thực kiểm không thể âm.");
+        if (actualCash < 0)
+            return Result.Failure("shift.invalid_amount", "Tiền mặt thực đếm không thể âm.");
 
-        SystemCashAmount = Math.Max(0, systemCash);
-        SystemTransferAmount = Math.Max(0, systemTransfer);
-        SystemCardAmount = Math.Max(0, systemCard);
-        SystemInsuranceAmount = Math.Max(0, systemInsurance);
+        SystemCashAmount = systemCash;
+        SystemTransferAmount = systemTransfer;
+        SystemCardAmount = systemCard;
+        SystemInsuranceAmount = systemInsurance;
 
         ActualCashAmount = actualCash;
         ActualTransferAmount = actualTransfer;

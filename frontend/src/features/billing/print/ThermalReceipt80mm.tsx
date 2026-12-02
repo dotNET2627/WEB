@@ -124,7 +124,7 @@ export const ThermalReceipt80mm = React.forwardRef<HTMLDivElement, ThermalReceip
             {invoice.payments.map((p, i) => (
               <div key={i} className="flex justify-between">
                 <span>
-                  • {p.method === "Cash" ? "Tiền mặt" : p.method === "Transfer" ? "VietQR" : p.method === "Card" ? "Thẻ POS" : p.method}
+                  • {p.refundedPaymentId && "Hoàn tiền · "}{p.method === "Cash" ? "Tiền mặt" : p.method === "Transfer" ? "VietQR" : p.method === "Card" ? "Thẻ POS" : p.method}
                   {p.reference ? ` (${p.reference})` : ""}
                 </span>
                 <span className="font-bold">{formatVND(p.amount)}</span>

@@ -1,4 +1,17 @@
 # TÀI LIỆU THIẾT KẾ HỆ THỐNG API CHO ADMIN TỔNG (SUPERADMIN)
+
+## Phạm vi API đang chạy
+
+- Màn hình **Tài khoản**, **Vai trò** và **Nhật ký kiểm toán** gọi API thật dưới `/api/v1/admin` bằng phiên SuperAdmin.
+- API tài khoản hỗ trợ tạo, tra cứu, phân công chi nhánh, kích hoạt, vô hiệu hóa và mở khóa đăng nhập. `GET /api/v1/admin/staff-clinics` cấp danh mục chi nhánh cho biểu mẫu phân quyền. Nhân viên đổi mật khẩu từ **Thiết lập**, qua `POST /api/v1/auth/change-password`.
+- API vai trò hỗ trợ tạo vai trò tùy chỉnh và cập nhật các quyền có trong `DefaultPermissions`. Vai trò hệ thống và tài khoản có quyền toàn hệ thống được bảo vệ.
+- Các yêu cầu ghi gửi lý do và mật khẩu hiện tại qua header `X-Admin-Password`. Thay đổi và dòng nhật ký tương ứng được ghi cùng giao dịch MongoDB. Giá trị kiểm toán chỉ chứa trạng thái, phân công hoặc quyền, cùng mã người thực hiện và IP.
+- `GET /api/v1/admin/audit-logs` hỗ trợ lọc `actorId`, `operation`, `from`, `to` và phân trang. Lượt mở trang chi tiết bệnh nhân ghi mã hồ sơ, chi nhánh và người thực hiện. Lượt đăng nhập thất bại ghi IP và mã tài khoản nếu xác định được.
+- `GET /api/v1/admin/audit-logs/security-alerts` trả tối đa 50 nhóm hoạt động trong 15 phút gần nhất. Ngưỡng mặc định là 5 lần đăng nhập thất bại từ một IP hoặc 30 hồ sơ khác nhau do một nhân viên mở tại cùng chi nhánh.
+- `POST /api/v1/admin/audit-logs/export` nhận cùng bộ lọc trong JSON, yêu cầu `X-Admin-Password`, ghi sự kiện `audit.export` và trả tệp CSV UTF-8 tối đa 5.000 dòng dữ liệu. Tệp chứa mã sự kiện, thời điểm UTC, người thực hiện, chi nhánh và đối tượng. Nội dung nghiệp vụ, giá trị trước và sau thay đổi được xem trong giao diện kiểm toán theo quyền.
+- `GET /api/v1/admin/dashboard/summary` trả số liệu theo từng chi nhánh cho ngày Việt Nam, gồm trạng thái lịch hẹn, thực thu, công nợ và tồn kho hiện tại. Có thể lọc `date` và `clinicId`. Trang theo từng chi nhánh dùng `GET /api/v1/reports/overview` và lấy chi nhánh từ phiên làm việc.
+- Luồng điều chuyển đang dùng API kho theo chi nhánh. `POST /api/v1/inventory/documents/transfers` xuất kho nguồn, `POST /api/v1/inventory/documents/{id}/receive` ghi nhận ở kho đích, và `POST /api/v1/inventory/documents/{id}/cancel` hoàn vào lô gốc khi phiếu còn đang điều chuyển.
+
 ## Quản Lý Toàn Bộ Chi Nhánh — Hệ Thống Quản Lý Phòng Khám Nha Khoa
 **Công nghệ:** ASP.NET Core (.NET 10) | Clean Architecture | MongoDB (NoSQL)  
 **Tài liệu tham chiếu:** MongoDB Persistence (`CollectionNames.cs`, `Documents/*`), `databaseshema.sql`, `ADMIN_UI_RULES.md`, `GEMINI.md`
@@ -277,8 +290,8 @@ Trong `UserDocument`, phân quyền được tổ chức dạng mảng:
 | Method | Endpoint | Quyền hạn (`Permission`) | Mô tả nghiệp vụ |
 |---|---|---|---|
 | `GET` | `/api/v1/admin/audit-logs` | `reports.view` | Tra cứu nhật ký kiểm toán (lọc theo người thực hiện, hành động `tao/capnhat/xoa/xuatfile`, thời gian). |
-| `GET` | `/api/v1/admin/audit-logs/security-alerts` | `reports.view` | Danh sách cảnh báo an ninh: Đăng nhập sai nhiều lần, xem PII bệnh nhân bất thường. |
-| `POST` | `/api/v1/admin/audit-logs/export` | `reports.view` | Xuất file CSV/Excel nhật ký kiểm toán (Bắt buộc xác thực lại mật khẩu, ghi audit log hành vi xuất). |
+| `GET` | `/api/v1/admin/audit-logs/security-alerts` | `reports.view` | Cảnh báo nhiều lượt đăng nhập sai hoặc mở nhiều hồ sơ bệnh nhân trong 15 phút. |
+| `POST` | `/api/v1/admin/audit-logs/export` | `reports.view` | Xuất CSV sau khi xác nhận lại mật khẩu. Hệ thống ghi nhật ký xuất tệp. |
 
 ---
 

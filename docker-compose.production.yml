@@ -1,0 +1,66 @@
+services:
+  mongo:
+    container_name: !reset null
+    volumes: !override
+      - mongo_data:/data/db
+      - type: bind
+        source: ${DENTAL_MONGO_KEYFILE:?DENTAL_MONGO_KEYFILE is required for production}
+        target: /tmp/mongo-keyfile
+        read_only: true
+        bind:
+          create_host_path: false
+  mongo-rs-init:
+    container_name: !reset null
+  redis:
+    container_name: !reset null
+  api:
+    container_name: !reset null
+    ports: !reset []
+    env_file:
+      - path: ${DENTAL_API_ENV_FILE:-.env.api}
+        required: false
+    environment:
+      Frontend__Origin: https://${DENTAL_PUBLIC_HOST:?DENTAL_PUBLIC_HOST is required for production}
+      Proxy__TrustedAddress: ${DENTAL_PROXY_IP:-172.31.227.2}
+      Proxy__TerminatesHttps: "true"
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      PORTAL_API_BASE_URL: http://api:8080
+      PORTAL_ORIGIN: https://${DENTAL_PUBLIC_HOST:?DENTAL_PUBLIC_HOST is required for production}
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  gateway:
+    image: caddy:2.11-alpine
+    environment:
+      DENTAL_PUBLIC_HOST: ${DENTAL_PUBLIC_HOST:?DENTAL_PUBLIC_HOST is required for production}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway_data:/data
+      - gateway_config:/config
+    networks:
+      default:
+        ipv4_address: ${DENTAL_PROXY_IP:-172.31.227.2}
+    depends_on:
+      frontend:
+        condition: service_started
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${DENTAL_NETWORK_SUBNET:-172.31.227.0/24}
+          ip_range: ${DENTAL_NETWORK_IP_RANGE:-172.31.227.128/25}
+
+volumes:
+  gateway_data:
+  gateway_config:

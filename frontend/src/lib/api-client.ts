@@ -85,6 +85,11 @@ export class ApiClient {
     return this.request(path, { ...init, method: "GET" }, false, (response) => response.blob());
   }
 
+  async postBlob<TBody>(path: string, body: TBody, init?: RequestInit): Promise<Blob> {
+    return this.request(path, { ...init, method: "POST", body: JSON.stringify(body) },
+      false, (response) => response.blob());
+  }
+
   async post<TResponse, TBody>(path: string, body?: TBody, init?: RequestInit): Promise<TResponse> {
     return this.request<TResponse>(path, {
       ...init,

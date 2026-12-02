@@ -5,6 +5,10 @@ public static class CollectionNames
     public const string Users = "users";
     public const string Roles = "roles";
     public const string Patients = "patients";
+    public const string PatientAccounts = "patientPortalAccounts";
+    public const string PatientPortalAccess = "patientPortalAccess";
+    public const string PatientPortalGoogleChallenges = "patientPortalGoogleChallenges";
+    public const string PatientOtpChallenges = "patientOtpChallenges";
     public const string Clinics = "clinics";
     public const string Doctors = "doctors";
     public const string Appointments = "appointments";
@@ -15,8 +19,11 @@ public static class CollectionNames
     public const string InventoryItems = "inventoryItems";
     public const string InventoryBatches = "inventoryBatches";
     public const string InventoryTransactions = "inventoryTransactions";
+    public const string StockDocuments = "stockDocuments";
+    public const string Suppliers = "suppliers";
     public const string Prescriptions = "prescriptions";
     public const string Invoices = "invoices";
+    public const string BankTransferReceipts = "bankTransferReceipts";
     public const string DiscountPrograms = "discountPrograms";
     public const string DiscountPromos = "discountPromos";
     public const string InsuranceClaims = "insuranceClaims";

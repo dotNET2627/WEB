@@ -1,8 +1,11 @@
 import { apiClient } from "@/lib/api-client";
 import type {
+  AuditBatchStockRequest,
+  AuditBatchStockResult,
   BatchConsumptionResult,
   ConsumeStockFefoRequest,
   CreateInventoryItemRequest,
+  InventoryAlerts,
   InventoryBatch,
   InventoryItem,
   InventoryTransaction,
@@ -65,6 +68,17 @@ export const inventoryService = {
     if (type) params.set("type", type);
     return apiClient.get<InventoryTransaction[]>(
       `/api/v1/inventory/transactions${params.size ? `?${params}` : ""}`
+    );
+  },
+
+  async getAlerts(days: number = 30): Promise<InventoryAlerts> {
+    return apiClient.get<InventoryAlerts>(`/api/v1/inventory/alerts?days=${days}`);
+  },
+
+  async auditBatch(payload: AuditBatchStockRequest): Promise<{ message: string; data: AuditBatchStockResult }> {
+    return apiClient.post<{ message: string; data: AuditBatchStockResult }, AuditBatchStockRequest>(
+      "/api/v1/inventory/audits",
+      payload
     );
   }
 };

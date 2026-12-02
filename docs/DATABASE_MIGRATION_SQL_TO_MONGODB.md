@@ -1,5 +1,7 @@
 # TÀI LIỆU CHUYỂN ĐỔI DATABASE SCHEMA: SQL (POSTGRESQL) SANG MONGODB
 
+Các bảng và ví dụ tên tiếng Việt bên dưới mô tả bản thiết kế ban đầu. Khi nhập dữ liệu, dùng tên collection, kiểu BSON và cách ánh xạ của bản ASP.NET đang triển khai. [Cấu trúc dự án](PROJECT_STRUCTURE.md)
+
 ## 1. Giới thiệu tổng quan
 
 Hệ thống Quản lý Phòng khám Nha khoa ban đầu được định nghĩa bằng PostgreSQL DDL (`databaseshema.sql`) gồm **34 bảng (Tables)** và **11 kiểu liệt kê (Enums)**.
@@ -194,7 +196,7 @@ Hệ thống quản lý dữ liệu theo mô hình **Code-First** trong .NET:
 - **Tên Collection:** Được quản lý tập trung tại `DentalManagement.Infrastructure.Persistence.CollectionNames`.
 - **Cấu trúc Document & Mapping:** Định nghĩa tại các Document class và `BsonElement` chuẩn English camelCase.
 - **Tạo Indexes:** Tự động thực thi bởi `MongoIndexInitializer` (thông qua `MongoIndexInitializerHostedService`) ngay khi ứng dụng Backend khởi động.
-- **Seed Data:** Tự động tạo Roles, Permissions, Clinic mặc định, tài khoản SuperAdmin và Bác sĩ mẫu bởi `DatabaseSeedHostedService`.
+- **Seed Data:** `DatabaseSeedHostedService` tạo dữ liệu mẫu ở Development. Production tạo các quyền và vai trò mặc định, cùng quản trị viên đầu tiên khi cấu hình bootstrap.
 
 > **Khởi chạy hệ thống:**
 > ```bash
@@ -207,3 +209,11 @@ Hệ thống quản lý dữ liệu theo mô hình **Code-First** trong .NET:
 > ```
 
 *(Ghi chú: File script tham khảo chuyển đổi ban đầu được lưu trữ tại `docs/reference/legacy_databaseschema.mongo.js` chỉ nhằm mục đích tra cứu mô hình mapping).*
+
+## 6. Chuẩn bị chuyển dữ liệu cũ nếu phòng khám có dữ liệu nguồn
+
+1. Ghi nhận phiên bản cơ sở dữ liệu nguồn, thời điểm chốt và múi giờ của các cột ngày giờ. Lấy SQL dump hoặc bản xuất dữ liệu được phòng khám cho phép, cùng bản sao thư mục ảnh. File DDL chỉ mô tả cấu trúc bảng.
+2. Khởi chạy một MongoDB replica set riêng và để API tạo các index. Dùng `CollectionNames.cs` và `Persistence/Documents/` làm chuẩn đích. Ví dụ `phongkham` vào `clinics`, `benhnhan` và tiền sử vào `patients`, `lichkham` vào `appointments`, `phacdodieutri` vào `treatmentPlans` và các hạng mục vào `treatmentSteps`.
+3. Lập bảng ánh xạ khóa nguồn sang GUID BSON chuẩn cho mỗi collection. Nhập chi nhánh, danh mục và hồ sơ trước khi nhập các bản ghi có tham chiếu. Kiểm tra mã bệnh nhân theo chi nhánh, các dòng thiếu khóa và các trạng thái nguồn cần đối chiếu. Gán lại quyền và cấp phiên mới bằng ứng dụng.
+4. Đối chiếu số bản ghi theo chi nhánh và trạng thái, tổng hóa đơn, tổng đã thu, công nợ và số tồn theo lô. So sánh checksum tệp ảnh. Dùng API kiểm tra lịch hẹn, lịch sử điều trị, toa thuốc và phim DICOM của các hồ sơ mẫu.
+5. Chỉ chuyển sang cơ sở dữ liệu đích sau khi đối chiếu trên môi trường riêng đạt yêu cầu. Giữ bản sao nguồn và bản sao trước khi chuyển để phục hồi nếu cần. [Quy trình sao lưu và khôi phục](BACKUP_AND_RECOVERY.md)

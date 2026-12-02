@@ -1,4 +1,5 @@
 using DentalManagement.Api.Endpoints;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 namespace DentalManagement.Api.Extensions;
 
@@ -6,6 +7,17 @@ public static class EndpointRouteBuilderExtensions
 {
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+        endpoints.MapHealthChecks("/health", new HealthCheckOptions
+        {
+            Predicate = registration => registration.Tags.Contains("ready"),
+            ResponseWriter = (context, report) => context.Response.WriteAsJsonAsync(new
+            {
+                status = report.Status.ToString().ToLowerInvariant(),
+                service = "DentalManagement.Api"
+            }, context.RequestAborted)
+        });
+
         var api = endpoints.MapGroup("/api/v1");
         api.MapGet("/", () => Results.Ok(new
         {
@@ -18,14 +30,19 @@ public static class EndpointRouteBuilderExtensions
         endpoints.MapClinicEndpoints();
         endpoints.MapAppointmentEndpoints();
         endpoints.MapPatientEndpoints();
+        endpoints.MapPatientPortalEndpoints();
+        endpoints.MapPrescriptionEndpoints();
+        endpoints.MapStaffAdministrationEndpoints();
         endpoints.MapMedicalImageEndpoints();
         endpoints.MapInventoryEndpoints();
+        endpoints.MapStockDocumentEndpoints();
         endpoints.MapServiceEndpoints();
         endpoints.MapPromotionEndpoints();
         endpoints.MapTreatmentPlanEndpoints();
         endpoints.MapTreatmentStepEndpoints();
         endpoints.MapReceptionEndpoints();
         endpoints.MapInvoiceEndpoints();
+        endpoints.MapTransferReconciliationEndpoints();
         endpoints.MapInsuranceClaimEndpoints();
         endpoints.MapReportEndpoints();
         endpoints.MapCashierShiftEndpoints();

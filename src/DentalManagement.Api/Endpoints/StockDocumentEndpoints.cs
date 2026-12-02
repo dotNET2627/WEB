@@ -1,0 +1,109 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Services;
+using DentalManagement.Application.Common;
+using DentalManagement.Application.Inventory.Documents;
+using DentalManagement.Application.Security;
+using DentalManagement.Domain.Common;
+using DentalManagement.Domain.Inventory;
+
+namespace DentalManagement.Api.Endpoints;
+
+public static class StockDocumentEndpoints
+{
+    public static void MapStockDocumentEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var suppliers = endpoints.MapGroup("/api/v1/inventory/suppliers").WithTags("Inventory suppliers");
+        suppliers.RequireClinic();
+        suppliers.MapGet("", async (int? page, int? pageSize, string? search, bool? activeOnly, ICurrentUser actor,
+            SupplierService service, CancellationToken ct) =>
+        {
+            if (!ValidPage(page, pageSize) || search?.Length > 200) return InvalidQuery();
+            return Results.Ok(await service.ListAsync(actor.ClinicId!.Value, search, activeOnly == true,
+                new PagedQuery(page ?? 1, pageSize ?? 20), ct));
+        }).RequireAuthorization(DefaultPermissions.Inventory.Read);
+        suppliers.MapPost("", async (SaveSupplierRequest request, ICurrentUser actor, SupplierService service, CancellationToken ct) =>
+        {
+            var result = await service.SaveAsync(actor.ClinicId!.Value, null, request, ct);
+            return result.IsSuccess ? Results.Created($"/api/v1/inventory/suppliers/{result.Value!.Id}", result.Value)
+                : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Inventory.Import);
+        suppliers.MapGet("/{id:guid}", async (Guid id, ICurrentUser actor,
+            DentalManagement.Application.Abstractions.Persistence.ISupplierRepository repository, CancellationToken ct) =>
+                await repository.GetAsync(actor.ClinicId!.Value, id, ct) is { } supplier ? Results.Ok(supplier) : Results.NotFound())
+            .RequireAuthorization(DefaultPermissions.Inventory.Read);
+        suppliers.MapPut("/{id:guid}", async (Guid id, SaveSupplierRequest request, ICurrentUser actor,
+            SupplierService service, CancellationToken ct) =>
+        {
+            var result = await service.SaveAsync(actor.ClinicId!.Value, id, request, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Inventory.Import);
+
+        var documents = endpoints.MapGroup("/api/v1/inventory/documents").WithTags("Stock documents");
+        documents.RequireClinic();
+        documents.MapGet("", async (int? page, int? pageSize, string? kind, ICurrentUser actor,
+            StockDocumentsService service, CancellationToken ct) =>
+        {
+            StockDocumentKind? filter = null;
+            if (!ValidPage(page, pageSize)) return InvalidQuery();
+            if (!string.IsNullOrWhiteSpace(kind))
+            {
+                if (!Enum.TryParse<StockDocumentKind>(kind, true, out var parsed) || !Enum.IsDefined(parsed))
+                    return InvalidQuery();
+                filter = parsed;
+            }
+            return Results.Ok(await service.ListAsync(actor.ClinicId!.Value, filter, new(page ?? 1, pageSize ?? 20), ct));
+        }).RequireAuthorization(DefaultPermissions.Inventory.Read);
+        documents.MapGet("/{id:guid}", async (Guid id, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            await service.GetAsync(actor.ClinicId!.Value, id, ct) is { } doc ? Results.Ok(doc) : Results.NotFound())
+            .RequireAuthorization(DefaultPermissions.Inventory.Read);
+
+        documents.MapPost("/receipts", async (StockReceiptRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            ToDocument(await service.PostReceiptAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import);
+        documents.MapPost("/counts", async (StockCountRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            ToDocument(await service.PostCountAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
+            .RequireAuthorization(DefaultPermissions.Inventory.Adjust);
+        documents.MapPost("/issues", async (StockIssueRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            ToDocument(await service.PostIssueAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
+            .RequireAuthorization(DefaultPermissions.Inventory.Export);
+        documents.MapGet("/transfer-destinations", async (ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            Results.Ok(await service.ListDestinationsAsync(actor.ClinicId!.Value, ct)))
+            .RequireAuthorization(DefaultPermissions.Inventory.Export);
+        documents.MapPost("/transfers", async (StockTransferRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            ToDocument(await service.ShipAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
+            .RequireAuthorization(DefaultPermissions.Inventory.Export);
+        documents.MapPost("/{id:guid}/receive", async (Guid id, TransferClosure request, ICurrentUser actor,
+            StockDocumentsService service, CancellationToken ct) =>
+                ToDocument(await service.CloseTransferAsync(actor.ClinicId!.Value, actor.UserId!.Value, id, true, request.Reason, ct), false))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import);
+        documents.MapPost("/{id:guid}/cancel", async (Guid id, TransferClosure request, ICurrentUser actor,
+            StockDocumentsService service, CancellationToken ct) =>
+                ToDocument(await service.CloseTransferAsync(actor.ClinicId!.Value, actor.UserId!.Value, id, false, request.Reason, ct), false))
+            .RequireAuthorization(DefaultPermissions.Inventory.Export);
+    }
+
+    private static IResult ToDocument(Result<StockDocument> result, bool created) =>
+        result.IsFailure ? ToProblem(result.Error!) : created
+            ? Results.Created($"/api/v1/inventory/documents/{result.Value!.Id}", result.Value)
+            : Results.Ok(result.Value);
+
+    private static IResult ToProblem(Error error)
+    {
+        var status = error.Code switch
+        {
+            "clinic.not_found" or "supplier.not_found" or "inventory.item_not_found" or "inventory.batch_not_found"
+                or "inventory.document_not_found" => 404,
+            "inventory.stale_count" or "inventory.insufficient_stock" or "inventory.invalid_state"
+                or "inventory.destination_item_unavailable" or "inventory.return_conflict"
+                or "inventory.duplicate_request" or "supplier.duplicate" => 409,
+            _ => 400
+        };
+        return Results.Problem(statusCode: status, title: error.Code, detail: error.Message);
+    }
+
+    private static bool ValidPage(int? page, int? size) => page is null or >= 1 && size is null or >= 1 and <= 100 &&
+        ((long)(page ?? 1) - 1) * (size ?? 20) <= int.MaxValue;
+    private static IResult InvalidQuery() => Results.Problem(statusCode: 400, detail: "Tham số lọc hoặc phân trang không hợp lệ.");
+
+    public sealed record TransferClosure(string? Reason);
+}

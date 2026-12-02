@@ -5,17 +5,13 @@ import Link from "next/link";
 import { reportService } from "@/services/report-service";
 import type { FinancialReportDto } from "@/types/report";
 import { InvoiceStatusBadge } from "@/features/billing/InvoiceStatusBadge";
-import { formatDateTime, formatDate, formatVND } from "@/lib/format";
+import { clinicDate, formatDateTime, formatDate, formatVND } from "@/lib/format";
 
 interface FinancialReportViewProps {
   clinicId: string;
 }
 
 type QuickDateFilter = "today" | "yesterday" | "last7days" | "thisMonth" | "custom";
-
-function clinicDate() {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
-}
 
 export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
   const [data, setData] = useState<FinancialReportDto | null>(null);
@@ -89,15 +85,19 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
   }, [data, methodFilter]);
 
   // Method ratios for visual bar
+  const showMethodShares = Boolean(data && data.totalCollected > 0 &&
+    [data.cashCollected, data.transferCollected, data.cardCollected, data.insuranceCollected, data.otherCollected]
+      .every((amount) => amount >= 0));
   const methodPercentages = useMemo(() => {
-    if (!data || data.totalCollected === 0) return { cash: 0, transfer: 0, card: 0, insurance: 0 };
+    if (!data || !showMethodShares) return { cash: 0, transfer: 0, card: 0, insurance: 0, other: 0 };
     return {
       cash: Math.round((data.cashCollected / data.totalCollected) * 100),
       transfer: Math.round((data.transferCollected / data.totalCollected) * 100),
       card: Math.round((data.cardCollected / data.totalCollected) * 100),
       insurance: Math.round((data.insuranceCollected / data.totalCollected) * 100),
+      other: Math.round((data.otherCollected / data.totalCollected) * 100),
     };
-  }, [data]);
+  }, [data, showMethodShares]);
 
   const handlePrint = () => {
     window.print();
@@ -141,7 +141,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                 onClick={() => setQuickRange(p.id as QuickDateFilter)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   dateFilter === p.id
-                    ? "bg-blue-600 text-white shadow-xs"
+                    ? "bg-brand text-white shadow-xs"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 }`}
               >
@@ -150,28 +150,17 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
             ))}
           </div>
 
-          {/* Date inputs */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 font-medium">Từ ngày:</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setDateFilter("custom");
-                setFromDate(e.target.value);
-              }}
-              className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs focus:outline-none focus:border-blue-500"
-            />
-            <span className="text-xs text-gray-400 font-medium">Đến:</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setDateFilter("custom");
-                setToDate(e.target.value);
-              }}
-              className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs focus:outline-none focus:border-blue-500"
-            />
+          <div className="grid w-full gap-3 min-[420px]:grid-cols-2 sm:w-auto">
+            <label className="min-w-0 text-sm font-medium text-slate-700">
+              Từ ngày
+              <input type="date" value={fromDate} className="ui-field mt-1 w-full min-w-0"
+                onChange={(event) => { setDateFilter("custom"); setFromDate(event.target.value); }} />
+            </label>
+            <label className="min-w-0 text-sm font-medium text-slate-700">
+              Đến ngày
+              <input type="date" value={toDate} className="ui-field mt-1 w-full min-w-0"
+                onChange={(event) => { setDateFilter("custom"); setToDate(event.target.value); }} />
+            </label>
           </div>
         </div>
       </div>
@@ -190,7 +179,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
           {/* Top KPI Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
             {/* 1. Total Revenue Collected */}
-            <div className="rounded-2xl border border-blue-200 bg-linear-to-br from-blue-700 to-indigo-800 p-4 text-white shadow-md xl:col-span-2">
+            <div className="rounded-2xl border border-blue-200 bg-brand p-4 text-white shadow-md xl:col-span-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-blue-100">
                   Tổng thực thu trong kỳ
@@ -202,22 +191,20 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
               <p className="mt-2 text-3xl font-black tracking-tight">
                 {formatVND(data.totalCollected)}
               </p>
-              <p className="mt-1 text-xs text-blue-100/90">
-                Thực tế đã nhận vào sổ quỹ phòng khám
-              </p>
+              {data.totalRefunded > 0 && <p className="mt-1 text-xs text-blue-100/90">Đã trừ {formatVND(data.totalRefunded)} hoàn tiền.</p>}
             </div>
 
             {/* 2. Cash on Hand */}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-xs">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                💵 Tiền mặt tại két
+                💵 Thực thu tiền mặt
               </span>
               <p className="mt-2 text-xl font-black text-emerald-700">
                 {formatVND(data.cashCollected)}
               </p>
-              <span className="text-[11px] text-emerald-600 font-medium">
+              {showMethodShares && <span className="text-[11px] text-emerald-600 font-medium">
                 {methodPercentages.cash}% tổng thực thu
-              </span>
+              </span>}
             </div>
 
             {/* 3. VietQR / Bank Transfer */}
@@ -228,9 +215,9 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
               <p className="mt-2 text-xl font-black text-blue-700">
                 {formatVND(data.transferCollected)}
               </p>
-              <span className="text-[11px] text-blue-600 font-medium">
+              {showMethodShares && <span className="text-[11px] text-blue-600 font-medium">
                 {methodPercentages.transfer}% tổng thực thu
-              </span>
+              </span>}
             </div>
 
             {/* 4. Card POS */}
@@ -241,9 +228,9 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
               <p className="mt-2 text-xl font-black text-purple-700">
                 {formatVND(data.cardCollected)}
               </p>
-              <span className="text-[11px] text-purple-600 font-medium">
+              {showMethodShares && <span className="text-[11px] text-purple-600 font-medium">
                 {methodPercentages.card}% tổng thực thu
-              </span>
+              </span>}
             </div>
 
             {/* 5. Outstanding Debt */}
@@ -280,7 +267,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
 
               {/* Stacked Progress Bar */}
               <div className="h-5 w-full rounded-full bg-gray-100 overflow-hidden flex shadow-inner">
-                {data.totalCollected > 0 ? (
+                {showMethodShares ? (
                   <>
                     <div
                       style={{ width: `${methodPercentages.cash}%` }}
@@ -301,6 +288,11 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       style={{ width: `${methodPercentages.insurance}%` }}
                       className="bg-teal-500 transition-all"
                       title={`Bảo hiểm: ${formatVND(data.insuranceCollected)} (${methodPercentages.insurance}%)`}
+                    />
+                    <div
+                      style={{ width: `${methodPercentages.other}%` }}
+                      className="bg-slate-500 transition-all"
+                      title={`Khác: ${formatVND(data.otherCollected)} (${methodPercentages.other}%)`}
                     />
                   </>
                 ) : (
@@ -433,7 +425,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       onClick={() => setMethodFilter(m)}
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         methodFilter === m
-                          ? "bg-gray-900 text-white"
+                          ? "bg-brand text-white"
                           : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                       }`}
                     >
@@ -458,21 +450,21 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                         <th className="px-4 py-3 text-left">Mã HĐ</th>
                         <th className="px-4 py-3 text-left">Bệnh nhân</th>
                         <th className="px-4 py-3 text-center">Phương thức</th>
-                        <th className="px-4 py-3 text-right">Số tiền thu</th>
+                        <th className="px-4 py-3 text-right">Số tiền</th>
                         <th className="px-4 py-3 text-left">Mã tham chiếu / Giao dịch</th>
-                        <th className="px-4 py-3 text-left">Ghi chú đợt thu</th>
+                        <th className="px-4 py-3 text-left">Ghi chú</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {filteredTransactions.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="py-8 text-center text-gray-400">
-                            Không có giao dịch thu tiền nào trong khoảng thời gian này
+                            Không có giao dịch nào trong khoảng thời gian này
                           </td>
                         </tr>
                       ) : (
                         filteredTransactions.map((tx, idx) => (
-                          <tr key={idx} className="hover:bg-gray-50">
+                          <tr key={tx.paymentId ?? idx} className="hover:bg-gray-50">
                             <td className="px-4 py-3 text-xs text-gray-500">
                               {formatDateTime(tx.paidAt)}
                             </td>
@@ -490,6 +482,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                               )}
                             </td>
                             <td className="px-4 py-3 text-center">
+                              {tx.refundedPaymentId && <span className="mr-1 text-xs font-semibold text-amber-800">Hoàn tiền</span>}
                               <span
                                 className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold ${
                                   tx.method.toLowerCase() === "cash"

@@ -2,6 +2,9 @@
 [Bb]in/
 [Oo]bj/
 
+# Runtime medical image storage
+**/storage/medical-images/
+
 # Node / Next.js output
 frontend/node_modules/
 frontend/.next/
@@ -28,3 +31,21 @@ Thumbs.db
 .agents
 test-results/
 playwright-report/
+
+# Local secrets and environment backups
+*.env
+*.env.*
+!.env.example
+!**/.env.example
+/infra/mongo/keyfile
+*.pem
+*.pfx
+*.p12
+
+# Local development cache, logs and test artifacts
+/frontend/.next-dev/
+**/coverage/
+**/TestResults/
+*.log
+/frontend/debug.png
+/console.log*

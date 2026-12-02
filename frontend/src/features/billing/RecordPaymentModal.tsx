@@ -97,6 +97,11 @@ export function RecordPaymentModal({
       return;
     }
 
+    if (method === "Transfer" && vietQr?.automaticReconciliation && !reference.trim()) {
+      setError("Nhập mã giao dịch ngân hàng hoặc chờ hệ thống đối soát tự động.");
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 
@@ -104,7 +109,7 @@ export function RecordPaymentModal({
     let finalReference = reference.trim();
     if (method === "Card" && cardType) {
       finalReference = finalReference ? `[${cardType}] ${finalReference}` : `[${cardType}]`;
-    } else if (method === "Transfer" && !finalReference && vietQr) {
+    } else if (method === "Transfer" && !finalReference && vietQr && !vietQr.automaticReconciliation) {
       finalReference = vietQr.description;
     }
 
@@ -117,7 +122,7 @@ export function RecordPaymentModal({
       onSuccess();
     } catch (err: unknown) {
       console.error(err);
-      setError("Không thể ghi nhận thanh toán. Vui lòng kiểm tra lại kết nối.");
+      setError(err instanceof Error ? err.message : "Không thể ghi nhận thanh toán. Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -127,7 +132,7 @@ export function RecordPaymentModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl flex flex-col my-auto overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 bg-linear-to-r from-blue-700 to-indigo-800 px-6 py-4 text-white">
+        <div className="flex items-center justify-between border-b border-gray-100 bg-brand px-6 py-4 text-white">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xl">💳</span>
@@ -261,7 +266,7 @@ export function RecordPaymentModal({
                   onClick={() => setMethod("Card")}
                   className={`flex flex-col items-center justify-center rounded-xl border-2 p-3 text-center transition-all ${
                     method === "Card"
-                      ? "border-purple-600 bg-purple-50/60 text-purple-700 shadow-xs"
+                      ? "border-brand bg-brand-soft text-brand shadow-xs"
                       : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50"
                   }`}
                 >
@@ -276,10 +281,10 @@ export function RecordPaymentModal({
 
             {/* TAB CONTENT: Transfer / VietQR */}
             {method === "Transfer" && (
-              <div className="rounded-2xl border-2 border-blue-200 bg-linear-to-b from-blue-50/40 to-white p-5 space-y-4">
+              <div className="rounded-2xl border-2 border-blue-200 bg-white p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center rounded-md bg-blue-600 px-2 py-0.5 text-xs font-bold text-white tracking-wide">
+                    <span className="inline-flex items-center rounded-md bg-brand px-2 py-0.5 text-xs font-bold text-white tracking-wide">
                       VietQR
                     </span>
                     <span className="inline-flex items-center rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white tracking-wide">
@@ -413,14 +418,15 @@ export function RecordPaymentModal({
 
                 {/* Reference / Transaction ID */}
                 <div className="pt-2 border-t border-gray-100">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Mã tham chiếu / Mã giao dịch ngân hàng (tùy chọn)
+                  <label htmlFor="bank-transfer-reference" className="block text-xs font-medium text-gray-600 mb-1">
+                    Mã giao dịch ngân hàng{vietQr?.automaticReconciliation ? "" : " (tùy chọn)"}
                   </label>
                   <input
+                    id="bank-transfer-reference"
                     type="text"
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
-                    placeholder="VD: FT2611... hoặc để trống tự động lấy theo mã HĐ"
+                    placeholder={vietQr?.automaticReconciliation ? "Mã giao dịch trên sao kê" : "VD: FT2611..."}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   />
                 </div>
@@ -502,7 +508,7 @@ export function RecordPaymentModal({
 
             {/* TAB CONTENT: Card / POS */}
             {method === "Card" && (
-              <div className="rounded-2xl border-2 border-purple-200 bg-purple-50/30 p-5 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
@@ -511,7 +517,7 @@ export function RecordPaymentModal({
                     <select
                       value={cardType}
                       onChange={(e) => setCardType(e.target.value)}
-                      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     >
                       <option value="NAPAS">Thẻ ATM nội địa (NAPAS)</option>
                       <option value="VISA">Thẻ Quốc tế VISA</option>
@@ -530,13 +536,13 @@ export function RecordPaymentModal({
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}
                       placeholder="VD: 123456 hoặc Số hóa đơn POS"
-                      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       required
                     />
                   </div>
                 </div>
 
-                <div className="rounded-lg bg-purple-100/70 border border-purple-200 p-3 text-xs text-purple-900 leading-relaxed">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-800 leading-relaxed">
                   💡 <strong>Quy trình quẹt thẻ:</strong> Tiến hành quẹt/chạm thẻ trên máy POS của phòng khám, chờ giao dịch thành công và nhập mã chuẩn chi (Appr Code/Trace No) in trên hóa đơn POS để đối soát cuối ngày.
                 </div>
               </div>
@@ -564,7 +570,7 @@ export function RecordPaymentModal({
             <button
               type="submit"
               disabled={submitting || (method === "Cash" && tenderedAmount < amount)}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-blue-700 transition-all disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-brand-hover transition-all disabled:opacity-50"
             >
               {submitting ? (
                 <>

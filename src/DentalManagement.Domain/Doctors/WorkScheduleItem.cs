@@ -18,7 +18,7 @@ public sealed record WorkScheduleItem(
     {
         if (dayOfWeek is < 1 or > 7)
         {
-            throw new ArgumentOutOfRangeException(nameof(dayOfWeek), "DayOfWeek must be between 1 (Monday) and 7 (Sunday).");
+            throw new ArgumentOutOfRangeException(nameof(dayOfWeek), "DayOfWeek must be between 1 (Sunday) and 7 (Saturday).");
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(startTime);
@@ -105,6 +105,12 @@ public sealed record WorkScheduleItem(
 
         return false;
     }
+
+    public bool Covers(int dayOfWeek, TimeOnly startTime, TimeOnly endTime) =>
+        IsActive && DayOfWeek == dayOfWeek
+        && TimeOnly.TryParse(StartTime, out var shiftStart)
+        && TimeOnly.TryParse(EndTime, out var shiftEnd)
+        && shiftStart <= startTime && endTime <= shiftEnd;
 
     public string GetDayOfWeekName() => DayOfWeek switch
     {

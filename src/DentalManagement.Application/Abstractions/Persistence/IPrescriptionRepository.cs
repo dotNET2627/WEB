@@ -1,0 +1,13 @@
+using DentalManagement.Application.Common;
+using DentalManagement.Domain.Prescriptions;
+
+namespace DentalManagement.Application.Abstractions.Persistence;
+
+public interface IPrescriptionRepository
+{
+    Task<Prescription?> GetAsync(Guid clinicId, Guid patientId, Guid id, CancellationToken ct);
+    Task<PagedResult<Prescription>> ListAsync(Guid clinicId, Guid patientId, Guid? draftDoctorId, PagedQuery query,
+        CancellationToken ct, bool issuedOnly = false);
+    Task AddAsync(Prescription prescription, CancellationToken ct);
+    Task ReplaceAsync(Prescription prescription, CancellationToken ct);
+}

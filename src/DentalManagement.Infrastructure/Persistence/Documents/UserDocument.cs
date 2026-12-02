@@ -16,6 +16,9 @@ public sealed class UserDocument : MongoDocument
     [BsonElement("isActive")]
     public bool IsActive { get; init; } = true;
 
+    [BsonElement("sessionVersion")]
+    public long SessionVersion { get; init; }
+
     [BsonElement("accessFailedCount")]
     public int AccessFailedCount { get; init; }
 

@@ -16,6 +16,7 @@ using DentalManagement.Application.Identity.Commands.SwitchClinic;
 using DentalManagement.Application.Identity.Queries.GetCurrentUser;
 using DentalManagement.Application.Patients;
 using DentalManagement.Application.Treatments.ChangeTreatmentStepStatus;
+using DentalManagement.Application.Treatments.UpdateTreatmentPlan;
 using DentalManagement.Application.Treatments.Common;
 using DentalManagement.Application.Treatments.CreateTreatmentStep;
 using DentalManagement.Application.Treatments.DeleteTreatmentStep;
@@ -43,6 +44,20 @@ public static class ServiceCollectionExtensions
 
         // Feature Handlers
         services.AddScoped<PatientService>();
+        services.AddScoped<DentalManagement.Application.Prescriptions.PrescriptionService>();
+        services.AddScoped<DentalManagement.Application.Administration.StaffAdministration>();
+        services.AddScoped<DentalManagement.Application.Administration.AuditReview>();
+        services.AddScoped<DentalManagement.Application.Invoices.VietQr.TransferReconciliation>();
+        services.AddScoped<DentalManagement.Application.Reports.OperationsOverview>();
+        services.AddScoped<DentalManagement.Application.Invoices.Refunds.RecordRefundService>();
+        services.AddScoped<DentalManagement.Application.PatientPortal.PatientPortalAccess>();
+        services.AddScoped<DentalManagement.Application.PatientPortal.PatientCredentials>();
+        services.AddScoped<DentalManagement.Application.PatientPortal.PatientOtp>();
+        services.AddScoped<DentalManagement.Application.PatientPortal.PatientPortalService>();
+        services.AddScoped<DentalManagement.Application.Inventory.Documents.StockDocumentsService>();
+        services.AddScoped<DentalManagement.Application.Inventory.Documents.SupplierService>();
+        services.AddScoped<DentalManagement.Application.Identity.Commands.ChangePassword.ChangeStaffPassword>();
+        services.AddScoped<DentalManagement.Application.Inventory.Batches.ConsumeStockFefo.ConsumeStockFefoHandler>();
         services.AddScoped<MedicalImages.MedicalImageService>();
         services.AddScoped<IQueryHandler<Patients.Odontogram.GetOdontogramQuery, Result<IReadOnlyList<Patients.ToothConditionDto>>>, Patients.Odontogram.GetOdontogramHandler>();
         services.AddScoped<ICommandHandler<Patients.Odontogram.UpdateToothConditionCommand, Result<Patients.ToothConditionDto>>, Patients.Odontogram.UpdateToothConditionCommandHandler>();
@@ -52,6 +67,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICommandHandler<DentalManagement.Application.Appointments.CancelAppointment.CancelAppointmentCommand, Result>, DentalManagement.Application.Appointments.CancelAppointment.CancelAppointmentHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Appointments.GetAppointment.GetAppointmentQuery, Result<DentalManagement.Application.Appointments.GetAppointment.AppointmentDto>>, DentalManagement.Application.Appointments.GetAppointment.GetAppointmentHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Appointments.ListAppointments.ListAppointmentsQuery, Result<IReadOnlyList<DentalManagement.Application.Appointments.ListAppointments.AppointmentSummaryDto>>>, DentalManagement.Application.Appointments.ListAppointments.ListAppointmentsHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Appointments.ListAppointments.ListPatientAppointmentsQuery, Result<PagedResult<DentalManagement.Application.Appointments.ListAppointments.PatientAppointmentDto>>>, DentalManagement.Application.Appointments.ListAppointments.ListPatientAppointmentsHandler>();
 
         // Doctor Handlers
         services.AddScoped<IQueryHandler<DentalManagement.Application.Doctors.Queries.GetDoctors.GetDoctorsQuery, Result<DentalManagement.Application.Common.PagedResult<DentalManagement.Application.Doctors.Dtos.DoctorDto>>>, DentalManagement.Application.Doctors.Queries.GetDoctors.GetDoctorsQueryHandler>();
@@ -79,6 +95,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQueryHandler<DentalManagement.Application.Inventory.Batches.ListInventoryBatches.ListInventoryBatchesQuery, Result<IReadOnlyList<DentalManagement.Application.Inventory.Batches.ListInventoryBatches.InventoryBatchDto>>>, DentalManagement.Application.Inventory.Batches.ListInventoryBatches.ListInventoryBatchesHandler>();
         services.AddScoped<ICommandHandler<DentalManagement.Application.Inventory.Batches.ConsumeStockFefo.ConsumeStockFefoCommand, Result<IReadOnlyList<DentalManagement.Application.Inventory.Batches.ConsumeStockFefo.BatchConsumptionResultDto>>>, DentalManagement.Application.Inventory.Batches.ConsumeStockFefo.ConsumeStockFefoHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Inventory.Transactions.ListInventoryTransactions.ListInventoryTransactionsQuery, Result<IReadOnlyList<DentalManagement.Application.Inventory.Transactions.ListInventoryTransactions.InventoryTransactionDto>>>, DentalManagement.Application.Inventory.Transactions.ListInventoryTransactions.ListInventoryTransactionsHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Inventory.Alerts.GetInventoryAlerts.GetInventoryAlertsQuery, Result<DentalManagement.Application.Inventory.Alerts.GetInventoryAlerts.InventoryAlertsDto>>, DentalManagement.Application.Inventory.Alerts.GetInventoryAlerts.GetInventoryAlertsHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Inventory.Audits.AuditBatchStockCommand, Result<DentalManagement.Application.Inventory.Audits.AuditBatchStockResultDto>>, DentalManagement.Application.Inventory.Audits.AuditBatchStockHandler>();
 
         // Catalog / Services Handlers
         services.AddScoped<ICommandHandler<CreateDentalServiceCommand, Result<Guid>>, CreateDentalServiceCommandHandler>();
@@ -104,6 +122,8 @@ public static class ServiceCollectionExtensions
 
         // Treatment Plans Handlers
         services.AddScoped<ICommandHandler<DentalManagement.Application.Treatments.CreateTreatmentPlan.CreateTreatmentPlanCommand, Result<Guid>>, DentalManagement.Application.Treatments.CreateTreatmentPlan.CreateTreatmentPlanHandler>();
+        services.AddScoped<ICommandHandler<UpdateTreatmentPlanCommand, Result<TreatmentPlanDto>>, UpdateTreatmentPlanHandler>();
+        services.AddScoped<ICommandHandler<ChangeTreatmentPlanStatusCommand, Result<TreatmentPlanDto>>, UpdateTreatmentPlanHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Treatments.GetTreatmentPlansByPatient.GetTreatmentPlansByPatientQuery, Result<IReadOnlyList<DentalManagement.Application.Treatments.Common.TreatmentPlanDto>>>, DentalManagement.Application.Treatments.GetTreatmentPlansByPatient.GetTreatmentPlansByPatientHandler>();
         services.AddScoped<ICommandHandler<CreateTreatmentStepCommand, Result<Guid>>, CreateTreatmentStepHandler>();
         services.AddScoped<IQueryHandler<GetTreatmentStepsByPlanQuery, Result<IReadOnlyList<TreatmentStepDto>>>, GetTreatmentStepsByPlanHandler>();

@@ -5,6 +5,7 @@ import type {
   InvoiceSummaryDto,
   InvoiceVietQrDto,
   RecordPaymentRequest,
+  RecordRefundRequest,
 } from "@/types/invoice";
 
 const BASE = "/api/v1/invoices";
@@ -31,6 +32,8 @@ export const invoiceService = {
 
   recordPayment: (id: string, body: RecordPaymentRequest): Promise<void> =>
     apiClient.post(`${BASE}/${id}/payments`, body),
+  recordRefund: (id: string, paymentId: string, body: RecordRefundRequest): Promise<{ id: string }> =>
+    apiClient.post(`${BASE}/${id}/payments/${paymentId}/refund`, body),
 
   getVietQr: (id: string, amount?: number): Promise<InvoiceVietQrDto> => {
     const q = amount && amount > 0 ? `?amount=${amount}` : "";

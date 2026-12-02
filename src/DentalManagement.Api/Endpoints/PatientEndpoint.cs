@@ -1,5 +1,7 @@
 using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Abstractions.Services;
+using DentalManagement.Application.Appointments.ListAppointments;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Patients;
 using DentalManagement.Application.Patients.Odontogram;
@@ -58,19 +60,47 @@ public static class PatientEndpoints
         .Produces<PagedResult<PatientDto>>()
         .ProducesProblem(400);
 
+        group.MapGet("/{id:guid}/appointments", async (
+            Guid id,
+            int? page,
+            int? pageSize,
+            ICurrentUser user,
+            IQueryHandler<ListPatientAppointmentsQuery, Result<PagedResult<PatientAppointmentDto>>> handler,
+            CancellationToken ct) =>
+        {
+            var paging = new PagedQuery(page ?? 1, pageSize ?? 20);
+            if (paging.Page < 1 || paging.PageSize is < 1 or > 100 ||
+                ((long)paging.Page - 1) * paging.PageSize > int.MaxValue)
+                return Results.Problem(statusCode: 400, detail: "page >= 1; pageSize từ 1 đến 100.");
+
+            var result = await handler.Handle(new ListPatientAppointmentsQuery(user.ClinicId!.Value, id, paging), ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        })
+        .WithName("GetPatientAppointments")
+        .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Appointments.Read)
+        .Produces<PagedResult<PatientAppointmentDto>>()
+        .ProducesProblem(400)
+        .ProducesProblem(404);
+
         // Chi tiết bệnh nhân.
         group.MapGet("/{id:guid}", async (
             Guid id,
             [FromServices] ICurrentUser user,
             [FromServices] PatientService service,
+            [FromServices] IAuditRepository audit,
+            [FromServices] IClock clock,
+            HttpContext context,
             CancellationToken ct) =>
         {
             var result = await service.GetByIdAsync(
                 new GetPatientQuery(user.ClinicId!.Value, id), ct);
 
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : ToProblem(result.Error!);
+            if (result.IsFailure) return ToProblem(result.Error!);
+            await audit.AppendAsync(new(Guid.NewGuid(), clock.UtcNow, user.UserId!.Value,
+                context.Connection.RemoteIpAddress?.ToString(), "patient.read_detail", "patient", id,
+                null, null, null, user.ClinicId), ct);
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(result.Value);
         })
         .WithName("GetPatient")
         .RequireAuthorization(DefaultPermissions.Patients.Read)

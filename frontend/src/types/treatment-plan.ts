@@ -1,3 +1,5 @@
+import type { TreatmentStep } from "./treatment-step";
+
 export type TreatmentPlanStatus = "InProgress" | "Completed" | "Paused" | "Cancelled";
 
 export interface TreatmentPlan {
@@ -11,8 +13,29 @@ export interface TreatmentPlan {
   endDate?: string | null;
   status: TreatmentPlanStatus;
   notes?: string | null;
+  totalOriginalCost?: number;
+  discountPromoId?: string | null;
+  promotionCode?: string | null;
+  discountAmount?: number;
+  finalAmount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TreatmentPlanFinancialSummary {
+  treatmentPlanId: string;
+  planName: string;
+  estimatedCost: number;
+  totalOriginalCost: number;
+  discountPromoId?: string | null;
+  promotionCode?: string | null;
+  discountAmount: number;
+  finalAmount: number;
+  steps: TreatmentStep[];
+}
+
+export interface ApplyPromotionRequest {
+  promoCode: string;
 }
 
 export interface CreateTreatmentPlanRequest {

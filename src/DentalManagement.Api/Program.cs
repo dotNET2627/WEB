@@ -3,10 +3,20 @@ using DentalManagement.Application.DependencyInjection;
 using DentalManagement.Infrastructure.DependencyInjection;
 using dotenv.net;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.OpenApi;
 
 DotEnv.Load(options: new DotEnvOptions(probeForEnv: true, probeLevelsToSearch: 5));
 var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsDevelopment())
+{
+    // Local restarts should not depend on Windows profile keys from another process identity.
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "obj", "DataProtection")))
+        .AddKeyManagementOptions(options =>
+            options.XmlEncryptor = new Microsoft.AspNetCore.DataProtection.XmlEncryption.NullXmlEncryptor());
+}
 
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
