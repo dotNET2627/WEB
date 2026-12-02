@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 const steps = [
-  { title: "Đăng ký tài khoản", detail: "Dùng email hoặc tài khoản Google, Microsoft cá nhân để tạo tài khoản cổng bệnh nhân." },
+  { title: "Đăng ký tài khoản", detail: "Dùng email hoặc tài khoản Google để tạo tài khoản cổng bệnh nhân." },
   { title: "Liên kết hồ sơ", detail: "Sau khi xác minh danh tính tại phòng khám, nhập mã một lần trong thời hạn 15 phút." },
   { title: "Theo dõi lịch hẹn và toa thuốc", detail: "Bạn có thể xem thông tin và gửi yêu cầu đặt lịch tại chi nhánh đã cấp mã." },
 ];

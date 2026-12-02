@@ -15,7 +15,7 @@ namespace DentalManagement.Application.Tests;
 public sealed class PatientAccountAccessTests
 {
     [Theory]
-    [InlineData(PatientIdentityProvider.Microsoft)]
+    [InlineData(PatientIdentityProvider.Google)]
     [InlineData(PatientIdentityProvider.Email)]
     public async Task AccountNeedsAnUnusedInvitationBeforeItCanReadClinicRecords(PatientIdentityProvider provider)
     {
@@ -48,7 +48,7 @@ public sealed class PatientAccountAccessTests
     }
 
     [Fact]
-    public async Task LegacyGoogleLinkUsesTheVerifiedSubjectAndNeverMatchesMicrosoft()
+    public async Task LegacyGoogleLinkWorksWhileRetiredProviderCannotSignInOrUseOldSessions()
     {
         var ct = CancellationToken.None;
         var world = new PortalFixture();
@@ -59,9 +59,15 @@ public sealed class PatientAccountAccessTests
             await world.Service.StartAccountSessionAsync(PatientIdentityProvider.Google, "existing", false, ct));
         Assert.Equal(world.PatientIdentity, await world.Service.AuthenticateAsync(google.Token, ct));
 
-        var microsoft = Assert.IsType<PortalSession>(
-            await world.Service.StartAccountSessionAsync(PatientIdentityProvider.Microsoft, "existing", true, ct));
-        Assert.Null(await world.Service.AuthenticateAsync(microsoft.Token, ct));
+        Assert.Null(await world.Service.StartAccountSessionAsync(PatientIdentityProvider.Microsoft, "existing", true, ct));
+        var legacyAccount = new PatientAccountIdentity(PatientIdentityProvider.Microsoft, googleHash);
+        var legacyToken = new string('B', 64);
+        var legacyTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(legacyToken)));
+        world.Links[legacyAccount] = world.PatientIdentity;
+        await world.StartSessionAsync(legacyAccount, legacyTokenHash, world.UtcNow.AddDays(1), world.UtcNow, true, ct);
+        Assert.Null(await world.Service.AuthenticateAccountAsync(legacyToken, ct));
+        Assert.Null(await world.Service.AuthenticateAsync(legacyToken, ct));
+        Assert.False(await world.Service.ConsumeExternalChallengeAsync(PatientIdentityProvider.Microsoft, legacyToken, ct));
     }
 
     private sealed class PortalFixture : IPatientAccountRepository, IPatientPortalAccessRepository,

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { CalendarDays, Pill } from "lucide-react";
-import { portalAccountPath, portalAuthPath } from "@/lib/portal-auth";
+import { portalAuthPath } from "@/lib/portal-auth";
 import { PortalError, requestPortal } from "@/lib/portal-client";
+import { PortalCodeForm } from "@/features/portal/PortalCodeForm";
 import { AppointmentBooking } from "@/features/portal/AppointmentBooking";
 import { dateTime, type Doctor, type Page, type Prescription, type Profile, type Visit } from "@/features/portal/portal-types";
 
@@ -37,11 +39,10 @@ function usePortalData<T>(resource: string, version = 0) {
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof PortalError && error.status === 401) return expireSession();
-        if (error instanceof PortalError && error.code === "portal.record_required") {
-          window.location.replace(portalAccountPath(currentDestination()));
-          return;
-        }
-        setState({ key, error: error instanceof PortalError ? error.message : "Không thể tải dữ liệu. Hãy thử lại." });
+        setState({
+          key,
+          error: error instanceof PortalError ? error.message : "Không thể tải dữ liệu. Hãy thử lại."
+        });
       });
     return () => controller.abort();
   }, [key, resource]);
@@ -85,6 +86,38 @@ function Records<T>({ title, icon, resource, empty, render }: {
 }
 
 export default function PortalDashboard() {
+  const [attempt, setAttempt] = useState(0);
+  const account = usePortalData<{ hasLinkedRecord: boolean }>("account", attempt);
+
+  if (!account?.data) {
+    return account?.error ? (
+      <div>
+        <p role="alert" className="text-sm text-rose-800">{account.error}</p>
+        <button type="button" className="mt-3 text-sm font-semibold text-teal-800 underline" onClick={() => setAttempt((count) => count + 1)}>Thử lại</button>
+      </div>
+    ) : <p role="status" className="text-sm text-slate-600">Đang mở hồ sơ của bạn…</p>;
+  }
+
+  if (!account.data.hasLinkedRecord) {
+    return (
+      <section className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <p className="text-sm font-medium text-teal-800">Cổng bệnh nhân</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Chưa liên kết hồ sơ</h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+          Tài khoản của bạn đã đăng nhập. Nhập mã một lần do phòng khám cấp để mở lịch hẹn và toa thuốc. Mỗi mã có hiệu lực 15 phút.
+        </p>
+        <div className="mt-5"><PortalCodeForm linkAccount returnUrl="/portal/dashboard" /></div>
+        <Link href="/portal#ho-tro" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
+          Tôi cần mã từ phòng khám
+        </Link>
+      </section>
+    );
+  }
+
+  return <LinkedPortal />;
+}
+
+function LinkedPortal() {
   const [revision, setRevision] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const profile = usePortalData<Profile>("me", attempt);

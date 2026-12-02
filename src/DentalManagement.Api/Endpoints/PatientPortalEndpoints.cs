@@ -16,8 +16,6 @@ public static class PatientPortalEndpoints
         var portal = endpoints.MapGroup("/api/v1/portal").WithTags("Patient portal");
         portal.MapPatientGoogle();
         portal.MapPatientCredentials();
-        portal.MapPatientIdentityProvider("microsoft", PatientMicrosoftAuthentication.Scheme, PatientIdentityProvider.Microsoft,
-            services => services.GetRequiredService<PatientMicrosoftOptions>().ClientId);
 
         portal.MapGet("/auth/account", async (PatientPortalAccess access, HttpContext context, CancellationToken ct) =>
         {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { ProviderIcon } from "./ProviderIcon";
-import { portalAccountPath, portalDestination } from "@/lib/portal-auth";
+import { portalDestination } from "@/lib/portal-auth";
 import { requestPortal } from "@/lib/portal-client";
 
 type Challenge = { clientId: string; nonce: string };
@@ -20,26 +20,23 @@ type GoogleIdentity = {
     size: "large";
     text: "signin_with" | "continue_with" | "signup_with";
     locale: string;
+    width: string;
   }): void;
 };
 
-export function usePortalProviderEnabled(provider: "google" | "microsoft") {
+export function useGooglePortalEnabled() {
   const [enabled, setEnabled] = useState<boolean>();
   useEffect(() => {
     const controller = new AbortController();
-    void requestPortal<{ enabled: boolean }>(provider, { signal: controller.signal })
+    void requestPortal<{ enabled: boolean }>("google", { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) setEnabled(data.enabled);
       }).catch(() => {
         if (!controller.signal.aborted) setEnabled(false);
       });
     return () => controller.abort();
-  }, [provider]);
+  }, []);
   return enabled;
-}
-
-export function useGooglePortalEnabled() {
-  return usePortalProviderEnabled("google");
 }
 
 async function googleRequest<T>(operation: "challenge" | "link" | "session" | "register", credential?: string, signal?: AbortSignal) {
@@ -94,7 +91,7 @@ export function GooglePortalSignIn({ mode = "login", returnUrl }: {
         setVerifying(true);
         try {
           await googleRequest<void>(mode === "login" ? "session" : mode, credential, controller.signal);
-          if (!controller.signal.aborted) window.location.replace(mode === "link" ? portalDestination(returnUrl) : portalAccountPath(returnUrl));
+          if (!controller.signal.aborted) window.location.replace(portalDestination(returnUrl));
         } catch (cause) {
           if (!controller.signal.aborted) {
             setVerifying(false);
@@ -103,16 +100,38 @@ export function GooglePortalSignIn({ mode = "login", returnUrl }: {
         }
       }
     });
-    identity.renderButton(element, { type: "standard", theme: "outline", size: "large",
-      text: mode === "login" ? "signin_with" : mode === "register" ? "signup_with" : "continue_with", locale: "vi" });
+    let renderedWidth = 0;
+    function renderButton() {
+      const width = Math.min(400, Math.floor(element.getBoundingClientRect().width));
+      if (width <= 0 || width === renderedWidth) return;
+      renderedWidth = width;
+      element.replaceChildren();
+      identity!.renderButton(element, { type: "standard", theme: "outline", size: "large",
+        text: mode === "login" ? "signin_with" : mode === "register" ? "signup_with" : "continue_with",
+        locale: "vi", width: String(width) });
+    }
+    renderButton();
+    const observer = new ResizeObserver(renderButton);
+    observer.observe(element);
     return () => {
+      observer.disconnect();
       controller.abort();
       element.replaceChildren();
     };
   }, [challenge, mode, returnUrl, scriptReady]);
 
+  function retryGoogle() {
+    if (scriptFailed) {
+      window.location.reload();
+      return;
+    }
+    setError("");
+    setChallenge(undefined);
+    setAttempt((value) => value + 1);
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="w-full max-w-[400px] space-y-2">
       <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive"
         onReady={() => {
           const google = (window as Window & { google?: { accounts?: { id?: GoogleIdentity } } }).google;
@@ -121,23 +140,18 @@ export function GooglePortalSignIn({ mode = "login", returnUrl }: {
         }}
         onError={() => setScriptFailed(true)} />
       {(!challenge || !scriptReady || verifying || scriptFailed || error) && (
-        <button type="button" className="ui-button w-full" disabled>
-          <ProviderIcon provider="google" />{mode === "register" ? "Đăng ký bằng Google" : "Đăng nhập bằng Google"}
+        <button type="button" className="ui-button w-full" disabled={verifying}
+          aria-busy={!error && !scriptFailed && (!challenge || !scriptReady || verifying) || undefined}
+          onClick={retryGoogle}>
+          <ProviderIcon />{mode === "register" ? "Đăng ký bằng Google" : "Đăng nhập bằng Google"}
         </button>
       )}
       {!scriptFailed && !error && (!challenge || !scriptReady || verifying) &&
         <p className="text-sm text-slate-600" role="status">{verifying ? "Đang xác minh tài khoản Google…" : "Đang tải nút Google…"}</p>}
-      <div ref={mount} hidden={Boolean(error) || scriptFailed || verifying} />
+      <div ref={mount} className="google-provider-button w-full" hidden={Boolean(error) || scriptFailed || verifying} />
       {scriptFailed ? <p className="text-sm text-rose-800" role="alert">Không tải được Google. Hãy tải lại trang hoặc dùng email và mật khẩu.</p>
         : error && (
-          <div className="space-y-2">
-            <p className="text-sm text-rose-800" role="alert">{error}</p>
-            <button type="button" className="min-h-11 text-sm font-semibold text-teal-800 underline" onClick={() => {
-              setError("");
-              setChallenge(undefined);
-              setAttempt((value) => value + 1);
-            }}>Thử lại với Google</button>
-          </div>
+          <p className="text-sm text-rose-800" role="alert">{error}</p>
         )}
     </div>
   );

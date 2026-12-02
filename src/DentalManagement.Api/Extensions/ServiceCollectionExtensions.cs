@@ -126,7 +126,6 @@ public static class ServiceCollectionExtensions
             };
         });
         authentication.AddPatientGoogle(configuration);
-        authentication.AddPatientMicrosoft(configuration);
 
         // Dynamic RBAC Policy Provider
         services.AddSingleton<IAuthorizationPolicyProvider, DynamicPermissionPolicyProvider>();

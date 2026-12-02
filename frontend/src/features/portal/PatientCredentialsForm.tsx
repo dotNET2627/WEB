@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { portalAccountPath, type PortalAuthMode } from "@/lib/portal-auth";
+import { portalDestination, type PortalAuthMode } from "@/lib/portal-auth";
 import { requestPortal } from "@/lib/portal-client";
 
 export function PatientCredentialsForm({ mode, returnUrl }: { mode: PortalAuthMode; returnUrl: string }) {
@@ -34,7 +34,7 @@ export function PatientCredentialsForm({ mode, returnUrl }: { mode: PortalAuthMo
         body: JSON.stringify({ operation: mode, email: String(form.get("email") ?? "").trim(), password,
           ...(registering ? { fullName: String(form.get("fullName") ?? "").trim(), confirmPassword } : {}) }),
       });
-      window.location.replace(portalAccountPath(returnUrl));
+      window.location.replace(portalDestination(returnUrl));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Chưa thể đăng nhập. Vui lòng thử lại.");
       setBusy(false);

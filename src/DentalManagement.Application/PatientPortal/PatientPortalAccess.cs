@@ -65,6 +65,7 @@ public sealed class PatientPortalAccess(
         var hash = Hash(secret);
         var now = clock.UtcNow;
         var account = await accounts.FindSessionAsync(hash, now, ct);
+        if (account is not null && !SupportsAccount(account)) return null;
         var identity = account is null
             ? await access.FindSessionAsync(hash, now, ct)
             : await access.FindLinkedAccountAsync(account, ct);
@@ -81,20 +82,23 @@ public sealed class PatientPortalAccess(
 
     public async Task<string> CreateExternalChallengeAsync(PatientIdentityProvider provider, CancellationToken ct)
     {
+        if (provider != PatientIdentityProvider.Google) throw new ArgumentOutOfRangeException(nameof(provider));
         var nonce = NewSecret();
-        await access.StoreGoogleChallengeAsync(ChallengeHash(provider, nonce), clock.UtcNow.AddMinutes(5), ct);
+        await access.StoreGoogleChallengeAsync(Hash(nonce), clock.UtcNow.AddMinutes(5), ct);
         return nonce;
     }
 
     public Task<bool> ConsumeExternalChallengeAsync(PatientIdentityProvider provider, string? nonce, CancellationToken ct) =>
-        Normalize(nonce) is { } secret
-            ? access.ConsumeGoogleChallengeAsync(ChallengeHash(provider, secret), clock.UtcNow, ct)
+        provider == PatientIdentityProvider.Google && Normalize(nonce) is { } secret
+            ? access.ConsumeGoogleChallengeAsync(Hash(secret), clock.UtcNow, ct)
             : Task.FromResult(false);
 
-    public async Task<PatientAccountIdentity?> AuthenticateAccountAsync(string? token, CancellationToken ct) =>
-        Normalize(token) is { } secret
-            ? await accounts.FindSessionAsync(Hash(secret), clock.UtcNow, ct)
-            : null;
+    public async Task<PatientAccountIdentity?> AuthenticateAccountAsync(string? token, CancellationToken ct)
+    {
+        if (Normalize(token) is not { } secret) return null;
+        var account = await accounts.FindSessionAsync(Hash(secret), clock.UtcNow, ct);
+        return account is not null && SupportsAccount(account) ? account : null;
+    }
 
     public async Task<bool> HasLinkedRecordAsync(PatientAccountIdentity account, CancellationToken ct) =>
         await access.FindLinkedAccountAsync(account, ct) is { } identity && await IsEnabledAsync(identity, ct);
@@ -150,7 +154,8 @@ public sealed class PatientPortalAccess(
     public async Task<PortalSession?> StartAccountSessionAsync(PatientIdentityProvider provider, string subject,
         bool register, CancellationToken ct)
     {
-        var subjectHash = provider == PatientIdentityProvider.Google ? GoogleHash(subject) : Hash("microsoft:" + subject);
+        if (provider is not (PatientIdentityProvider.Google or PatientIdentityProvider.Email)) return null;
+        var subjectHash = provider == PatientIdentityProvider.Google ? GoogleHash(subject) : Hash("email:" + subject);
         var account = new PatientAccountIdentity(provider, subjectHash);
         // Accounts linked with Google before self-registration can sign in without registering again.
         var create = register || (provider == PatientIdentityProvider.Google && await HasLinkedRecordAsync(account, ct));
@@ -167,8 +172,8 @@ public sealed class PatientPortalAccess(
     internal static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     internal static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string GoogleHash(string subject) => Hash("google:" + subject);
-    private static string ChallengeHash(PatientIdentityProvider provider, string nonce) =>
-        provider == PatientIdentityProvider.Google ? Hash(nonce) : Hash("microsoft:" + nonce);
+    private static bool SupportsAccount(PatientAccountIdentity account) =>
+        account.Provider is PatientIdentityProvider.Google or PatientIdentityProvider.Email;
 
     internal static string? Normalize(string? code)
     {

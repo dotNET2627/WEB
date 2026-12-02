@@ -29,8 +29,6 @@ services:
       context: ./frontend
     environment:
       PORTAL_API_BASE_URL: http://api:8080
-      PATIENT_MICROSOFT_CLIENT_ID: ${PATIENT_MICROSOFT_CLIENT_ID:-}
-      PATIENT_MICROSOFT_CLIENT_SECRET: ${PATIENT_MICROSOFT_CLIENT_SECRET:-}
       PORTAL_ORIGIN: https://${DENTAL_PUBLIC_HOST:?DENTAL_PUBLIC_HOST is required for production}
     depends_on:
       api:

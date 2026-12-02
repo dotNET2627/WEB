@@ -1,17 +1,21 @@
 ﻿import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-async function providerConfig(page: Page, google: boolean, microsoft: boolean) {
-  await page.route("**/api/portal/google", (route) => route.fulfill({ json: { enabled: google } }));
-  await page.route("**/api/portal/microsoft", (route) => route.fulfill({ json: { enabled: microsoft } }));
+async function googleUnavailable(page: Page) {
+  await page.route("**/api/portal/google", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { enabled: false } })
+    : route.fulfill({ status: 503, json: { detail: "Phương thức đăng nhập này chưa được cấu hình." } }));
+  await page.route("https://accounts.google.com/gsi/client", (route) => route.fulfill({
+    contentType: "application/javascript", body: "window.google = { accounts: { id: {} } };",
+  }));
 }
 
 test("Hiển thị đăng ký và đăng nhập riêng cho bệnh nhân", async ({ page }) => {
-  await providerConfig(page, false, false);
+  await googleUnavailable(page);
   await page.goto("/portal/login");
   await expect(page.getByRole("heading", { name: "Đăng nhập sổ khám" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Đăng nhập bằng Google" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Đăng nhập bằng Microsoft" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Microsoft/ })).toHaveCount(0);
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Mật khẩu", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /nhân viên|quản trị/i })).toHaveCount(0);
@@ -20,6 +24,7 @@ test("Hiển thị đăng ký và đăng nhập riêng cho bệnh nhân", async 
   await page.getByRole("link", { name: "Đăng ký tài khoản", exact: true }).click();
   await expect(page).toHaveURL(/\/portal\/register$/);
   await expect(page.getByRole("heading", { name: "Đăng ký tài khoản" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Microsoft/ })).toHaveCount(0);
   await expect(page.getByText(/liên kết hồ sơ bằng mã do phòng khám cấp/i)).toBeVisible();
   await expect(page.getByRole("link", { name: "Đăng nhập", exact: true })).toHaveAttribute("href", "/portal/login");
 });
@@ -36,6 +41,9 @@ for (const mode of ["register", "login"] as const) {
           initialize(options) { complete = options.callback; },
           renderButton(parent, options) {
             const button = document.createElement("button");
+            button.setAttribute("role", "button");
+            button.style.width = options.width + "px";
+            button.style.height = "40px";
             button.textContent = options.text;
             button.addEventListener("click", () => complete({ credential: "mock.google.proof" }));
             parent.append(button);
@@ -51,20 +59,30 @@ for (const mode of ["register", "login"] as const) {
       expect(proof.credential).toBe("mock.google.proof");
       return route.fulfill({ status: 204 });
     });
-    await page.route("**/api/portal/microsoft", (route) => route.fulfill({ json: { enabled: true } }));
-    await page.route(/\/portal\/account(?:\?.*)?$/, (route) => route.fulfill({
-      contentType: "text/html", body: "<title>Kiểm tra chuyển hướng tài khoản</title>",
+    await page.route(/\/portal\/booking(?:\?.*)?$/, (route) => route.fulfill({
+      contentType: "text/html", body: "<title>Kiểm tra chuyển hướng đặt lịch</title>",
     }));
     await page.goto(`/portal/${mode}?returnUrl=%2Fportal%2Fbooking`);
-    await expect(page.getByRole("button", { name: mode === "register" ? "Đăng ký bằng Microsoft" : "Đăng nhập bằng Microsoft" })).toBeVisible();
-    await page.getByRole("button", { name: mode === "register" ? "signup_with" : "signin_with" }).click();
-    await expect(page).toHaveURL(/\/portal\/account\?returnUrl=%2Fportal%2Fbooking$/);
+    const googleButton = page.getByRole("button", { name: mode === "register" ? "signup_with" : "signin_with" });
+    for (const width of [1280, 360, 820]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(async () => {
+        const googleSize = await googleButton.boundingBox();
+        const containerSize = await page.locator(".google-provider-button").boundingBox();
+        return googleSize && containerSize
+          ? Math.max(Math.abs(googleSize.width - Math.min(400, containerSize.width)), Math.abs(googleSize.height - 44))
+          : 999;
+      }).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await googleButton.click();
+    await expect(page).toHaveURL(/\/portal\/booking$/);
     expect(operation).toBe(mode === "register" ? "register" : "session");
   });
 }
 
 test("Giữ đích đặt lịch và bảo vệ hồ sơ khi chưa có phiên", async ({ page, request }) => {
-  await providerConfig(page, false, false);
+  await googleUnavailable(page);
   await page.goto("/portal/booking");
   await expect(page).toHaveURL(/\/portal\/login\?returnUrl=%2Fportal%2Fbooking$/);
   await page.getByRole("link", { name: "Đăng ký tài khoản" }).click();
@@ -82,22 +100,19 @@ test("Đọc mã mời từ liên kết và từ chối yêu cầu từ origin k
   for (const [path, data] of [
     ["/api/portal/session", { code, linkAccount: true }],
     ["/api/portal/google", { operation: "register", credential: "mock.google.proof" }],
-    ["/api/portal/microsoft", { mode: "register" }],
   ] as const) {
     const attempt = await request.post(path, { headers: { Origin: "https://other.example.test" }, data });
     expect(attempt.status()).toBe(403);
   }
-  const callback = await request.get("/api/portal/microsoft/callback?state=unknown&code=unused", { maxRedirects: 0 });
-  expect(callback.status()).toBe(303);
-  expect(callback.headers().location).toMatch(/\/portal\/login\?error=microsoft_failed$/);
-  expect(callback.headers()["set-cookie"]).toBeUndefined();
+  expect((await request.get("/api/portal/microsoft")).status()).toBe(404);
+  expect((await request.get("/api/portal/microsoft/callback?state=unknown&code=unused")).status()).toBe(404);
 });
 
 test("Kiểm tra khả năng tiếp cận trang tài khoản trên mobile", async ({ page }) => {
-  await providerConfig(page, false, true);
+  await googleUnavailable(page);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/portal/register");
-  await expect(page.getByRole("button", { name: "Đăng ký bằng Microsoft" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng ký bằng Google" })).toBeVisible();
   const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(scan.violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
@@ -105,8 +120,9 @@ test("Kiểm tra khả năng tiếp cận trang tài khoản trên mobile", asyn
 
 
 test("Đăng ký và đăng nhập bằng email gửi đúng dữ liệu và giữ đích đặt lịch", async ({ page }) => {
-  await providerConfig(page, false, false);
-  await page.route(/\/portal\/account(?:\?.*)?$/, route => route.fulfill({ contentType: "text/html", body: "<title>Account</title>" }));
+  await googleUnavailable(page);
+  await page.route(/\/portal\/booking(?:\?.*)?$/, route => route.fulfill({ contentType: "text/html", body: "<title>Booking</title>" }));
+  await page.route(/\/portal\/dashboard(?:\?.*)?$/, route => route.fulfill({ contentType: "text/html", body: "<title>Dashboard</title>" }));
   let operation = "";
   await page.route("**/api/portal/email", route => {
     const body = route.request().postDataJSON();
@@ -128,7 +144,7 @@ test("Đăng ký và đăng nhập bằng email gửi đúng dữ liệu và gi�
   await expect(page.locator("#patient-form-error")).toContainText("Mật khẩu xác nhận chưa khớp.");
   await page.getByLabel("Xác nhận mật khẩu").fill("sample-password");
   await page.getByRole("button", { name: "Đăng ký tài khoản", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal\/account\?returnUrl=%2Fportal%2Fbooking$/);
+  await expect(page).toHaveURL(/\/portal\/booking$/);
   expect(operation).toBe("register");
 
   await page.goto("/portal/login");
@@ -137,18 +153,21 @@ test("Đăng ký và đăng nhập bằng email gửi đúng dữ liệu và gi�
   await page.getByRole("button", { name: "Hiện mật khẩu" }).click();
   await expect(page.getByLabel("Mật khẩu", { exact: true })).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page).toHaveURL(/\/portal\/account$/);
+  await expect(page).toHaveURL(/\/portal\/dashboard$/);
   expect(operation).toBe("login");
 });
 
 test("Biểu tượng OAuth luôn hiển thị và báo rõ khi chưa cấu hình", async ({ page, request }) => {
-  await providerConfig(page, false, false);
+  await googleUnavailable(page);
   await page.goto("/portal/register");
   const google = page.getByRole("button", { name: "Đăng ký bằng Google" });
   await expect(google.locator("img")).toHaveJSProperty("complete", true);
-  await expect(google).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Đăng ký bằng Microsoft" })).toBeDisabled();
-  await expect(page.locator("#portal-provider-note")).toContainText("Google và Microsoft tạm thời chưa dùng được");
+  await expect(google).toBeEnabled();
+  await expect(page.getByRole("alert").filter({ hasText: "Phương thức đăng nhập này chưa được cấu hình." })).toBeVisible();
+  const retry = page.waitForRequest((request) => request.url().endsWith("/api/portal/google") && request.method() === "POST");
+  await google.click();
+  expect((await retry).postDataJSON().operation).toBe("challenge");
+  await expect(google).toBeEnabled();
   expect((await request.post("/api/portal/email", {
     headers: { Origin: "https://other.example.test" },
     data: { operation: "login", email: "a@example.test", password: "sample-password" },
