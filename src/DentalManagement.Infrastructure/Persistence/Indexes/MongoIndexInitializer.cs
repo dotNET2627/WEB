@@ -148,6 +148,19 @@ public sealed class MongoIndexInitializer
                 Builders<PatientAccountDocument>.IndexKeys.Ascending(doc => doc.SessionHash),
                 new CreateIndexOptions { Name = "ix_portal_account_session_hash" }), cancellationToken: cancellationToken);
 
+        await _context.PatientAccountLinks.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<PatientAccountLinkDocument>(Builders<PatientAccountLinkDocument>.IndexKeys
+                        .Ascending(doc => doc.AccountSubjectHash).Ascending(doc => doc.PatientId),
+                    new CreateIndexOptions { Unique = true, Name = "uq_portal_account_link" }),
+                new CreateIndexModel<PatientAccountLinkDocument>(Builders<PatientAccountLinkDocument>.IndexKeys
+                        .Ascending(doc => doc.PatientId).Ascending(doc => doc.ClinicId),
+                    new CreateIndexOptions { Name = "ix_portal_account_link_patient" }),
+                new CreateIndexModel<PatientAccountLinkDocument>(Builders<PatientAccountLinkDocument>.IndexKeys
+                        .Ascending(doc => doc.AccountSubjectHash).Ascending(doc => doc.CreatedAt),
+                    new CreateIndexOptions { Name = "ix_portal_account_link_account" })
+            ], cancellationToken: cancellationToken);
+
         await _context.PatientPortalGoogleChallenges.Indexes.CreateOneAsync(
             new CreateIndexModel<PatientPortalGoogleChallengeDocument>(
                 Builders<PatientPortalGoogleChallengeDocument>.IndexKeys.Ascending(doc => doc.ExpiresAt),

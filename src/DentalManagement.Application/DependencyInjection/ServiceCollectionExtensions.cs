@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DentalManagement.Application.Reports.OperationsOverview>();
         services.AddScoped<DentalManagement.Application.Invoices.Refunds.RecordRefundService>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PatientPortalAccess>();
+        services.AddScoped<DentalManagement.Application.PatientPortal.PortalProfileResolver>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PatientCredentials>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PatientOtp>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PatientPortalService>();

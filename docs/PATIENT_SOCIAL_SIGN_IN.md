@@ -11,7 +11,7 @@ Bệnh nhân mở `/portal/register` để tạo tài khoản bằng **email và
 
 Liên kết nằm trong `patientPortalAccess` và được xác định theo hồ sơ, chi nhánh và tài khoản đã xác thực. API kiểm tra quyền này trước khi trả lịch hẹn hay toa thuốc. Nhân viên có thể thu hồi liên kết từ màn hình quyền truy cập. Bệnh nhân vẫn đăng nhập được vào tài khoản và cần mã mới để mở hồ sơ.
 
-Người đã liên kết Google trước đây có thể đăng nhập lại bằng cùng tài khoản Google. Mã kích hoạt cũ vẫn mở được tại `/portal/activate`. Khu vực nhân viên và quản trị dùng tài khoản nội bộ như hiện tại. Mỗi liên kết hồ sơ hỗ trợ một tài khoản email hoặc Google. Khi đổi nhà cung cấp, dùng mã mới do phòng khám cấp cho tài khoản mới.
+Người đã liên kết Google trước đây có thể đăng nhập lại bằng cùng tài khoản Google. Mã kích hoạt cũ vẫn mở được tại `/portal/activate`. Khu vực nhân viên và quản trị dùng tài khoản nội bộ như hiện tại. Một tài khoản email hoặc Google có thể liên kết nhiều hồ sơ ở nhiều chi nhánh; API xác định hồ sơ qua header `X-Patient-Id` và trả `409 portal.profile_required` khi tài khoản có nhiều hồ sơ mà chưa chọn. Giao diện chọn hồ sơ sẽ được bổ sung ở giai đoạn tiếp theo.
 
 ## Cấu hình local
 

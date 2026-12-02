@@ -48,6 +48,94 @@ public sealed class PatientAccountAccessTests
     }
 
     [Fact]
+    public async Task AccountCanManageProfilesAtDifferentClinicsAndMustSelectOne()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var session = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "multi@example.com", true, ct));
+
+        var first = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, first.Code, null, ct));
+
+        var secondClinic = world.AddPatient("Chi nhánh hai");
+        var second = (await service.IssueAsync(secondClinic, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, second.Code, null, ct));
+
+        var ambiguous = await service.ResolveAsync(session.Token, null, ct);
+        Assert.Equal(PortalAccessStatus.ProfileRequired, ambiguous.Status);
+        Assert.Equal(2, ambiguous.Profiles!.Count);
+
+        var selectedFirst = await service.ResolveAsync(session.Token, world.PatientIdentity.PatientId, ct);
+        Assert.Equal(PortalAccessStatus.Authenticated, selectedFirst.Status);
+        Assert.Equal(world.PatientIdentity, selectedFirst.Identity);
+
+        var selectedSecond = await service.ResolveAsync(session.Token, secondClinic.PatientId, ct);
+        Assert.Equal(PortalAccessStatus.Authenticated, selectedSecond.Status);
+        Assert.Equal(secondClinic, selectedSecond.Identity);
+
+        Assert.Equal(PortalAccessStatus.ProfileNotFound,
+            (await service.ResolveAsync(session.Token, Guid.NewGuid(), ct)).Status);
+    }
+
+    [Fact]
+    public async Task IssuingANewInvitationKeepsExistingLinks()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var session = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "keep@example.com", true, ct));
+        var invitation = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, invitation.Code, null, ct));
+
+        Assert.True((await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.Equal(world.PatientIdentity, await service.AuthenticateAsync(session.Token, ct));
+    }
+
+    [Fact]
+    public async Task RevokingOneProfileKeepsOtherLinks()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var session = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "revoke@example.com", true, ct));
+        var first = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        var secondClinic = world.AddPatient("Chi nhánh hai");
+        var second = (await service.IssueAsync(secondClinic, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, first.Code, null, ct));
+        Assert.True(await service.LinkAccountAsync(session.Token, second.Code, null, ct));
+
+        await service.RevokeAsync(world.PatientIdentity, Guid.NewGuid(), null, ct);
+
+        Assert.Equal(PortalAccessStatus.Authenticated, (await service.ResolveAsync(session.Token, null, ct)).Status);
+        Assert.Equal(secondClinic, await service.AuthenticateAsync(session.Token, ct));
+    }
+
+    [Fact]
+    public async Task TwoAccountsCanManageTheSameProfile()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var first = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "parent-a@example.com", true, ct));
+        var second = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "parent-b@example.com", true, ct));
+
+        var firstInvite = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(first.Token, firstInvite.Code, null, ct));
+
+        var secondInvite = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(second.Token, secondInvite.Code, null, ct));
+
+        Assert.Equal(world.PatientIdentity, await service.AuthenticateAsync(first.Token, ct));
+        Assert.Equal(world.PatientIdentity, await service.AuthenticateAsync(second.Token, ct));
+    }
+
+    [Fact]
     public async Task LegacyGoogleLinkWorksWhileRetiredProviderCannotSignInOrUseOldSessions()
     {
         var ct = CancellationToken.None;
@@ -71,11 +159,13 @@ public sealed class PatientAccountAccessTests
     }
 
     private sealed class PortalFixture : IPatientAccountRepository, IPatientPortalAccessRepository,
-        IClinicRepository, IAuditRepository, IClock, ITransactionRunner
+        IPatientAccountLinkRepository, IClinicRepository, IAuditRepository, IClock, ITransactionRunner
     {
-        private readonly Clinic _clinic = new(Guid.NewGuid(), "Clinic test", "Address test");
+        private readonly Dictionary<Guid, Clinic> _clinics = [];
+        private readonly FakePatientRepository _patients = new();
         private readonly Dictionary<PatientAccountIdentity, (string Hash, DateTimeOffset Expiry)> _sessions = [];
         private readonly Dictionary<string, (PatientPortalIdentity Identity, DateTimeOffset Expiry)> _invites = [];
+        private readonly Dictionary<(string Hash, Guid PatientId), PatientAccountLink> _accountLinks = [];
         public Dictionary<PatientAccountIdentity, PatientPortalIdentity> Links { get; } = [];
         public PatientPortalIdentity PatientIdentity { get; }
         public PatientPortalAccess Service { get; }
@@ -83,10 +173,18 @@ public sealed class PatientAccountAccessTests
 
         public PortalFixture()
         {
-            PatientIdentity = new(Guid.NewGuid(), _clinic.Id);
-            var patients = new FakePatientRepository();
-            patients.Patients.Add(new Patient(PatientIdentity.PatientId, PatientIdentity.ClinicId, "Patient test"));
-            Service = new(this, patients, this, this, this, this, this);
+            PatientIdentity = AddPatient("Clinic test");
+            var resolver = new PortalProfileResolver(this, this, this, _patients, this, this);
+            Service = new(this, this, resolver, _patients, this, this, this, this, this);
+        }
+
+        public PatientPortalIdentity AddPatient(string clinicName)
+        {
+            var clinic = new Clinic(Guid.NewGuid(), clinicName, "Address test");
+            _clinics[clinic.Id] = clinic;
+            var identity = new PatientPortalIdentity(Guid.NewGuid(), clinic.Id);
+            _patients.Patients.Add(new Patient(identity.PatientId, identity.ClinicId, "Patient " + clinicName));
+            return identity;
         }
 
         public Task<bool> StartSessionAsync(PatientAccountIdentity account, string sessionHash, DateTimeOffset expiresAt,
@@ -119,14 +217,12 @@ public sealed class PatientAccountAccessTests
         public Task<PatientPortalIdentity?> FindInvitationAsync(string hash, DateTimeOffset now, CancellationToken ct) =>
             Task.FromResult(_invites.TryGetValue(hash, out var invite) && invite.Expiry > now ? invite.Identity : null);
 
-        public Task<bool> RedeemForAccountAsync(PatientPortalIdentity identity, string hash, PatientAccountIdentity account,
-            DateTimeOffset now, CancellationToken ct)
+        public Task<PatientPortalIdentity?> RedeemInvitationAsync(string hash, DateTimeOffset now, CancellationToken ct)
         {
-            if (Links.ContainsKey(account) || Links.ContainsValue(identity) || !_invites.Remove(hash))
-                return Task.FromResult(false);
-
-            Links.Add(account, identity);
-            return Task.FromResult(true);
+            if (!_invites.TryGetValue(hash, out var invite) || invite.Expiry <= now)
+                return Task.FromResult<PatientPortalIdentity?>(null);
+            _invites.Remove(hash);
+            return Task.FromResult<PatientPortalIdentity?>(invite.Identity);
         }
 
         public Task RevokeAsync(PatientPortalIdentity identity, CancellationToken ct)
@@ -136,10 +232,47 @@ public sealed class PatientAccountAccessTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<PatientAccountLink>> GetByAccountAsync(string hash, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PatientAccountLink>>(_accountLinks.Values
+                .Where(link => link.AccountSubjectHash == hash).ToArray());
+
+        public Task<IReadOnlyList<PatientAccountLink>> GetByPatientAsync(Guid clinicId, Guid patientId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PatientAccountLink>>(_accountLinks.Values
+                .Where(link => link.ClinicId == clinicId && link.PatientId == patientId).ToArray());
+
+        public Task<PatientAccountLink?> FindAsync(string hash, Guid patientId, CancellationToken ct) =>
+            Task.FromResult(_accountLinks.GetValueOrDefault((hash, patientId)));
+
+        public Task CreateAsync(PatientAccountLink link, CancellationToken ct)
+        {
+            if (!_accountLinks.TryAdd((link.AccountSubjectHash, link.PatientId), link))
+                throw new DuplicateIdentityException(new InvalidOperationException("Duplicate link."));
+            return Task.CompletedTask;
+        }
+
+        public Task TouchAsync(string hash, Guid patientId, DateTimeOffset now, CancellationToken ct)
+        {
+            if (_accountLinks.TryGetValue((hash, patientId), out var link))
+                _accountLinks[(hash, patientId)] = link with { LastUsedAt = now };
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> DeleteAsync(string hash, Guid patientId, CancellationToken ct) =>
+            Task.FromResult(_accountLinks.Remove((hash, patientId)));
+
+        public Task DeleteByPatientAsync(Guid clinicId, Guid patientId, CancellationToken ct)
+        {
+            foreach (var key in _accountLinks
+                         .Where(pair => pair.Value.ClinicId == clinicId && pair.Value.PatientId == patientId)
+                         .Select(pair => pair.Key).ToArray())
+                _accountLinks.Remove(key);
+            return Task.CompletedTask;
+        }
+
         Task<PatientPortalIdentity?> IPatientPortalAccessRepository.FindSessionAsync(string hash, DateTimeOffset now, CancellationToken ct) =>
             Task.FromResult<PatientPortalIdentity?>(null);
 
-        public Task<Clinic?> GetByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(id == _clinic.Id ? _clinic : null);
+        public Task<Clinic?> GetByIdAsync(Guid id, CancellationToken ct) => Task.FromResult(_clinics.GetValueOrDefault(id));
         public Task AppendAsync(AuditEntry entry, CancellationToken ct) => Task.CompletedTask;
         public Task ExecuteAsync(Func<CancellationToken, Task> action, CancellationToken ct) => action(ct);
         public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct) => action(ct);
@@ -147,7 +280,6 @@ public sealed class PatientAccountAccessTests
         public Task<PatientPortalAccessState?> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct) => throw new NotSupportedException();
         public Task<PatientPortalIdentity?> RedeemAsync(string hash, DateTimeOffset now, string session, DateTimeOffset expires,
             DateTimeOffset? google, DateTimeOffset? otp, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> LinkGoogleAsync(PatientPortalIdentity identity, string hash, string subject, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
         public Task StoreGoogleChallengeAsync(string hash, DateTimeOffset expires, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> ConsumeGoogleChallengeAsync(string hash, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
         public Task<PatientPortalIdentity?> FindOtpCandidateAsync(string hash, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();

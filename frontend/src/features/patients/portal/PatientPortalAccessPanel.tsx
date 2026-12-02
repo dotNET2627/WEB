@@ -44,7 +44,7 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
         const next = await apiClient.post<Invitation, never>(endpoint + "/invite");
         setInvite(next);
         setLink(`${window.location.origin}/portal/activate#code=${encodeURIComponent(next.code)}`);
-        setAccess({ ...empty, inviteExpiresAt: next.expiresAt });
+        setAccess((current) => current ? { ...current, inviteExpiresAt: next.expiresAt } : { ...empty, inviteExpiresAt: next.expiresAt });
       } else if (confirm === "revoke") {
         await apiClient.delete(endpoint);
         setInvite(undefined);
@@ -133,7 +133,7 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
       <ConfirmDialog isOpen={confirm !== null} isLoading={busy} onClose={() => setConfirm(null)} onConfirm={changeAccess}
         title={issuance ? "Cấp mã kích hoạt" : "Thu hồi quyền truy cập"} isDestructive={!issuance}
         description={issuance
-          ? "Xác nhận bạn đã kiểm tra danh tính của người nhận. Cấp mã mới sẽ vô hiệu hóa mã, phiên và các liên kết đăng nhập trước đó."
+          ? "Xác nhận bạn đã kiểm tra danh tính của người nhận. Cấp mã mới chỉ thay mã kích hoạt, không ảnh hưởng liên kết đăng nhập hiện có."
           : "Mã kích hoạt, phiên và các liên kết đăng nhập hiện tại sẽ mất hiệu lực ngay."}
         confirmLabel={issuance ? "Đã xác minh, cấp mã" : "Thu hồi"} />
     </section>

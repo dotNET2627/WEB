@@ -11,15 +11,26 @@ public sealed record PortalInvitation(string Code, DateTimeOffset ExpiresAt);
 public sealed record PortalSession(string Token, DateTimeOffset ExpiresAt);
 
 public sealed class PatientPortalAccess(
-    IPatientPortalAccessRepository access, IPatientRepository patients, IClinicRepository clinics,
-    IAuditRepository audit, ITransactionRunner transactions, IClock clock, IPatientAccountRepository accounts)
+    IPatientPortalAccessRepository access, IPatientAccountLinkRepository links, PortalProfileResolver profiles,
+    IPatientRepository patients, IClinicRepository clinics, IAuditRepository audit, ITransactionRunner transactions,
+    IClock clock, IPatientAccountRepository accounts)
 {
     public async Task<Result<PatientPortalAccessState>> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct)
     {
         if (await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct) is null)
             return Result<PatientPortalAccessState>.Failure("patient.not_found", "Không tìm thấy hồ sơ bệnh nhân.");
-        var state = await access.GetStateAsync(identity, ct);
-        return Result<PatientPortalAccessState>.Success(state ?? new(null, null));
+        var state = await access.GetStateAsync(identity, ct) ?? new(null, null);
+        var linked = (await links.GetByPatientAsync(identity.ClinicId, identity.PatientId, ct))
+            .Select(link => new PatientPortalLinkedAccount(link.Provider, link.Relationship, link.CreatedAt,
+                link.VerifiedAt, link.LastUsedAt))
+            .ToArray();
+        return Result<PatientPortalAccessState>.Success(state with
+        {
+            GoogleLinked = state.GoogleLinked || linked.Any(account => account.Provider == PatientIdentityProvider.Google),
+            MicrosoftLinked = state.MicrosoftLinked || linked.Any(account => account.Provider == PatientIdentityProvider.Microsoft),
+            EmailLinked = state.EmailLinked || linked.Any(account => account.Provider == PatientIdentityProvider.Email),
+            Accounts = linked
+        });
     }
 
     public Task<Result<PortalInvitation>> IssueAsync(PatientPortalIdentity identity, Guid staffId, string? ip, CancellationToken ct) =>
@@ -43,6 +54,7 @@ public sealed class PatientPortalAccess(
                 return Result.Failure("patient.not_found", "Không tìm thấy hồ sơ bệnh nhân.");
 
             await access.RevokeAsync(identity, token);
+            await links.DeleteByPatientAsync(identity.ClinicId, identity.PatientId, token);
             await audit.AppendAsync(new(Guid.NewGuid(), clock.UtcNow, staffId, ip, "portal.revoke", "patient",
                 identity.PatientId, null, null, null, identity.ClinicId), token);
             return Result.Success();
@@ -59,18 +71,22 @@ public sealed class PatientPortalAccess(
         return null;
     }
 
-    public async Task<PatientPortalIdentity?> AuthenticateAsync(string? token, CancellationToken ct)
+    public async Task<PortalAccessResult> ResolveAsync(string? token, Guid? patientId, CancellationToken ct) =>
+        await profiles.ResolveAsync(token, patientId, ct);
+
+    public async Task<PortalAccessResult> SelectAsync(string? token, Guid patientId, CancellationToken ct)
     {
-        if (Normalize(token) is not { } secret) return null;
-        var hash = Hash(secret);
-        var now = clock.UtcNow;
-        var account = await accounts.FindSessionAsync(hash, now, ct);
-        if (account is not null && !SupportsAccount(account)) return null;
-        var identity = account is null
-            ? await access.FindSessionAsync(hash, now, ct)
-            : await access.FindLinkedAccountAsync(account, ct);
-        return identity is not null && await IsEnabledAsync(identity, ct) ? identity : null;
+        var resolved = await profiles.ResolveAsync(token, patientId, ct);
+        if (resolved.Status != PortalAccessStatus.Authenticated) return resolved;
+        if (await AuthenticateAccountAsync(token, ct) is { } account)
+            await transactions.ExecuteAsync(async transactionToken =>
+                await links.TouchAsync(account.SubjectHash, patientId, clock.UtcNow, transactionToken), ct);
+        return resolved;
     }
+
+    public async Task<PatientPortalIdentity?> AuthenticateAsync(string? token, CancellationToken ct) =>
+        await profiles.ResolveAsync(token, null, ct) is { Status: PortalAccessStatus.Authenticated, Identity: { } identity }
+            ? identity : null;
 
     public async Task LogoutAsync(string? token, CancellationToken ct)
     {
@@ -101,7 +117,8 @@ public sealed class PatientPortalAccess(
     }
 
     public async Task<bool> HasLinkedRecordAsync(PatientAccountIdentity account, CancellationToken ct) =>
-        await access.FindLinkedAccountAsync(account, ct) is { } identity && await IsEnabledAsync(identity, ct);
+        (await profiles.ResolveAccountAsync(account, null, ct)).Status is
+            PortalAccessStatus.Authenticated or PortalAccessStatus.ProfileRequired;
 
     public async Task<bool> LinkAccountAsync(string? sessionToken, string? code, string? ip, CancellationToken ct)
     {
@@ -114,9 +131,16 @@ public sealed class PatientPortalAccess(
                 var now = clock.UtcNow;
                 var account = await AuthenticateAccountAsync(sessionToken, token);
                 if (account is null || await access.FindInvitationAsync(inviteHash, now, token) is not { } identity ||
-                    !await IsEnabledAsync(identity, token) ||
-                    !await access.RedeemForAccountAsync(identity, inviteHash, account, now, token))
+                    !await IsEnabledAsync(identity, token))
                     return false;
+
+                if (await links.FindAsync(account.SubjectHash, identity.PatientId, token) is not null)
+                    return await access.RedeemInvitationAsync(inviteHash, now, token) is not null;
+
+                if (await access.RedeemInvitationAsync(inviteHash, now, token) is null) return false;
+                await links.CreateAsync(new PatientAccountLink(Guid.NewGuid(), account.SubjectHash, account.Provider,
+                    identity.PatientId, identity.ClinicId, PortalProfileRelationship.Self, null, null, now, null,
+                    now, null, null), token);
                 await audit.AppendAsync(new(Guid.NewGuid(), now, Guid.Empty, ip, "portal.account_link", "patient",
                     identity.PatientId, null, null, null, identity.ClinicId), token);
                 return true;
@@ -128,9 +152,10 @@ public sealed class PatientPortalAccess(
         }
     }
 
-    public async Task<bool> LinkGoogleAsync(string? token, string subject, string? ip, CancellationToken ct)
+    public async Task<bool> LinkGoogleAsync(string? token, string subject, Guid? patientId, string? ip, CancellationToken ct)
     {
-        if (Normalize(token) is not { } secret || await AuthenticateAsync(token, ct) is not { } identity)
+        if (await profiles.ResolveAsync(token, patientId, ct) is not
+            { Status: PortalAccessStatus.Authenticated, Identity: { } identity })
             return false;
 
         try
@@ -138,8 +163,12 @@ public sealed class PatientPortalAccess(
             return await transactions.ExecuteAsync(async cancellationToken =>
             {
                 var now = clock.UtcNow;
-                if (!await access.LinkGoogleAsync(identity, Hash(secret), GoogleHash(subject), now, cancellationToken))
-                    return false;
+                if (!await IsEnabledAsync(identity, cancellationToken)) return false;
+                var subjectHash = GoogleHash(subject);
+                if (await links.FindAsync(subjectHash, identity.PatientId, cancellationToken) is null)
+                    await links.CreateAsync(new PatientAccountLink(Guid.NewGuid(), subjectHash,
+                        PatientIdentityProvider.Google, identity.PatientId, identity.ClinicId,
+                        PortalProfileRelationship.Self, null, null, now, null, now, null, null), cancellationToken);
                 await audit.AppendAsync(new(Guid.NewGuid(), now, Guid.Empty, ip, "portal.google_link", "patient",
                     identity.PatientId, null, null, null, identity.ClinicId), cancellationToken);
                 return true;
@@ -147,7 +176,7 @@ public sealed class PatientPortalAccess(
         }
         catch (DuplicateIdentityException)
         {
-            return false;
+            return true;
         }
     }
 

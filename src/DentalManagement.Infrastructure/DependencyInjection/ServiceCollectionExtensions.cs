@@ -3,6 +3,7 @@ using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Infrastructure.Caching;
 using DentalManagement.Infrastructure.Persistence;
 using DentalManagement.Infrastructure.Persistence.Indexes;
+using DentalManagement.Infrastructure.Persistence.Migrations;
 using DentalManagement.Infrastructure.Persistence.Repositories;
 using DentalManagement.Infrastructure.Storage;
 using DentalManagement.Infrastructure.Transactions;
@@ -34,6 +35,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MongoSessionAccessor>();
         services.AddSingleton<MongoIndexInitializer>();
         services.AddHostedService<MongoIndexInitializerHostedService>();
+        services.AddSingleton<PortalAccountLinkBackfill>();
+        services.AddHostedService<MongoDataMigrationHostedService>();
 
         // Redis – IDistributedCache (used for output cache and token blacklist)
         services.AddOptions<RedisOptions>()
@@ -68,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStockDocumentRepository, MongoStockDocumentRepository>();
         services.AddScoped<ISupplierRepository, MongoSupplierRepository>();
         services.AddScoped<IPatientPortalAccessRepository, MongoPatientPortalAccessRepository>();
+        services.AddScoped<IPatientAccountLinkRepository, MongoPatientAccountLinkRepository>();
         services.AddScoped<IPatientAccountRepository, MongoPatientAccountRepository>();
         services.AddScoped<IPatientCredentialRepository, MongoPatientAccountRepository>();
         services.AddScoped<IPatientOtpRepository, MongoPatientOtpRepository>();

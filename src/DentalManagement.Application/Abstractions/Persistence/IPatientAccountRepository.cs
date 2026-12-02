@@ -1,8 +1,10 @@
-﻿
+﻿using System.Text.Json.Serialization;
+
 namespace DentalManagement.Application.Abstractions.Persistence;
 
 // Keep persisted provider values stable so existing MongoDB documents remain readable.
 // Microsoft is retained for legacy data only; its sign-in and sessions are disabled.
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum PatientIdentityProvider { Google = 0, Microsoft = 1, Email = 2 }
 
 public sealed record PatientAccountIdentity(PatientIdentityProvider Provider, string SubjectHash);

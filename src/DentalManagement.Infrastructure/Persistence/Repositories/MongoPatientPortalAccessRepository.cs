@@ -18,13 +18,9 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
     }
 
     public Task IssueAsync(PatientPortalIdentity identity, string inviteHash, DateTimeOffset expiresAt, CancellationToken ct) =>
-        database.PatientPortalAccess.ReplaceOneAsync(Session(), ForPatient(identity), new PatientPortalAccessDocument
-        {
-            PatientId = identity.PatientId,
-            ClinicId = identity.ClinicId,
-            InviteHash = inviteHash,
-            InviteExpiresAt = expiresAt.UtcDateTime
-        }, new ReplaceOptions { IsUpsert = true }, ct);
+        database.PatientPortalAccess.UpdateOneAsync(Session(), ForPatient(identity),
+            Update.Set(doc => doc.InviteHash, inviteHash).Set(doc => doc.InviteExpiresAt, expiresAt.UtcDateTime),
+            new UpdateOptions { IsUpsert = true }, ct);
 
     public Task RevokeAsync(PatientPortalIdentity identity, CancellationToken ct) =>
         database.PatientPortalAccess.DeleteOneAsync(Session(), ForPatient(identity), cancellationToken: ct);
@@ -40,23 +36,9 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
         return Identity(await database.PatientPortalAccess.FindOneAndUpdateAsync(filter, update, cancellationToken: ct));
     }
 
-    public async Task<bool> LinkGoogleAsync(PatientPortalIdentity identity, string sessionHash, string subjectHash,
-        DateTimeOffset now, CancellationToken ct)
-    {
-        var filter = ForPatient(identity) & Filter.Eq(doc => doc.SessionHash, sessionHash) &
-            Filter.Gt(doc => doc.SessionExpiresAt, now.UtcDateTime) & Filter.Gt(doc => doc.GoogleLinkUntil, now.UtcDateTime) &
-            Filter.Eq(doc => doc.GoogleSubjectHash, null) & Filter.Eq(doc => doc.MicrosoftSubjectHash, null) & Filter.Eq(doc => doc.EmailSubjectHash, null);
-        var update = Update.Set(doc => doc.GoogleSubjectHash, subjectHash).Unset(doc => doc.GoogleLinkUntil);
-        try
-        {
-            var result = await database.PatientPortalAccess.UpdateOneAsync(Session(), filter, update, cancellationToken: ct);
-            return result.ModifiedCount == 1;
-        }
-        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
-        {
-            throw new DuplicateIdentityException(exception);
-        }
-    }
+    public async Task<PatientPortalIdentity?> RedeemInvitationAsync(string inviteHash, DateTimeOffset now, CancellationToken ct) =>
+        Identity(await database.PatientPortalAccess.FindOneAndUpdateAsync(Session(), ValidInvitation(inviteHash, now),
+            Update.Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt), cancellationToken: ct));
 
     public async Task<PatientPortalIdentity?> FindLinkedAccountAsync(PatientAccountIdentity account, CancellationToken ct)
     {
@@ -70,30 +52,6 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
 
     public async Task<PatientPortalIdentity?> FindInvitationAsync(string inviteHash, DateTimeOffset now, CancellationToken ct) =>
         Identity(await Find(ValidInvitation(inviteHash, now)).FirstOrDefaultAsync(ct));
-
-    public async Task<bool> RedeemForAccountAsync(PatientPortalIdentity identity, string inviteHash, PatientAccountIdentity account,
-        DateTimeOffset now, CancellationToken ct)
-    {
-        var filter = ForPatient(identity) & ValidInvitation(inviteHash, now)
-            & Filter.Eq(doc => doc.GoogleSubjectHash, null) & Filter.Eq(doc => doc.MicrosoftSubjectHash, null) & Filter.Eq(doc => doc.EmailSubjectHash, null);
-        var link = account.Provider == PatientIdentityProvider.Google
-            ? Update.Set(doc => doc.GoogleSubjectHash, account.SubjectHash)
-            : account.Provider == PatientIdentityProvider.Microsoft
-                ? Update.Set(doc => doc.MicrosoftSubjectHash, account.SubjectHash)
-                : Update.Set(doc => doc.EmailSubjectHash, account.SubjectHash);
-        var update = Update.Combine(link, Update.Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt)
-            .Unset(doc => doc.GoogleLinkUntil).Unset(doc => doc.OtpLinkUntil)
-            .Unset(doc => doc.SessionHash).Unset(doc => doc.SessionExpiresAt).Unset(doc => doc.OtpSession));
-        try
-        {
-            var result = await database.PatientPortalAccess.UpdateOneAsync(Session(), filter, update, cancellationToken: ct);
-            return result.ModifiedCount == 1;
-        }
-        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
-        {
-            throw new DuplicateIdentityException(exception);
-        }
-    }
 
     private static FilterDefinition<PatientPortalAccessDocument> ValidInvitation(string inviteHash, DateTimeOffset now) =>
         Filter.Eq(doc => doc.InviteHash, inviteHash) & Filter.Gt(doc => doc.InviteExpiresAt, now.UtcDateTime);

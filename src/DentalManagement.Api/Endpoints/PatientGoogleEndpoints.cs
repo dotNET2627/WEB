@@ -19,7 +19,9 @@ internal static class PatientGoogleEndpoints
             var subject = await VerifyAsync(proof, context, access, PatientGoogleAuthentication.Scheme,
                 PatientIdentityProvider.Google, ct);
             if (subject is null) return InvalidProof();
-            var linked = await access.LinkGoogleAsync(proof.PortalToken, subject, context.Connection.RemoteIpAddress?.ToString(), ct);
+            var patientId = Guid.TryParse(context.Request.Headers["X-Patient-Id"], out var id) ? id : (Guid?)null;
+            var linked = await access.LinkGoogleAsync(proof.PortalToken, subject, patientId,
+                context.Connection.RemoteIpAddress?.ToString(), ct);
             return linked ? Results.NoContent()
                 : Results.Problem(statusCode: 409, detail: "Không thể liên kết Google với hồ sơ này. Kiểm tra tài khoản và mã kích hoạt.");
         }).RequireRateLimiting("portal-identity");
