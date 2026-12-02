@@ -117,6 +117,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     async function initializeAuth() {
+      // Trang giới thiệu công khai không cần khôi phục phiên nhân viên.
+      if (window.location.pathname === "/") {
+        setIsLoading(false);
+        return;
+      }
       try {
         const token = await executeRefreshToken();
         if (token) {
