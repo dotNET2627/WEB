@@ -16,11 +16,11 @@ FRONTEND_ORIGIN=${FRONTEND_ORIGIN}
 STAGING_HTTP_PORT=${STAGING_HTTP_PORT}
 EOF
 
-echo "==> Building and starting Staging containers..."
-docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build --remove-orphans
+echo "==> Building and starting Staging backend, frontend, and databases..."
+docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build --remove-orphans api frontend
 
-echo "==> Refreshing Cloudflare Quick Tunnel..."
-docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --force-recreate --no-deps tunnel
+echo "==> Recreating Nginx proxy (refreshes container DNS & healthcheck)..."
+docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --force-recreate --no-deps proxy
 
 echo "==> Waiting for local Nginx proxy /health (http://127.0.0.1:${STAGING_HTTP_PORT}/health)..."
 API_READY=0
@@ -58,6 +58,9 @@ if [ "$FE_READY" -ne 1 ]; then
   docker compose -f docker-compose.staging.yml --env-file .env.staging logs --tail=60 frontend proxy
   exit 1
 fi
+
+echo "==> Starting/refreshing Cloudflare Quick Tunnel..."
+docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --force-recreate --no-deps tunnel
 
 echo "==> Extracting free HTTPS Cloudflare Quick Tunnel URL..."
 TUNNEL_URL=""
