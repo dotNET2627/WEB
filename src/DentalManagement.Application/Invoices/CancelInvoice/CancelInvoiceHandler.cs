@@ -16,16 +16,17 @@ public sealed class CancelInvoiceHandler
         _tx = tx;
     }
 
-    public async Task<Result> Handle(CancelInvoiceCommand command, CancellationToken cancellationToken)
+    public Task<Result> Handle(CancelInvoiceCommand command, CancellationToken cancellationToken) =>
+        _tx.ExecuteAsync(async ct =>
     {
-        var invoice = await _invoices.GetByIdAsync(command.InvoiceId, cancellationToken);
-        if (invoice is null)
+        var invoice = await _invoices.GetByIdAsync(command.InvoiceId, ct);
+        if (invoice is null || invoice.ClinicId != command.ClinicId)
             return Result.Failure("invoice.not_found", $"Không tìm thấy hóa đơn '{command.InvoiceId}'.");
 
         var result = invoice.Cancel();
         if (result.IsFailure) return result;
 
-        await _tx.RunAsync(async () => await _invoices.ReplaceAsync(invoice, cancellationToken), cancellationToken);
+        await _invoices.ReplaceAsync(invoice, ct);
         return Result.Success();
-    }
+    }, cancellationToken);
 }

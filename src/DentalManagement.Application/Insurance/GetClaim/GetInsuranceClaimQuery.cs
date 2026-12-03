@@ -1,6 +1,6 @@
 namespace DentalManagement.Application.Insurance.GetClaim;
 
-public sealed record GetInsuranceClaimQuery(Guid ClaimId);
+public sealed record GetInsuranceClaimQuery(Guid ClinicId, Guid ClaimId);
 
 public sealed record InsuranceClaimDto(
     Guid Id,

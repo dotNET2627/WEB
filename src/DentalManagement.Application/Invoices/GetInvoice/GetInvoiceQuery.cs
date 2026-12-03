@@ -1,6 +1,6 @@
 namespace DentalManagement.Application.Invoices.GetInvoice;
 
-public sealed record GetInvoiceQuery(Guid InvoiceId);
+public sealed record GetInvoiceQuery(Guid ClinicId, Guid InvoiceId);
 
 public sealed record InvoiceDto(
     Guid Id,

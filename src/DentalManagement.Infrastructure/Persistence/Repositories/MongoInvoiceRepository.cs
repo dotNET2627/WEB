@@ -19,29 +19,23 @@ public sealed class MongoInvoiceRepository : IInvoiceRepository
 
     public async Task<Invoice?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var doc = await _context.Invoices
-            .Find(d => d.Id == id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var find = _sessionAccessor.Current is { } session
+            ? _context.Invoices.Find(session, d => d.Id == id)
+            : _context.Invoices.Find(d => d.Id == id);
+        var doc = await find.FirstOrDefaultAsync(cancellationToken);
         return doc is null ? null : InvoiceDocumentMapper.ToDomain(doc);
-    }
-
-    public async Task<IReadOnlyList<Invoice>> GetByPatientAsync(Guid patientId, CancellationToken cancellationToken)
-    {
-        var docs = await _context.Invoices
-            .Find(d => d.PatientId == patientId)
-            .SortByDescending(d => d.IssuedAt)
-            .ToListAsync(cancellationToken);
-        return docs.Select(InvoiceDocumentMapper.ToDomain).ToList();
     }
 
     public async Task<IReadOnlyList<Invoice>> GetByClinicAsync(
         Guid clinicId,
         DateTimeOffset? from,
         DateTimeOffset? to,
+        Guid? patientId,
         CancellationToken cancellationToken)
     {
         var builder = Builders<InvoiceDocument>.Filter;
         var filter = builder.Eq(d => d.ClinicId, clinicId);
+        if (patientId.HasValue) filter &= builder.Eq(d => d.PatientId, patientId.Value);
         if (from.HasValue) filter &= builder.Gte(d => d.IssuedAt, from.Value);
         if (to.HasValue)   filter &= builder.Lte(d => d.IssuedAt, to.Value);
 

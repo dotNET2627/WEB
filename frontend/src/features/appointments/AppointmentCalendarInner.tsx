@@ -1,13 +1,29 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Calendar, dateFnsLocalizer, Views, type View } from "react-big-calendar";
+import {
+  Calendar,
+  dateFnsLocalizer,
+  Views,
+  type View,
+  type CalendarProps,
+} from "react-big-calendar";
 import withDragAndDrop, {
   type EventInteractionArgs,
 } from "react-big-calendar/lib/addons/dragAndDrop";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { vi } from "date-fns/locale";
 import type { AppointmentListItem } from "@/types/appointment";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface CalEvent {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  resource: AppointmentListItem;
+  isDraggable: boolean;
+}
 
 // ─── date-fns localizer ──────────────────────────────────────────────────────
 const localizer = dateFnsLocalizer({
@@ -19,17 +35,9 @@ const localizer = dateFnsLocalizer({
 });
 
 // ─── Drag-and-drop calendar ───────────────────────────────────────────────────
-const DragAndDropCalendar = withDragAndDrop<CalEvent>(Calendar);
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface CalEvent {
-  id: string;
-  title: string;
-  start: Date;
-  end: Date;
-  resource: AppointmentListItem;
-  isDraggable: boolean;
-}
+const DragAndDropCalendar = withDragAndDrop<CalEvent, object>(
+  Calendar as unknown as React.ComponentType<CalendarProps<CalEvent, object>>
+);
 
 // ─── Status colours ───────────────────────────────────────────────────────────
 const STATUS_COLORS: Record<string, string> = {

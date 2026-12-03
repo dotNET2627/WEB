@@ -24,10 +24,10 @@ public sealed class GetInsuranceClaimHandler
     public async Task<Result<InsuranceClaimDto>> Handle(GetInsuranceClaimQuery query, CancellationToken cancellationToken)
     {
         var claim = await _claims.GetByIdAsync(query.ClaimId, cancellationToken);
-        if (claim is null)
+        if (claim is null || claim.ClinicId != query.ClinicId)
             return Result<InsuranceClaimDto>.Failure("insurance_claim.not_found", $"Không tìm thấy hồ sơ bảo hiểm '{query.ClaimId}'.");
 
-        var patient = await _patients.GetByIdAsync(claim.PatientId, cancellationToken);
+        var patient = await _patients.GetByIdAsync(claim.ClinicId, claim.PatientId, cancellationToken);
         var patientName = patient?.FullName ?? "–";
         var patientCode = patient?.PatientCode;
         var patientPhone = patient?.PhoneNumber;
@@ -36,7 +36,8 @@ public sealed class GetInsuranceClaimHandler
         if (claim.InvoiceId.HasValue)
         {
             var invoice = await _invoices.GetByIdAsync(claim.InvoiceId.Value, cancellationToken);
-            invoiceNumber = invoice?.InvoiceNumber;
+            if (invoice?.ClinicId == claim.ClinicId && invoice.PatientId == claim.PatientId)
+                invoiceNumber = invoice.InvoiceNumber;
         }
 
         var items = claim.Items.Select(i => new InsuranceClaimItemDto(

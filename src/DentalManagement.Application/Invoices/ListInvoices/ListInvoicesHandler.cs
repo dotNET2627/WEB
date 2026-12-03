@@ -19,12 +19,11 @@ public sealed class ListInvoicesHandler
     public async Task<Result<IReadOnlyList<InvoiceSummaryDto>>> Handle(
         ListInvoicesQuery query, CancellationToken cancellationToken)
     {
-        var invoices = query.PatientId.HasValue
-            ? await _invoices.GetByPatientAsync(query.PatientId.Value, cancellationToken)
-            : await _invoices.GetByClinicAsync(query.ClinicId, query.From, query.To, cancellationToken);
+        var invoices = await _invoices.GetByClinicAsync(
+            query.ClinicId, query.From, query.To, query.PatientId, cancellationToken);
 
         var patientIds = invoices.Select(i => i.PatientId).Distinct().ToList();
-        var patients   = await _patients.GetByIdsAsync(patientIds, cancellationToken);
+        var patients = await _patients.GetByIdsAsync(query.ClinicId, patientIds, cancellationToken);
         var patientMap = patients.ToDictionary(p => p.Id, p => p.FullName);
 
         var dtos = invoices.Select(inv => new InvoiceSummaryDto(

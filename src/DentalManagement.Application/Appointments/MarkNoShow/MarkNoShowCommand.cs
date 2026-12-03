@@ -1,3 +1,3 @@
 namespace DentalManagement.Application.Appointments.MarkNoShow;
 
-public sealed record MarkNoShowCommand(Guid AppointmentId);
+public sealed record MarkNoShowCommand(Guid ClinicId, Guid AppointmentId);

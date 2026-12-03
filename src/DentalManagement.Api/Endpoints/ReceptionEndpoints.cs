@@ -1,3 +1,6 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Services;
+using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Appointments.GetTodayAppointments;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Security;
@@ -11,16 +14,17 @@ public static class ReceptionEndpoints
     {
         var group = endpoints.MapGroup("/api/v1/reception")
             .WithTags("Reception");
+        group.RequireClinic();
 
         // GET /api/v1/reception/today?clinicId=&date= — lịch hẹn hôm nay (màn hình tiếp đón)
         group.MapGet("/today", async (
-            Guid clinicId,
             DateOnly? date,
+            [FromServices] ICurrentUser user,
             IQueryHandler<GetTodayAppointmentsQuery, Result<IReadOnlyList<TodayAppointmentDto>>> handler,
             CancellationToken cancellationToken) =>
         {
             var result = await handler.Handle(
-                new GetTodayAppointmentsQuery(clinicId, date), cancellationToken);
+                new GetTodayAppointmentsQuery(user.ClinicId!.Value, date), cancellationToken);
 
             return result.IsSuccess
                 ? Results.Ok(result.Value)

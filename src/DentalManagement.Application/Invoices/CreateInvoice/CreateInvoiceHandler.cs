@@ -9,11 +9,15 @@ public sealed class CreateInvoiceHandler
     : ICommandHandler<CreateInvoiceCommand, Result<Guid>>
 {
     private readonly IInvoiceRepository _invoices;
+    private readonly IPatientRepository _patients;
+    private readonly IAppointmentRepository _appointments;
     private readonly ITransactionRunner _tx;
 
-    public CreateInvoiceHandler(IInvoiceRepository invoices, ITransactionRunner tx)
+    public CreateInvoiceHandler(IInvoiceRepository invoices, IPatientRepository patients, IAppointmentRepository appointments, ITransactionRunner tx)
     {
         _invoices = invoices;
+        _patients = patients;
+        _appointments = appointments;
         _tx = tx;
     }
 
@@ -21,6 +25,16 @@ public sealed class CreateInvoiceHandler
     {
         if (command.Lines.Count == 0)
             return Result<Guid>.Failure("invoice.no_lines", "Hóa đơn phải có ít nhất một dòng dịch vụ.");
+
+        if (await _patients.GetByIdAsync(command.ClinicId, command.PatientId, cancellationToken) is null)
+            return Result<Guid>.Failure("patient.not_found", "Không tìm thấy bệnh nhân trong phòng khám.");
+
+        if (command.AppointmentId is { } appointmentId)
+        {
+            var appointment = await _appointments.GetByIdAsync(appointmentId, cancellationToken);
+            if (appointment is null || appointment.ClinicId != command.ClinicId || appointment.PatientId != command.PatientId)
+                return Result<Guid>.Failure("appointment.not_found", "Không tìm thấy lịch hẹn của bệnh nhân trong phòng khám.");
+        }
 
         // Auto-generate invoice number
         var invoiceNumber = await _invoices.GenerateNextInvoiceNumberAsync(command.ClinicId, cancellationToken);

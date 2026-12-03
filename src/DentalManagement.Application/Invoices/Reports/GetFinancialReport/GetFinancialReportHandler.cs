@@ -37,7 +37,7 @@ public sealed class GetFinancialReportHandler
         // Fetch patient names
         var patientIds = allInvoices.Select(i => i.PatientId).Distinct().ToList();
         var patients = patientIds.Count > 0
-            ? await _patients.GetByIdsAsync(patientIds, cancellationToken)
+            ? await _patients.GetByIdsAsync(query.ClinicId, patientIds, cancellationToken)
             : [];
         var patientMap = patients.ToDictionary(p => p.Id);
 

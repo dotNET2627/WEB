@@ -17,17 +17,18 @@ public sealed class RecordPaymentHandler
         _tx = tx;
     }
 
-    public async Task<Result> Handle(RecordPaymentCommand command, CancellationToken cancellationToken)
+    public Task<Result> Handle(RecordPaymentCommand command, CancellationToken cancellationToken) =>
+        _tx.ExecuteAsync(async ct =>
     {
-        var invoice = await _invoices.GetByIdAsync(command.InvoiceId, cancellationToken);
-        if (invoice is null)
+        var invoice = await _invoices.GetByIdAsync(command.InvoiceId, ct);
+        if (invoice is null || invoice.ClinicId != command.ClinicId)
             return Result.Failure("invoice.not_found", $"Không tìm thấy hóa đơn '{command.InvoiceId}'.");
 
         var payment = new Payment(command.Amount, command.Method, DateTimeOffset.UtcNow, command.Reference, command.Note);
         var result  = invoice.RegisterPayment(payment);
         if (result.IsFailure) return result;
 
-        await _tx.RunAsync(async () => await _invoices.ReplaceAsync(invoice, cancellationToken), cancellationToken);
+        await _invoices.ReplaceAsync(invoice, ct);
         return Result.Success();
-    }
+    }, cancellationToken);
 }

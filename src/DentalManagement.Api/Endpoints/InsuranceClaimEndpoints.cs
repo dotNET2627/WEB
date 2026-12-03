@@ -1,3 +1,6 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Services;
+using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Insurance.CreateClaim;
 using DentalManagement.Application.Insurance.GetClaim;
@@ -14,16 +17,24 @@ public static class InsuranceClaimEndpoints
     public static IEndpointRouteBuilder MapInsuranceClaimEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/insurance-claims").WithTags("InsuranceClaims");
+        group.RequireClinic();
 
         // POST / — tạo hồ sơ yêu cầu bồi thường bảo hiểm
         group.MapPost("/", async (
             CreateInsuranceClaimRequest req,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CreateInsuranceClaimCommand, Result<Guid>> handler,
             CancellationToken ct) =>
         {
+            if (!Enum.IsDefined(req.InsuranceType))
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["insuranceType"] = ["Loại bảo hiểm không hợp lệ."]
+                });
+
             var command = new CreateInsuranceClaimCommand(
                 req.PatientId,
-                req.ClinicId,
+                user.ClinicId!.Value,
                 req.InsuranceType,
                 req.ProviderName,
                 req.CardNumber,
@@ -49,10 +60,11 @@ public static class InsuranceClaimEndpoints
         // GET /{id} — chi tiết hồ sơ
         group.MapGet("/{id:guid}", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             IQueryHandler<GetInsuranceClaimQuery, Result<InsuranceClaimDto>> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new GetInsuranceClaimQuery(id), ct);
+            var result = await handler.Handle(new GetInsuranceClaimQuery(user.ClinicId!.Value, id), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(statusCode: 404, title: "Không tìm thấy hồ sơ bảo hiểm", detail: result.Error!.Message);
@@ -62,17 +74,17 @@ public static class InsuranceClaimEndpoints
 
         // GET / — danh sách hồ sơ
         group.MapGet("/", async (
-            Guid clinicId,
             Guid? patientId,
             InsuranceClaimStatus? status,
             InsuranceType? insuranceType,
             DateTimeOffset? from,
             DateTimeOffset? to,
+            [FromServices] ICurrentUser user,
             IQueryHandler<ListInsuranceClaimsQuery, Result<IReadOnlyList<InsuranceClaimSummaryDto>>> handler,
             CancellationToken ct) =>
         {
             var result = await handler.Handle(new ListInsuranceClaimsQuery(
-                clinicId, from, to, status, insuranceType, patientId), ct);
+                user.ClinicId!.Value, from, to, status, insuranceType, patientId), ct);
 
             return result.IsSuccess
                 ? Results.Ok(result.Value)
@@ -85,10 +97,12 @@ public static class InsuranceClaimEndpoints
         group.MapPatch("/{id:guid}/status", async (
             Guid id,
             UpdateClaimStatusRequest req,
+            [FromServices] ICurrentUser user,
             ICommandHandler<UpdateInsuranceClaimStatusCommand, Result> handler,
             CancellationToken ct) =>
         {
             var command = new UpdateInsuranceClaimStatusCommand(
+                user.ClinicId!.Value,
                 id,
                 req.Action,
                 req.ApprovedAmount,
@@ -110,6 +124,7 @@ public static class InsuranceClaimEndpoints
     private static IResult MapError(Error error) => error.Code switch
     {
         "insurance_claim.not_found" => Results.Problem(statusCode: 404, title: "Không tìm thấy", detail: error.Message),
+        "patient.not_found" or "invoice.not_found" or "appointment.not_found" => Results.Problem(statusCode: 404, detail: error.Message),
         "insurance_claim.invalid_state" => Results.Problem(statusCode: 422, title: "Trạng thái không hợp lệ", detail: error.Message),
         "insurance_claim.amount_exceeded" => Results.Problem(statusCode: 422, title: "Số tiền vượt mức", detail: error.Message),
         _ => Results.Problem(statusCode: 400, detail: error.Message)
@@ -119,7 +134,6 @@ public static class InsuranceClaimEndpoints
 // ── Request records ────────────────────────────────────────────────────────
 public sealed record CreateInsuranceClaimRequest(
     Guid PatientId,
-    Guid ClinicId,
     InsuranceType InsuranceType,
     string ProviderName,
     string CardNumber,
