@@ -19,7 +19,7 @@ env:
 jobs:
   # ── 1. Backend Build & Test (.NET 10 + MongoDB ReplicaSet + Redis) ──────────
   backend-ci:
-    name: Backend Build & Test (.NET ${{ env.DOTNET_VERSION }})
+    name: Backend Build & Test (.NET 10.0.x)
     runs-on: ubuntu-latest
 
     services:
