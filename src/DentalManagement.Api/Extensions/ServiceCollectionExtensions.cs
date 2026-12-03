@@ -39,11 +39,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrentUser, CurrentUser>();
 
         // CORS
-        var frontendOrigin = configuration["Frontend:Origin"] ?? "http://localhost:3000";
+        var rawOrigins = configuration["Frontend:Origin"] ?? "http://localhost:3000";
+        var allowedOrigins = rawOrigins
+            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         services.AddCors(options =>
         {
             options.AddPolicy("Frontend", policy => policy
-                .WithOrigins(frontendOrigin)
+                .WithOrigins(allowedOrigins)
+                .SetIsOriginAllowedToAllowWildcardSubdomains()
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials());

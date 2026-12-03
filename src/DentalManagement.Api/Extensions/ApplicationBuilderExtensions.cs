@@ -1,9 +1,20 @@
+using Microsoft.AspNetCore.HttpOverrides;
+
 namespace DentalManagement.Api.Extensions;
 
 public static class ApplicationBuilderExtensions
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        var forwardedHeadersOptions = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost,
+            ForwardLimit = 2
+        };
+        forwardedHeadersOptions.KnownIPNetworks.Clear();
+        forwardedHeadersOptions.KnownProxies.Clear();
+        app.UseForwardedHeaders(forwardedHeadersOptions);
+
         app.UseExceptionHandler(exceptionApp => exceptionApp.Run(async context =>
         {
             var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("GlobalExceptionHandler");
@@ -22,7 +33,8 @@ public static class ApplicationBuilderExtensions
                 title: "An unexpected server error occurred.").ExecuteAsync(context);
         }));
 
-        if (!app.Environment.IsDevelopment())
+        var urls = app.Configuration["ASPNETCORE_URLS"] ?? string.Empty;
+        if (!app.Environment.IsDevelopment() && urls.Contains("https://", StringComparison.OrdinalIgnoreCase))
         {
             app.UseHttpsRedirection();
         }
