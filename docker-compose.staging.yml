@@ -107,6 +107,7 @@ services:
     container_name: dental_staging_frontend
     environment:
       NODE_ENV: production
+      ENABLE_DEV_PATIENT_AUTH: "true"
       PORT: 3000
       HOSTNAME: "0.0.0.0"
     depends_on:
