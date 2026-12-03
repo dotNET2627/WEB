@@ -5,10 +5,11 @@ import { ReceptionView } from "@/features/reception/ReceptionView";
 
 export default function ReceptionPage() {
   const { user } = useAuth();
-  const clinicId =
-    user?.activeClinicId ||
-    user?.assignedClinicIds?.[0] ||
-    "00000000-0000-0000-0000-000000000000";
+  const clinicId = user?.activeClinicId;
 
-  return <ReceptionView clinicId={clinicId} />;
+  if (!clinicId) {
+    return <p className="text-sm text-slate-600">Chọn phòng khám để xem lịch tiếp đón.</p>;
+  }
+
+  return <ReceptionView key={clinicId} clinicId={clinicId} />;
 }

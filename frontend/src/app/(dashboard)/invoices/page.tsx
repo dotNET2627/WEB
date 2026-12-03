@@ -5,10 +5,11 @@ import { InvoiceListView } from "@/features/billing/InvoiceListView";
 
 export default function InvoicesPage() {
   const { user } = useAuth();
-  const clinicId =
-    user?.activeClinicId ||
-    user?.assignedClinicIds?.[0] ||
-    "00000000-0000-0000-0000-000000000000";
+  const clinicId = user?.activeClinicId;
 
-  return <InvoiceListView clinicId={clinicId} />;
+  if (!clinicId) {
+    return <p className="text-sm text-slate-600">Chọn phòng khám để xem hóa đơn.</p>;
+  }
+
+  return <InvoiceListView key={clinicId} clinicId={clinicId} />;
 }

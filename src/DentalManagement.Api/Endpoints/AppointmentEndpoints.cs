@@ -1,3 +1,5 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Appointments.CancelAppointment;
 using DentalManagement.Application.Appointments.CheckInAppointment;
 using DentalManagement.Application.Appointments.CompleteAppointment;
@@ -12,6 +14,7 @@ using DentalManagement.Application.Common;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
 using FluentValidation;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DentalManagement.Api.Endpoints;
 
@@ -20,11 +23,16 @@ public static class AppointmentEndpoints
     public static IEndpointRouteBuilder MapAppointmentEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/appointments")
-            .WithTags("Appointments");
+            .WithTags("Appointments")
+            .RequireAuthorization();
+
+        // Bảo vệ dữ liệu đa chi nhánh: yêu cầu người dùng phải thuộc phòng khám hợp lệ
+        group.RequireClinic();
 
         // 1. Create Appointment
         group.MapPost("/", async (
             CreateAppointmentRequest request,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CreateAppointmentCommand, Result<Guid>> handler,
             IValidator<CreateAppointmentCommand> validator,
             CancellationToken cancellationToken) =>
@@ -33,10 +41,13 @@ public static class AppointmentEndpoints
                 .Select(s => new PlannedServiceItem(s.ServiceId, s.ServiceName, s.UnitPrice, s.ToothNumber))
                 .ToList() ?? [];
 
+            // Luôn đảm bảo ClinicId lấy từ phiên đăng nhập của người dùng
+            var clinicId = user.ClinicId!.Value;
+
             var command = new CreateAppointmentCommand(
                 request.PatientId,
                 request.DoctorId,
-                request.ClinicId,
+                clinicId,
                 request.StartsAt,
                 request.EndsAt,
                 request.Reason,
@@ -54,6 +65,7 @@ public static class AppointmentEndpoints
                 var error = result.Error!;
                 return error.Code switch
                 {
+                    "patient.not_found" or "doctor.not_found" => Results.Problem(statusCode: StatusCodes.Status404NotFound, detail: error.Message),
                     "appointment.conflict" => Results.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "Trùng lịch hẹn",
@@ -65,58 +77,77 @@ public static class AppointmentEndpoints
                 };
             }
 
-            return Results.Created($"/api/v1/appointments/{result.Value}", new
-            {
-                id = result.Value,
-                message = "Đặt lịch hẹn thành công."
-            });
+            return Results.Created($"/api/v1/appointments/{result.Value}",
+                new AppointmentCreatedResponse(result.Value, "Đặt lịch hẹn thành công."));
         })
         .WithName("CreateAppointment")
-        .RequireAuthorization(DefaultPermissions.Appointments.Create);
+        .RequireAuthorization(DefaultPermissions.Appointments.Create)
+        .Produces<AppointmentCreatedResponse>(StatusCodes.Status201Created)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
         // 2. Get Appointment By Id
         group.MapGet("/{id:guid}", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             IQueryHandler<GetAppointmentQuery, Result<AppointmentDto>> handler,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.Handle(new GetAppointmentQuery(id), cancellationToken);
+            var result = await handler.Handle(new GetAppointmentQuery(user.ClinicId!.Value, id), cancellationToken);
 
-            return result.IsSuccess
-                ? Results.Ok(result.Value)
-                : Results.Problem(
+            if (result.IsFailure)
+            {
+                return Results.Problem(
                     statusCode: StatusCodes.Status404NotFound,
                     title: "Không tìm thấy lịch hẹn",
                     detail: result.Error!.Message);
+            }
+
+            return Results.Ok(result.Value);
         })
         .WithName("GetAppointmentById")
-        .RequireAuthorization(DefaultPermissions.Appointments.Read);
+        .RequireAuthorization(DefaultPermissions.Appointments.Read)
+        .Produces<AppointmentDto>()
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // 3. List Appointments by Date Range
+        // 3. List Appointments by Date Range (Đã cô lập theo ClinicId)
         group.MapGet("/", async (
             DateTimeOffset from,
             DateTimeOffset to,
             Guid? doctorId,
+            [FromServices] ICurrentUser user,
             IQueryHandler<ListAppointmentsQuery, Result<IReadOnlyList<AppointmentSummaryDto>>> handler,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.Handle(new ListAppointmentsQuery(from, to, doctorId), cancellationToken);
+            if (to <= from)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Khoảng thời gian không hợp lệ",
+                    detail: "Thời gian kết thúc phải sau thời gian bắt đầu.");
+            }
+
+            var clinicId = user.ClinicId!.Value;
+            var result = await handler.Handle(new ListAppointmentsQuery(clinicId, from, to, doctorId), cancellationToken);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(statusCode: StatusCodes.Status500InternalServerError, detail: result.Error!.Message);
         })
         .WithName("ListAppointments")
-        .RequireAuthorization(DefaultPermissions.Appointments.Read);
+        .RequireAuthorization(DefaultPermissions.Appointments.Read)
+        .Produces<IReadOnlyList<AppointmentSummaryDto>>()
+        .ProducesProblem(StatusCodes.Status400BadRequest);
 
         // 4. Reschedule Appointment (Drag & Drop)
         group.MapPut("/{id:guid}", async (
             Guid id,
             RescheduleAppointmentRequest request,
+            [FromServices] ICurrentUser user,
             ICommandHandler<UpdateAppointmentCommand, Result> handler,
             IValidator<UpdateAppointmentCommand> validator,
             CancellationToken cancellationToken) =>
         {
-            var command = new UpdateAppointmentCommand(id, request.StartsAt, request.EndsAt, request.Reason);
+            var command = new UpdateAppointmentCommand(user.ClinicId!.Value, id, request.StartsAt, request.EndsAt, request.Reason);
 
             var validationResult = await validator.ValidateAsync(command, cancellationToken);
             if (!validationResult.IsValid)
@@ -128,7 +159,7 @@ public static class AppointmentEndpoints
                 var error = result.Error!;
                 return error.Code switch
                 {
-                    "appointment.not_found" => Results.Problem(
+                    "appointment.not_found" or "doctor.not_found" => Results.Problem(
                         statusCode: StatusCodes.Status404NotFound,
                         title: "Không tìm thấy lịch hẹn",
                         detail: error.Message),
@@ -146,15 +177,86 @@ public static class AppointmentEndpoints
             return Results.NoContent();
         })
         .WithName("RescheduleAppointment")
-        .RequireAuthorization(DefaultPermissions.Appointments.Update);
+        .RequireAuthorization(DefaultPermissions.Appointments.Update)
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // 5. Confirm Appointment (Xác nhận lịch hẹn)
+        group.MapMethods("/{id:guid}/confirm", [HttpMethods.Put, HttpMethods.Patch, HttpMethods.Post], async (
+            Guid id,
+            [FromServices] ICurrentUser user,
+            ICommandHandler<ConfirmAppointmentCommand, Result> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new ConfirmAppointmentCommand(user.ClinicId!.Value, id);
+            var result = await handler.Handle(command, cancellationToken);
+            if (result.IsFailure)
+            {
+                var error = result.Error!;
+                return error.Code switch
+                {
+                    "appointment.not_found" => Results.Problem(
+                        statusCode: StatusCodes.Status404NotFound,
+                        title: "Không tìm thấy lịch hẹn",
+                        detail: error.Message),
+                    _ => Results.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Không thể xác nhận lịch hẹn",
+                        detail: error.Message)
+                };
+            }
+
+            return Results.NoContent();
+        })
+        .WithName("ConfirmAppointment")
+        .RequireAuthorization(DefaultPermissions.Appointments.Update)
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // 6. Cancel Appointment (Hủy lịch hẹn)
+        group.MapMethods("/{id:guid}/cancel", [HttpMethods.Put, HttpMethods.Patch, HttpMethods.Post], async (
+            Guid id,
+            [FromServices] ICurrentUser user,
+            ICommandHandler<CancelAppointmentCommand, Result> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new CancelAppointmentCommand(user.ClinicId!.Value, id);
+            var result = await handler.Handle(command, cancellationToken);
+            if (result.IsFailure)
+            {
+                var error = result.Error!;
+                return error.Code switch
+                {
+                    "appointment.not_found" => Results.Problem(
+                        statusCode: StatusCodes.Status404NotFound,
+                        title: "Không tìm thấy lịch hẹn",
+                        detail: error.Message),
+                    _ => Results.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Không thể hủy lịch hẹn",
+                        detail: error.Message)
+                };
+            }
+
+            return Results.NoContent();
+        })
+        .WithName("CancelAppointment")
+        .RequireAuthorization(DefaultPermissions.Appointments.Cancel)
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         // 5. Check-in (Confirmed → CheckedIn)
         group.MapPatch("/{id:guid}/check-in", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CheckInAppointmentCommand, Result> handler,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.Handle(new CheckInAppointmentCommand(id), cancellationToken);
+            var result = await handler.Handle(new CheckInAppointmentCommand(user.ClinicId!.Value, id), cancellationToken);
             return result.IsSuccess
                 ? Results.NoContent()
                 : MapStatusError(result.Error!);
@@ -165,10 +267,11 @@ public static class AppointmentEndpoints
         // 6. Start Exam (CheckedIn → InProgress)
         group.MapPatch("/{id:guid}/start-exam", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             ICommandHandler<StartExamCommand, Result> handler,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.Handle(new StartExamCommand(id), cancellationToken);
+            var result = await handler.Handle(new StartExamCommand(user.ClinicId!.Value, id), cancellationToken);
             return result.IsSuccess
                 ? Results.NoContent()
                 : MapStatusError(result.Error!);
@@ -179,10 +282,11 @@ public static class AppointmentEndpoints
         // 7. Complete (InProgress → Completed)
         group.MapPatch("/{id:guid}/complete", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CompleteAppointmentCommand, Result> handler,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.Handle(new CompleteAppointmentCommand(id), cancellationToken);
+            var result = await handler.Handle(new CompleteAppointmentCommand(user.ClinicId!.Value, id), cancellationToken);
             return result.IsSuccess
                 ? Results.NoContent()
                 : MapStatusError(result.Error!);
@@ -193,44 +297,17 @@ public static class AppointmentEndpoints
         // 8. No-Show (Confirmed/CheckedIn → NoShow)
         group.MapPatch("/{id:guid}/no-show", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             ICommandHandler<MarkNoShowCommand, Result> handler,
             CancellationToken cancellationToken) =>
         {
-            var result = await handler.Handle(new MarkNoShowCommand(id), cancellationToken);
+            var result = await handler.Handle(new MarkNoShowCommand(user.ClinicId!.Value, id), cancellationToken);
             return result.IsSuccess
                 ? Results.NoContent()
                 : MapStatusError(result.Error!);
         })
         .WithName("MarkNoShow")
         .RequireAuthorization(DefaultPermissions.Appointments.CheckIn);
-
-        // 9. Confirm (Pending → Confirmed)
-        group.MapPatch("/{id:guid}/confirm", async (
-            Guid id,
-            ICommandHandler<ConfirmAppointmentCommand, Result> handler,
-            CancellationToken cancellationToken) =>
-        {
-            var result = await handler.Handle(new ConfirmAppointmentCommand(id), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : MapStatusError(result.Error!);
-        })
-        .WithName("ConfirmAppointment")
-        .RequireAuthorization(DefaultPermissions.Appointments.Update);
-
-        // 10. Cancel (Pending/Confirmed/CheckedIn → Cancelled)
-        group.MapPatch("/{id:guid}/cancel", async (
-            Guid id,
-            ICommandHandler<CancelAppointmentCommand, Result> handler,
-            CancellationToken cancellationToken) =>
-        {
-            var result = await handler.Handle(new CancelAppointmentCommand(id), cancellationToken);
-            return result.IsSuccess
-                ? Results.NoContent()
-                : MapStatusError(result.Error!);
-        })
-        .WithName("CancelAppointment")
-        .RequireAuthorization(DefaultPermissions.Appointments.Cancel);
 
         return endpoints;
     }
@@ -255,7 +332,7 @@ public static class AppointmentEndpoints
 public sealed record CreateAppointmentRequest(
     Guid PatientId,
     Guid DoctorId,
-    Guid ClinicId,
+    Guid? ClinicId,
     DateTimeOffset StartsAt,
     DateTimeOffset? EndsAt,
     string? Reason,
@@ -271,3 +348,5 @@ public sealed record RescheduleAppointmentRequest(
     DateTimeOffset StartsAt,
     DateTimeOffset? EndsAt,
     string? Reason);
+
+public sealed record AppointmentCreatedResponse(Guid Id, string Message);

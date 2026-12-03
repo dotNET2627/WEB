@@ -1,13 +1,12 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiClientError } from "@/lib/api-client";
 
 function AdminLoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const rawReturnUrl = searchParams.get("returnUrl");
   const returnUrl = rawReturnUrl && rawReturnUrl.startsWith("/admin") ? rawReturnUrl : "/admin/dashboard";
@@ -208,13 +207,15 @@ function AdminLoginForm() {
                 <span className="text-xs text-slate-300">Ghi nhớ đăng nhập</span>
               </label>
 
-              <button
-                type="button"
-                onClick={handleFillDemo}
-                className="text-xs font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-4 transition"
-              >
-                Dùng tài khoản SuperAdmin mẫu
-              </button>
+              {process.env.NODE_ENV !== "production" && (
+                <button
+                  type="button"
+                  onClick={handleFillDemo}
+                  className="text-xs font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-4 transition"
+                >
+                  Dùng tài khoản SuperAdmin mẫu
+                </button>
+              )}
             </div>
 
             <button

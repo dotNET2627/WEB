@@ -4,9 +4,9 @@ public sealed class VietQrOptions
 {
     public const string SectionName = "VietQr";
 
-    public string DefaultBankBin { get; set; } = "970422"; // MBBank
-    public string DefaultBankName { get; set; } = "MBBank (Ngân hàng Quân Đội)";
-    public string DefaultAccountNumber { get; set; } = "0987654321";
-    public string DefaultAccountName { get; set; } = "NHA KHOA DENTAL";
+    public string DefaultBankBin { get; set; } = string.Empty;
+    public string DefaultBankName { get; set; } = string.Empty;
+    public string DefaultAccountNumber { get; set; } = string.Empty;
+    public string DefaultAccountName { get; set; } = string.Empty;
     public string Template { get; set; } = "compact2";
 }

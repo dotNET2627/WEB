@@ -9,13 +9,16 @@ public sealed class CreateAppointmentHandler
     : ICommandHandler<CreateAppointmentCommand, Result<Guid>>
 {
     private readonly IAppointmentRepository _appointments;
+    private readonly IPatientRepository _patients;
     private readonly ITransactionRunner _transactionRunner;
 
     public CreateAppointmentHandler(
         IAppointmentRepository appointments,
+        IPatientRepository patients,
         ITransactionRunner transactionRunner)
     {
         _appointments = appointments;
+        _patients = patients;
         _transactionRunner = transactionRunner;
     }
 
@@ -23,20 +26,8 @@ public sealed class CreateAppointmentHandler
         CreateAppointmentCommand command,
         CancellationToken cancellationToken)
     {
-        // Guard: check for scheduling conflicts with the same doctor
-        bool conflict = await _appointments.HasDoctorConflictAsync(
-            command.DoctorId,
-            command.StartsAt,
-            command.EndsAt,
-            excludingAppointmentId: null,
-            cancellationToken);
-
-        if (conflict)
-        {
-            return Result<Guid>.Failure(
-                "appointment.conflict",
-                "Bác sĩ đã có lịch hẹn trong khoảng thời gian này.");
-        }
+        if (await _patients.GetByIdAsync(command.ClinicId, command.PatientId, cancellationToken) is null)
+            return Result<Guid>.Failure("patient.not_found", "Không tìm thấy bệnh nhân trong phòng khám.");
 
         var domainServices = command.PlannedServices
             .Select(s => new PlannedService(s.ServiceId, s.ServiceName, s.UnitPrice, s.ToothNumber))
@@ -52,10 +43,27 @@ public sealed class CreateAppointmentHandler
             command.Reason,
             domainServices);
 
-        await _transactionRunner.RunAsync(
-            async () => await _appointments.AddAsync(appointment, cancellationToken),
-            cancellationToken);
+        return await _transactionRunner.ExecuteAsync(async ct =>
+        {
+            if (!await _appointments.LockDoctorScheduleAsync(command.DoctorId, command.ClinicId, ct))
+                return Result<Guid>.Failure("doctor.not_found", "Không tìm thấy bác sĩ trong phòng khám.");
 
-        return Result<Guid>.Success(appointment.Id);
+            bool conflict = await _appointments.HasDoctorConflictAsync(
+                command.DoctorId,
+                command.StartsAt,
+                command.EndsAt,
+                excludingAppointmentId: null,
+                ct);
+
+            if (conflict)
+            {
+                return Result<Guid>.Failure(
+                    "appointment.conflict",
+                    "Bác sĩ đã có lịch hẹn trong khoảng thời gian này.");
+            }
+
+            await _appointments.AddAsync(appointment, ct);
+            return Result<Guid>.Success(appointment.Id);
+        }, cancellationToken);
     }
 }

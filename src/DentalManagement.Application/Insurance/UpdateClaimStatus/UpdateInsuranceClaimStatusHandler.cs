@@ -22,10 +22,11 @@ public sealed class UpdateInsuranceClaimStatusHandler
         _tx = tx;
     }
 
-    public async Task<Result> Handle(UpdateInsuranceClaimStatusCommand command, CancellationToken cancellationToken)
+    public Task<Result> Handle(UpdateInsuranceClaimStatusCommand command, CancellationToken cancellationToken) =>
+        _tx.ExecuteAsync(async ct =>
     {
-        var claim = await _claims.GetByIdAsync(command.ClaimId, cancellationToken);
-        if (claim is null)
+        var claim = await _claims.GetByIdAsync(command.ClaimId, ct);
+        if (claim is null || claim.ClinicId != command.ClinicId)
             return Result.Failure("insurance_claim.not_found", $"Không tìm thấy hồ sơ bảo hiểm '{command.ClaimId}'.");
 
         Result actionResult = command.Action switch
@@ -39,30 +40,27 @@ public sealed class UpdateInsuranceClaimStatusHandler
         if (actionResult.IsFailure)
             return actionResult;
 
-        await _tx.RunAsync(async () =>
+        if (command.Action == ClaimStatusAction.Paid && claim.InvoiceId is { } invoiceId && claim.ApprovedAmount > 0)
         {
-            await _claims.ReplaceAsync(claim, cancellationToken);
-
-            // If claim is marked as paid by insurance and linked to an invoice, record payment on invoice
-            if (command.Action == ClaimStatusAction.Paid && claim.InvoiceId.HasValue && claim.ApprovedAmount > 0)
+            var invoice = await _invoices.GetByIdAsync(invoiceId, ct);
+            if (invoice is null || invoice.ClinicId != claim.ClinicId || invoice.PatientId != claim.PatientId)
+                return Result.Failure("invoice.not_found", "Không tìm thấy hóa đơn hợp lệ cho hồ sơ bảo hiểm.");
+            if (invoice.OutstandingAmount > 0)
             {
-                var invoice = await _invoices.GetByIdAsync(claim.InvoiceId.Value, cancellationToken);
-                if (invoice is not null && invoice.OutstandingAmount > 0)
-                {
-                    var payAmount = Math.Min(claim.ApprovedAmount, invoice.OutstandingAmount);
-                    var payment = new Payment(
-                        payAmount,
-                        "Insurance",
-                        DateTimeOffset.UtcNow,
-                        command.Reference ?? claim.ClaimNumber,
-                        $"Bảo lãnh bảo hiểm {claim.ProviderName} ({claim.ClaimNumber})");
+                var payment = new Payment(
+                    Math.Min(claim.ApprovedAmount, invoice.OutstandingAmount),
+                    "Insurance",
+                    DateTimeOffset.UtcNow,
+                    command.Reference ?? claim.ClaimNumber,
+                    $"Bảo lãnh bảo hiểm {claim.ProviderName} ({claim.ClaimNumber})");
 
-                    invoice.RegisterPayment(payment);
-                    await _invoices.ReplaceAsync(invoice, cancellationToken);
-                }
+                var paymentResult = invoice.RegisterPayment(payment);
+                if (paymentResult.IsFailure) return paymentResult;
+                await _invoices.ReplaceAsync(invoice, ct);
             }
-        }, cancellationToken);
+        }
 
+        await _claims.ReplaceAsync(claim, ct);
         return Result.Success();
-    }
+    }, cancellationToken);
 }

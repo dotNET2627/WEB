@@ -19,10 +19,10 @@ public sealed class GetInvoiceHandler
     public async Task<Result<InvoiceDto>> Handle(GetInvoiceQuery query, CancellationToken cancellationToken)
     {
         var invoice = await _invoices.GetByIdAsync(query.InvoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice is null || invoice.ClinicId != query.ClinicId)
             return Result<InvoiceDto>.Failure("invoice.not_found", $"Không tìm thấy hóa đơn '{query.InvoiceId}'.");
 
-        var patient = await _patients.GetByIdAsync(invoice.PatientId, cancellationToken);
+        var patient = await _patients.GetByIdAsync(invoice.ClinicId, invoice.PatientId, cancellationToken);
         var patientName = patient?.FullName ?? "–";
 
         return Result<InvoiceDto>.Success(new InvoiceDto(

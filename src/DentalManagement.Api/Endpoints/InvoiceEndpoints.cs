@@ -1,3 +1,6 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Services;
+using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Invoices.CancelInvoice;
 using DentalManagement.Application.Invoices.CreateInvoice;
@@ -14,15 +17,17 @@ public static class InvoiceEndpoints
     public static IEndpointRouteBuilder MapInvoiceEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/invoices").WithTags("Invoices");
+        group.RequireClinic();
 
         // POST / — tạo hóa đơn
         group.MapPost("/", async (
             CreateInvoiceRequest req,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CreateInvoiceCommand, Result<Guid>> handler,
             CancellationToken ct) =>
         {
             var command = new CreateInvoiceCommand(
-                req.PatientId, req.ClinicId, req.AppointmentId,
+                req.PatientId, user.ClinicId!.Value, req.AppointmentId,
                 req.Notes, req.DiscountAmount, req.DiscountPercent,
                 req.Lines.Select(l => new InvoiceLineRequest(
                     l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber)).ToList());
@@ -39,10 +44,11 @@ public static class InvoiceEndpoints
         // GET /{id} — chi tiết hóa đơn
         group.MapGet("/{id:guid}", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             IQueryHandler<GetInvoiceQuery, Result<InvoiceDto>> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new GetInvoiceQuery(id), ct);
+            var result = await handler.Handle(new GetInvoiceQuery(user.ClinicId!.Value, id), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(statusCode: 404, title: "Không tìm thấy hóa đơn", detail: result.Error!.Message);
@@ -52,14 +58,14 @@ public static class InvoiceEndpoints
 
         // GET / — danh sách hóa đơn
         group.MapGet("/", async (
-            Guid clinicId,
             Guid? patientId,
             DateTimeOffset? from,
             DateTimeOffset? to,
+            [FromServices] ICurrentUser user,
             IQueryHandler<ListInvoicesQuery, Result<IReadOnlyList<InvoiceSummaryDto>>> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new ListInvoicesQuery(clinicId, from, to, patientId), ct);
+            var result = await handler.Handle(new ListInvoicesQuery(user.ClinicId!.Value, from, to, patientId), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(statusCode: 500, detail: result.Error!.Message);
@@ -71,13 +77,14 @@ public static class InvoiceEndpoints
         group.MapGet("/{id:guid}/vietqr", async (
             Guid id,
             decimal? amount,
+            [FromServices] ICurrentUser user,
             IQueryHandler<DentalManagement.Application.Invoices.VietQr.GetInvoiceVietQrQuery, Result<DentalManagement.Application.Invoices.VietQr.InvoiceVietQrDto>> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new DentalManagement.Application.Invoices.VietQr.GetInvoiceVietQrQuery(id, amount), ct);
+            var result = await handler.Handle(new DentalManagement.Application.Invoices.VietQr.GetInvoiceVietQrQuery(user.ClinicId!.Value, id, amount), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
-                : Results.Problem(statusCode: 404, title: "Lỗi sinh mã VietQR", detail: result.Error!.Message);
+                : MapError(result.Error!);
         })
         .WithName("GetInvoiceVietQr")
         .RequireAuthorization(DefaultPermissions.Invoices.Read);
@@ -86,10 +93,11 @@ public static class InvoiceEndpoints
         group.MapPost("/{id:guid}/payments", async (
             Guid id,
             RecordPaymentRequest req,
+            [FromServices] ICurrentUser user,
             ICommandHandler<RecordPaymentCommand, Result> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new RecordPaymentCommand(id, req.Amount, req.Method, req.Reference, req.Note), ct);
+            var result = await handler.Handle(new RecordPaymentCommand(user.ClinicId!.Value, id, req.Amount, req.Method, req.Reference, req.Note), ct);
             return result.IsSuccess
                 ? Results.NoContent()
                 : MapError(result.Error!);
@@ -100,10 +108,11 @@ public static class InvoiceEndpoints
         // PATCH /{id}/cancel — hủy hóa đơn
         group.MapPatch("/{id:guid}/cancel", async (
             Guid id,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CancelInvoiceCommand, Result> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new CancelInvoiceCommand(id), ct);
+            var result = await handler.Handle(new CancelInvoiceCommand(user.ClinicId!.Value, id), ct);
             return result.IsSuccess
                 ? Results.NoContent()
                 : MapError(result.Error!);
@@ -120,6 +129,10 @@ public static class InvoiceEndpoints
         "invoice.paid"        => Results.Problem(statusCode: 422, title: "Hóa đơn đã thanh toán", detail: error.Message),
         "invoice.cancelled"   => Results.Problem(statusCode: 422, title: "Hóa đơn đã hủy", detail: error.Message),
         "invoice.overpayment" => Results.Problem(statusCode: 422, title: "Thanh toán vượt mức", detail: error.Message),
+        "invoice.no_balance" => Results.Problem(statusCode: 422, detail: error.Message),
+        "vietqr.not_configured" => Results.Problem(statusCode: 503, detail: error.Message),
+        "patient.not_found" => Results.Problem(statusCode: 404, detail: error.Message),
+        "appointment.not_found" => Results.Problem(statusCode: 404, detail: error.Message),
         _                     => Results.Problem(statusCode: 400, detail: error.Message)
     };
 }
@@ -127,7 +140,6 @@ public static class InvoiceEndpoints
 // ── Request records ────────────────────────────────────────────────────────
 public sealed record CreateInvoiceRequest(
     Guid PatientId,
-    Guid ClinicId,
     Guid? AppointmentId,
     string? Notes,
     decimal DiscountAmount,
