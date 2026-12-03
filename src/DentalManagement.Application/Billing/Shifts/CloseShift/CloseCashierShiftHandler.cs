@@ -24,7 +24,7 @@ public sealed class CloseCashierShiftHandler
     public async Task<Result> Handle(CloseCashierShiftCommand command, CancellationToken cancellationToken)
     {
         var shift = await _shifts.GetByIdAsync(command.ShiftId, cancellationToken);
-        if (shift is null)
+        if (shift is null || shift.ClinicId != command.ClinicId)
             return Result.Failure("shift.not_found", $"Không tìm thấy ca làm việc '{command.ShiftId}'.");
 
         if (!shift.IsOpen)

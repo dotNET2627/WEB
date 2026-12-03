@@ -8,6 +8,7 @@ public enum ClaimStatusAction
 }
 
 public sealed record UpdateInsuranceClaimStatusCommand(
+    Guid ClinicId,
     Guid ClaimId,
     ClaimStatusAction Action,
     decimal? ApprovedAmount = null,

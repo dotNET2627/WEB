@@ -35,7 +35,7 @@ public sealed class ListInsuranceClaimsHandler
             return Result<IReadOnlyList<InsuranceClaimSummaryDto>>.Success([]);
 
         var patientIds = claims.Select(c => c.PatientId).Distinct().ToList();
-        var patients = await _patients.GetByIdsAsync(patientIds, cancellationToken);
+        var patients = await _patients.GetByIdsAsync(query.ClinicId, patientIds, cancellationToken);
         var patientMap = patients.ToDictionary(p => p.Id);
 
         var summaries = claims.Select(c =>

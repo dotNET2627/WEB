@@ -9,11 +9,20 @@ public interface IAppointmentRepository
         DateTimeOffset from,
         DateTimeOffset to,
         Guid? doctorId,
+        CancellationToken cancellationToken) =>
+        GetByDateRangeAsync(from, to, doctorId, null, cancellationToken);
+
+    Task<IReadOnlyList<Appointment>> GetByDateRangeAsync(
+        DateTimeOffset from,
+        DateTimeOffset to,
+        Guid? doctorId,
+        Guid? clinicId,
         CancellationToken cancellationToken);
     Task<IReadOnlyList<Appointment>> GetByClinicAndDateAsync(
         Guid clinicId,
         DateOnly date,
         CancellationToken cancellationToken);
+    Task<bool> LockDoctorScheduleAsync(Guid doctorId, Guid clinicId, CancellationToken cancellationToken);
     Task<bool> HasDoctorConflictAsync(
         Guid doctorId,
         DateTimeOffset startsAt,
@@ -23,4 +32,3 @@ public interface IAppointmentRepository
     Task AddAsync(Appointment appointment, CancellationToken cancellationToken);
     Task ReplaceAsync(Appointment appointment, CancellationToken cancellationToken);
 }
-

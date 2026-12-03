@@ -5,10 +5,11 @@ import { FinancialReportView } from "@/features/reports/FinancialReportView";
 
 export default function FinancialReportPage() {
   const { user } = useAuth();
-  const clinicId =
-    user?.activeClinicId ||
-    user?.assignedClinicIds?.[0] ||
-    "00000000-0000-0000-0000-000000000000";
+  const clinicId = user?.activeClinicId;
 
-  return <FinancialReportView clinicId={clinicId} />;
+  if (!clinicId) {
+    return <p className="text-sm text-slate-600">Chọn phòng khám để xem báo cáo tài chính.</p>;
+  }
+
+  return <FinancialReportView key={clinicId} clinicId={clinicId} />;
 }

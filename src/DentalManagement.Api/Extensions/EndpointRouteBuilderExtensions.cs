@@ -6,14 +6,6 @@ public static class EndpointRouteBuilderExtensions
 {
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/health", () => Results.Ok(new
-        {
-            status = "healthy",
-            service = "DentalManagement.Api"
-        }))
-        .WithName("HealthCheck")
-        .WithTags("System");
-
         var api = endpoints.MapGroup("/api/v1");
         api.MapGet("/", () => Results.Ok(new
         {
@@ -22,7 +14,16 @@ public static class EndpointRouteBuilderExtensions
         }));
 
         endpoints.MapAuthEndpoints();
+        endpoints.MapDoctorEndpoints();
+        endpoints.MapClinicEndpoints();
         endpoints.MapAppointmentEndpoints();
+        endpoints.MapPatientEndpoints();
+        endpoints.MapMedicalImageEndpoints();
+        endpoints.MapInventoryEndpoints();
+        endpoints.MapServiceEndpoints();
+        endpoints.MapPromotionEndpoints();
+        endpoints.MapTreatmentPlanEndpoints();
+        endpoints.MapTreatmentStepEndpoints();
         endpoints.MapReceptionEndpoints();
         endpoints.MapInvoiceEndpoints();
         endpoints.MapInsuranceClaimEndpoints();

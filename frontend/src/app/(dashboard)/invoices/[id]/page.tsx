@@ -6,8 +6,19 @@ import Link from "next/link";
 import { invoiceService } from "@/services/invoice-service";
 import type { InvoiceDto } from "@/types/invoice";
 import { InvoiceDetail } from "@/features/billing/InvoiceDetail";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function InvoiceDetailPage() {
+  const { user } = useAuth();
+  const clinicId = user?.activeClinicId;
+  if (!clinicId) {
+    return <p className="text-sm text-slate-600">Chọn phòng khám để xem hóa đơn.</p>;
+  }
+
+  return <ClinicInvoiceDetail key={clinicId} />;
+}
+
+function ClinicInvoiceDetail() {
   const params = useParams();
   const router = useRouter();
   const id =

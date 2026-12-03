@@ -1,3 +1,3 @@
 namespace DentalManagement.Application.Appointments.StartExam;
 
-public sealed record StartExamCommand(Guid AppointmentId);
+public sealed record StartExamCommand(Guid ClinicId, Guid AppointmentId);

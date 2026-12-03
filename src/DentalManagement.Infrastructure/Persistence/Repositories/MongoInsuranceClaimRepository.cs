@@ -19,9 +19,10 @@ public sealed class MongoInsuranceClaimRepository : IInsuranceClaimRepository
 
     public async Task<InsuranceClaim?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var doc = await _context.InsuranceClaims
-            .Find(d => d.Id == id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var find = _sessionAccessor.Current is { } session
+            ? _context.InsuranceClaims.Find(session, d => d.Id == id)
+            : _context.InsuranceClaims.Find(d => d.Id == id);
+        var doc = await find.FirstOrDefaultAsync(cancellationToken);
         return doc is null ? null : InsuranceClaimDocumentMapper.ToDomain(doc);
     }
 

@@ -9,6 +9,16 @@ import { format, parse, startOfWeek, getDay } from "date-fns";
 import { vi } from "date-fns/locale";
 import type { AppointmentListItem } from "@/types/appointment";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface CalEvent {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  resource: AppointmentListItem;
+  isDraggable: boolean;
+}
+
 // ─── date-fns localizer ──────────────────────────────────────────────────────
 const localizer = dateFnsLocalizer({
   format,

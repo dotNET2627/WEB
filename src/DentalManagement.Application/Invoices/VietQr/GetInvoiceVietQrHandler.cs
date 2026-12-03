@@ -25,10 +25,16 @@ public sealed class GetInvoiceVietQrHandler
     public async Task<Result<InvoiceVietQrDto>> Handle(GetInvoiceVietQrQuery query, CancellationToken cancellationToken)
     {
         var invoice = await _invoices.GetByIdAsync(query.InvoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice is null || invoice.ClinicId != query.ClinicId)
             return Result<InvoiceVietQrDto>.Failure("invoice.not_found", $"Không tìm thấy hóa đơn '{query.InvoiceId}'.");
 
-        var patient = await _patients.GetByIdAsync(invoice.PatientId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(_options.DefaultBankBin) || string.IsNullOrWhiteSpace(_options.DefaultAccountNumber))
+            return Result<InvoiceVietQrDto>.Failure("vietqr.not_configured", "Chưa cấu hình tài khoản nhận chuyển khoản.");
+
+        if (invoice.Status == InvoiceStatus.Cancelled || invoice.OutstandingAmount <= 0)
+            return Result<InvoiceVietQrDto>.Failure("invoice.no_balance", "Hóa đơn không còn số tiền cần thanh toán.");
+
+        var patient = await _patients.GetByIdAsync(invoice.ClinicId, invoice.PatientId, cancellationToken);
         var patientName = patient?.FullName ?? "Bệnh nhân";
 
         // Amount to pay: use specified amount or default to remaining outstanding balance

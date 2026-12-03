@@ -1,3 +1,7 @@
+using DentalManagement.Api.Extensions;
+using DentalManagement.Application.Abstractions.Persistence;
+using DentalManagement.Application.Abstractions.Services;
+using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Billing.Shifts;
 using DentalManagement.Application.Billing.Shifts.CloseShift;
 using DentalManagement.Application.Billing.Shifts.GetCurrentShift;
@@ -14,17 +18,23 @@ public static class CashierShiftEndpoints
     public static IEndpointRouteBuilder MapCashierShiftEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/cashier-shifts").WithTags("CashierShifts");
+        group.RequireClinic();
 
         // POST /open — Mở ca làm việc thu ngân
         group.MapPost("/open", async (
             OpenCashierShiftRequest req,
+            [FromServices] ICurrentUser user,
+            [FromServices] IUserRepository users,
             ICommandHandler<OpenCashierShiftCommand, Result<Guid>> handler,
             CancellationToken ct) =>
         {
+            if (user.UserId is not { } cashierId || await users.GetByIdAsync(cashierId, ct) is not { } cashier)
+                return Results.Forbid();
+
             var command = new OpenCashierShiftCommand(
-                req.ClinicId,
-                req.CashierId,
-                req.CashierName,
+                user.ClinicId!.Value,
+                cashierId,
+                cashier.FullName,
                 req.OpeningCash,
                 req.Notes);
 
@@ -39,12 +49,12 @@ public static class CashierShiftEndpoints
 
         // GET /current — Lấy ca làm việc hiện tại đang mở kèm số liệu đối soát thời gian thực
         group.MapGet("/current", async (
-            Guid clinicId,
             Guid? cashierId,
+            [FromServices] ICurrentUser user,
             IQueryHandler<GetCurrentCashierShiftQuery, Result<CashierShiftDto?>> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new GetCurrentCashierShiftQuery(clinicId, cashierId), ct);
+            var result = await handler.Handle(new GetCurrentCashierShiftQuery(user.ClinicId!.Value, cashierId), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(statusCode: 500, detail: result.Error!.Message);
@@ -56,10 +66,12 @@ public static class CashierShiftEndpoints
         group.MapPost("/{id:guid}/close", async (
             Guid id,
             CloseCashierShiftRequest req,
+            [FromServices] ICurrentUser user,
             ICommandHandler<CloseCashierShiftCommand, Result> handler,
             CancellationToken ct) =>
         {
             var command = new CloseCashierShiftCommand(
+                user.ClinicId!.Value,
                 id,
                 req.ActualCash,
                 req.ActualTransfer,
@@ -76,14 +88,14 @@ public static class CashierShiftEndpoints
 
         // GET / — Lịch sử danh sách các ca làm việc
         group.MapGet("/", async (
-            Guid clinicId,
             DateTimeOffset? from,
             DateTimeOffset? to,
             Guid? cashierId,
+            [FromServices] ICurrentUser user,
             IQueryHandler<ListCashierShiftsQuery, Result<IReadOnlyList<CashierShiftSummaryDto>>> handler,
             CancellationToken ct) =>
         {
-            var result = await handler.Handle(new ListCashierShiftsQuery(clinicId, from, to, cashierId), ct);
+            var result = await handler.Handle(new ListCashierShiftsQuery(user.ClinicId!.Value, from, to, cashierId), ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Results.Problem(statusCode: 500, detail: result.Error!.Message);
@@ -105,9 +117,6 @@ public static class CashierShiftEndpoints
 
 // ── Request records ────────────────────────────────────────────────────────
 public sealed record OpenCashierShiftRequest(
-    Guid ClinicId,
-    Guid CashierId,
-    string CashierName,
     decimal OpeningCash,
     string? Notes = null);
 

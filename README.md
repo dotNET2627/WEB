@@ -295,26 +295,29 @@ Value Object/Record: `{ Id, Code, Name, UnitPrice, IsActive }`
 | `InsuranceClaimStatus` | Processing, Approved, Rejected, Paid | InsuranceClaim |
 | `AuditAction` | Create, Update, Delete, View, SignIn, SignOut, Export | AuditLog |
 
-### 3.4 MongoDB Collections (17 collections trong production)
+### 3.4 MongoDB Collections (18 collections trong hệ thống)
+
+Quản lý tập trung tại `CollectionNames.cs` và khởi tạo tự động bởi `MongoIndexInitializer` + `DatabaseSeedHostedService`:
 
 ```
-users              — Tài khoản người dùng
-roles              — Vai trò hệ thống
-clinics            — Phòng khám / Chi nhánh
-doctors            — Hồ sơ bác sĩ
-patients           — Hồ sơ bệnh nhân (có embedded medicalHistory)
-appointments       — Lịch hẹn (có embedded plannedServices)
-treatmentPlans     — Phác đồ điều trị
-services           — Danh mục dịch vụ
-medicalImages      — Ảnh X-quang, hình ảnh y tế
-inventoryItems     — Danh mục vật tư
-inventoryBatches   — Lô vật tư (FEFO)
+users                 — Tài khoản người dùng
+roles                 — Vai trò hệ thống
+refresh_tokens        — Phiên đăng nhập (TTL Index tự hủy)
+clinics               — Phòng khám / Chi nhánh
+doctors               — Hồ sơ bác sĩ (kèm lịch trực tuần hoàn)
+patients              — Hồ sơ bệnh nhân (có embedded medicalHistory)
+appointments          — Lịch hẹn (có embedded plannedServices)
+treatmentPlans        — Phác đồ điều trị
+services              — Danh mục dịch vụ
+medicalImages         — Ảnh X-quang, hình ảnh y tế
+inventoryItems        — Danh mục vật tư
+inventoryBatches      — Lô vật tư (FEFO)
 inventoryTransactions — Giao dịch kho
-prescriptions      — Đơn thuốc
-invoices           — Hóa đơn (có embedded lines + payments)
-discountPrograms   — Chương trình giảm giá / Voucher
-insuranceClaims    — Yêu cầu bảo hiểm
-auditLogs          — Nhật ký kiểm toán (append-only)
+prescriptions         — Đơn thuốc
+invoices              — Hóa đơn (có embedded lines + payments)
+discountPrograms      — Chương trình giảm giá / Voucher
+insuranceClaims       — Yêu cầu bảo hiểm
+auditLogs             — Nhật ký kiểm toán (append-only)
 ```
 
 ### 3.5 Sơ đồ quan hệ chính
@@ -499,6 +502,13 @@ CreateAppointmentHandler.Handle(CreateAppointmentCommand)
 - **MongoDB Index Initialization**: Được triển khai qua `IHostedService` — chạy một lần khi app khởi động, idempotent (không lỗi nếu index đã tồn tại), bao gồm cả index FEFO cho inventory.
 
 ---
+
+## Chạy bản production
+
+- Dùng `docker compose -f docker-compose.yml up --build` để khởi động API, MongoDB replica set và Redis với cấu hình production. Cấu hình `FRONTEND_ORIGIN` và `NEXT_PUBLIC_API_BASE_URL` theo các URL HTTPS thực tế khi chạy frontend và API sau proxy.
+- Đặt mật khẩu riêng cho MongoDB và Redis cùng khóa ký JWT ngẫu nhiên tối thiểu 32 byte. Đặt `BOOTSTRAP_ADMIN_EMAIL` và `BOOTSTRAP_ADMIN_PASSWORD` để tạo quản trị viên đầu tiên. Sau khi đăng nhập và tạo chi nhánh từ màn hình **Chi nhánh**, gỡ hai biến bootstrap khỏi cấu hình. Nếu chuyển dữ liệu từ môi trường từng bật seed mẫu, hãy thu hồi tài khoản và phiên mẫu trước khi sử dụng.
+- API lưu tệp ảnh trong volume `medical_images`. Sao lưu volume này cùng dữ liệu MongoDB để khôi phục đầy đủ hồ sơ.
+- Bản production mở các màn hình nghiệp vụ đã kết nối API. Bàn khám, kê đơn, các màn hình quản trị mô phỏng và đăng nhập hoặc đặt lịch từ cổng bệnh nhân được giữ ở môi trường phát triển cho đến khi có tích hợp thật. Các màn hình đặt lịch tại quầy và tiếp đón dùng API.
 
 ## Phụ lục: Trạng thái hiện tại & Roadmap kỹ thuật
 
