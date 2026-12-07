@@ -10,3 +10,8 @@ public sealed record CreateTreatmentPlanRequest(
 
 public sealed record ApplyPromotionToTreatmentPlanRequest(
     string PromoCode);
+
+public sealed record SignTreatmentPlanRequest(
+    string? PatientSignatureBase64,
+    string? DoctorSignatureBase64,
+    string? ConsentNotes);

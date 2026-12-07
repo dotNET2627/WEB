@@ -6,9 +6,11 @@ using DentalManagement.Application.Security;
 using DentalManagement.Application.Treatments.ApplyPromotion;
 using DentalManagement.Application.Treatments.Common;
 using DentalManagement.Application.Treatments.CreateTreatmentPlan;
+using DentalManagement.Application.Treatments.ExportTreatmentPlanPdf;
 using DentalManagement.Application.Treatments.GetTreatmentPlanFinancialSummary;
 using DentalManagement.Application.Treatments.GetTreatmentPlansByPatient;
 using DentalManagement.Application.Treatments.RemovePromotion;
+using DentalManagement.Application.Treatments.SignTreatmentPlan;
 using DentalManagement.Domain.Common;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -175,6 +177,71 @@ public static class TreatmentPlanEndpoints
         })
         .WithName("RemovePromotionFromTreatmentPlan")
         .RequireAuthorization(DefaultPermissions.Patients.Update);
+
+        // 6. Lưu chữ ký cam kết của bệnh nhân / bác sĩ
+        group.MapPost("/{planId:guid}/signatures", async (
+            Guid patientId,
+            Guid planId,
+            [FromBody] SignTreatmentPlanRequest request,
+            [FromServices] ICurrentUser currentUser,
+            [FromServices] ICommandHandler<SignTreatmentPlanCommand, Result<bool>> handler,
+            [FromServices] IValidator<SignTreatmentPlanCommand> validator,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new SignTreatmentPlanCommand(
+                currentUser.ClinicId!.Value,
+                patientId,
+                planId,
+                request.PatientSignatureBase64,
+                request.DoctorSignatureBase64,
+                request.ConsentNotes);
+
+            var validationResult = await validator.ValidateAsync(command, cancellationToken);
+            if (!validationResult.IsValid)
+            {
+                return Results.ValidationProblem(validationResult.ToDictionary());
+            }
+
+            var result = await handler.Handle(command, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Không tìm thấy phác đồ",
+                    detail: result.Error!.Message);
+            }
+
+            return Results.Ok(new ApiResponse<bool>(true));
+        })
+        .WithName("SignTreatmentPlan")
+        .RequireAuthorization(DefaultPermissions.Patients.Update);
+
+        // 7. Xuất file PDF kế hoạch điều trị & phiếu cam kết
+        group.MapGet("/{planId:guid}/export-pdf", async (
+            Guid patientId,
+            Guid planId,
+            [FromServices] ICurrentUser currentUser,
+            [FromServices] IQueryHandler<ExportTreatmentPlanPdfQuery, Result<ExportTreatmentPlanPdfResult>> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var query = new ExportTreatmentPlanPdfQuery(
+                currentUser.ClinicId!.Value,
+                patientId,
+                planId);
+
+            var result = await handler.Handle(query, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Không thể xuất PDF",
+                    detail: result.Error!.Message);
+            }
+
+            return Results.File(result.Value!.Content, "application/pdf", result.Value.FileName);
+        })
+        .WithName("ExportTreatmentPlanPdf")
+        .RequireAuthorization(DefaultPermissions.Patients.Read);
 
         return endpoints;
     }
