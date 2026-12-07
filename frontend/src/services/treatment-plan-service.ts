@@ -3,7 +3,8 @@ import type {
   TreatmentPlan,
   CreateTreatmentPlanRequest,
   TreatmentPlanFinancialSummary,
-  ApplyPromotionRequest
+  ApplyPromotionRequest,
+  SignTreatmentPlanRequest
 } from "@/types/treatment-plan";
 
 export const treatmentPlanService = {
@@ -30,5 +31,14 @@ export const treatmentPlanService = {
   removePromo: (planId: string) =>
     apiClient.delete<{ data: TreatmentPlanFinancialSummary }>(
       `/api/v1/treatment-plans/${planId}/remove-promo`
-    )
+    ),
+
+  sign: (patientId: string, planId: string, payload: SignTreatmentPlanRequest) =>
+    apiClient.post<{ data: boolean }, SignTreatmentPlanRequest>(
+      `/api/v1/patients/${patientId}/treatment-plans/${planId}/signatures`,
+      payload
+    ),
+
+  exportPdfUrl: (patientId: string, planId: string) =>
+    `/api/v1/patients/${patientId}/treatment-plans/${planId}/export-pdf`
 };

@@ -18,6 +18,11 @@ export interface TreatmentPlan {
   promotionCode?: string | null;
   discountAmount?: number;
   finalAmount?: number;
+  patientSignatureBase64?: string | null;
+  patientSignedAt?: string | null;
+  doctorSignatureBase64?: string | null;
+  doctorSignedAt?: string | null;
+  consentNotes?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,6 +41,12 @@ export interface TreatmentPlanFinancialSummary {
 
 export interface ApplyPromotionRequest {
   promoCode: string;
+}
+
+export interface SignTreatmentPlanRequest {
+  patientSignatureBase64?: string | null;
+  doctorSignatureBase64?: string | null;
+  consentNotes?: string | null;
 }
 
 export interface CreateTreatmentPlanRequest {
