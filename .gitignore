@@ -11,6 +11,7 @@ frontend/out/
 .env
 .env.*
 !.env.example
+!.env.staging.example
 frontend/.env.local
 frontend/next-env.d.ts
 backend/appsettings.Local.json
@@ -24,6 +25,7 @@ src/**/appsettings.Local.json
 *.suo
 .DS_Store
 Thumbs.db
+actions-runner/
 .agent
 .agents
 test-results/

@@ -3,7 +3,7 @@ import { createPatientSession, verifyOtp } from "@/lib/otp-security";
 import { maskPhoneDisplay, validateVietnamesePhone } from "@/lib/phone-utils";
 
 export async function POST(request: NextRequest) {
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production" && process.env.ENABLE_DEV_PATIENT_AUTH !== "true") {
     return NextResponse.json(
       { success: false, error: "Đăng nhập bằng OTP hiện chưa mở. Vui lòng liên hệ phòng khám." },
       { status: 503 }
