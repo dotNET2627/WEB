@@ -19,7 +19,12 @@ public sealed record TreatmentPlanDto(
     decimal DiscountAmount,
     decimal FinalAmount,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? PatientSignatureBase64 = null,
+    DateTimeOffset? PatientSignedAt = null,
+    string? DoctorSignatureBase64 = null,
+    DateTimeOffset? DoctorSignedAt = null,
+    string? ConsentNotes = null);
 
 public sealed record TreatmentPlanFinancialSummaryDto(
     Guid TreatmentPlanId,

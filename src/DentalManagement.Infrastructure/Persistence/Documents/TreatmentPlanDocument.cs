@@ -45,4 +45,19 @@ public sealed class TreatmentPlanDocument : MongoDocument
 
     [BsonElement("finalAmount")]
     public decimal FinalAmount { get; init; }
+
+    [BsonElement("patientSignatureBase64")]
+    public string? PatientSignatureBase64 { get; init; }
+
+    [BsonElement("patientSignedAt")]
+    public DateTimeOffset? PatientSignedAt { get; init; }
+
+    [BsonElement("doctorSignatureBase64")]
+    public string? DoctorSignatureBase64 { get; init; }
+
+    [BsonElement("doctorSignedAt")]
+    public DateTimeOffset? DoctorSignedAt { get; init; }
+
+    [BsonElement("consentNotes")]
+    public string? ConsentNotes { get; init; }
 }

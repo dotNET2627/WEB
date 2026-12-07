@@ -22,6 +22,11 @@ internal static class TreatmentPlanDocumentMapper
         PromotionCode = plan.PromotionCode,
         DiscountAmount = plan.DiscountAmount,
         FinalAmount = plan.FinalAmount,
+        PatientSignatureBase64 = plan.PatientSignatureBase64,
+        PatientSignedAt = plan.PatientSignedAt,
+        DoctorSignatureBase64 = plan.DoctorSignatureBase64,
+        DoctorSignedAt = plan.DoctorSignedAt,
+        ConsentNotes = plan.ConsentNotes,
         CreatedAt = plan.CreatedAt,
         UpdatedAt = plan.UpdatedAt
     };
@@ -49,6 +54,11 @@ internal static class TreatmentPlanDocumentMapper
             doc.DiscountAmount,
             doc.FinalAmount,
             doc.CreatedAt,
-            doc.UpdatedAt);
+            doc.UpdatedAt,
+            doc.PatientSignatureBase64,
+            doc.PatientSignedAt,
+            doc.DoctorSignatureBase64,
+            doc.DoctorSignedAt,
+            doc.ConsentNotes);
     }
 }
