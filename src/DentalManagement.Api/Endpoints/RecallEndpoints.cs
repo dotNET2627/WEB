@@ -28,10 +28,10 @@ public static class RecallEndpoints
             [FromQuery] FollowUpRecallStatus? status,
             [FromQuery] DateTimeOffset? fromDate,
             [FromQuery] DateTimeOffset? toDate,
-            [FromQuery] bool overdueOnly,
             [FromServices] ICurrentUser currentUser,
             [FromServices] IQueryHandler<GetFollowUpRecallsQuery, Result<IReadOnlyList<FollowUpRecallDto>>> handler,
-            CancellationToken cancellationToken) =>
+            CancellationToken cancellationToken,
+            [FromQuery] bool overdueOnly = false) =>
         {
             var query = new GetFollowUpRecallsQuery(
                 currentUser.ClinicId!.Value,

@@ -131,6 +131,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICommandHandler<UpdateTreatmentStepCommand, Result<bool>>, UpdateTreatmentStepHandler>();
         services.AddScoped<ICommandHandler<ChangeTreatmentStepStatusCommand, Result<bool>>, ChangeTreatmentStepStatusHandler>();
         services.AddScoped<ICommandHandler<DeleteTreatmentStepCommand, Result<bool>>, DeleteTreatmentStepHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Treatments.SignTreatmentPlan.SignTreatmentPlanCommand, Result<bool>>, DentalManagement.Application.Treatments.SignTreatmentPlan.SignTreatmentPlanHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Treatments.ExportTreatmentPlanPdf.ExportTreatmentPlanPdfQuery, Result<DentalManagement.Application.Treatments.ExportTreatmentPlanPdf.ExportTreatmentPlanPdfResult>>, DentalManagement.Application.Treatments.ExportTreatmentPlanPdf.ExportTreatmentPlanPdfHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Treatments.ApplyPromotion.ApplyPromotionToTreatmentPlanCommand, Result<DentalManagement.Application.Treatments.Common.TreatmentPlanFinancialSummaryDto>>, DentalManagement.Application.Treatments.ApplyPromotion.ApplyPromotionToTreatmentPlanHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Treatments.RemovePromotion.RemovePromotionFromTreatmentPlanCommand, Result<DentalManagement.Application.Treatments.Common.TreatmentPlanFinancialSummaryDto>>, DentalManagement.Application.Treatments.RemovePromotion.RemovePromotionFromTreatmentPlanHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Treatments.GetTreatmentPlanFinancialSummary.GetTreatmentPlanFinancialSummaryQuery, Result<DentalManagement.Application.Treatments.Common.TreatmentPlanFinancialSummaryDto>>, DentalManagement.Application.Treatments.GetTreatmentPlanFinancialSummary.GetTreatmentPlanFinancialSummaryHandler>();
+
+        // Recall handlers
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Recalls.GenerateFollowUpRecall.GenerateFollowUpRecallCommand, Result<Guid>>, DentalManagement.Application.Recalls.GenerateFollowUpRecall.GenerateFollowUpRecallHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Recalls.GetFollowUpRecalls.GetFollowUpRecallsQuery, Result<IReadOnlyList<DentalManagement.Application.Recalls.Common.FollowUpRecallDto>>>, DentalManagement.Application.Recalls.GetFollowUpRecalls.GetFollowUpRecallsHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Recalls.UpdateFollowUpRecallStatus.UpdateFollowUpRecallStatusCommand, Result<bool>>, DentalManagement.Application.Recalls.UpdateFollowUpRecallStatus.UpdateFollowUpRecallStatusHandler>();
 
         // Invoice handlers
         services.AddScoped<ICommandHandler<DentalManagement.Application.Invoices.CreateInvoice.CreateInvoiceCommand, Result<Guid>>, DentalManagement.Application.Invoices.CreateInvoice.CreateInvoiceHandler>();

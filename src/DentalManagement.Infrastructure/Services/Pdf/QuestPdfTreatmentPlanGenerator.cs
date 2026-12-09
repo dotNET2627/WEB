@@ -17,6 +17,7 @@ public sealed class QuestPdfTreatmentPlanGenerator : ITreatmentPlanPdfGenerator
     static QuestPdfTreatmentPlanGenerator()
     {
         QuestPDF.Settings.License = LicenseType.Community;
+        QuestPDF.Settings.UseEnvironmentFonts = true;
     }
 
     public byte[] Generate(TreatmentPlanPdfModel model)

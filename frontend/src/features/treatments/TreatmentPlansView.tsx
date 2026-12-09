@@ -14,6 +14,8 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { CreateTreatmentPlanDrawer } from "@/components/treatments/create-treatment-plan-drawer";
 import { TreatmentStepsManager } from "@/components/treatments/treatment-steps-manager";
 import { SignaturePadModal } from "@/components/treatments/signature-pad-modal";
+import { env } from "@/lib/env";
+import { getAccessToken } from "@/lib/api-client";
 import { Plus, ClipboardList, User, Layers, PenTool, FileDown } from "lucide-react";
 
 export function TreatmentPlansView() {
@@ -212,8 +214,8 @@ function ClinicTreatmentPlansView() {
               if (!selectedPatientId) return;
               setExportingPlanId(row.id);
               try {
-                const baseUrl = process.env.NEXT_PUBLIC_API_URL || "";
-                const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+                const baseUrl = env.apiBaseUrl;
+                const token = getAccessToken();
                 const res = await fetch(
                   `${baseUrl}${treatmentPlanService.exportPdfUrl(selectedPatientId, row.id)}`,
                   {
