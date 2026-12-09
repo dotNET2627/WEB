@@ -9,6 +9,7 @@ public static class CollectionNames
     public const string PatientPortalAccess = "patientPortalAccess";
     public const string PatientAccountLinks = "patientAccountLinks";
     public const string SchemaMigrations = "schemaMigrations";
+    public const string Counters = "counters";
     public const string PatientPortalGoogleChallenges = "patientPortalGoogleChallenges";
     public const string PatientOtpChallenges = "patientOtpChallenges";
     public const string Clinics = "clinics";

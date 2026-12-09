@@ -18,7 +18,10 @@ public class MedicalImageServiceTests
     public MedicalImageServiceTests()
     {
         _service = new MedicalImageService(_patients, _images, _storage);
-        _patients.Patients.Add(new Patient(PatientId, ClinicId, "Phạm Văn Đạt", "BN004"));
+        var patient = new Patient(PatientId, "Phạm Văn Đạt",
+            PatientSource.Staff, PatientVerificationStatus.Verified, "BN004");
+        patient.AddClinic(ClinicId, "BN004", null, DateTimeOffset.UtcNow);
+        _patients.Patients.Add(patient);
     }
 
     private static UploadMedicalImageCommand Command(

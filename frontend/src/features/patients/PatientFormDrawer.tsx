@@ -26,7 +26,6 @@ export function PatientFormDrawer({
   const isEditing = !!patientToEdit;
 
   const [fullName, setFullName] = useState("");
-  const [patientCode, setPatientCode] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState(""); // yyyy-MM-dd for input[type="date"]
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,7 +34,6 @@ export function PatientFormDrawer({
   useEffect(() => {
     if (patientToEdit) {
       setFullName(patientToEdit.fullName || "");
-      setPatientCode(patientToEdit.patientCode || "");
       setPhoneNumber(patientToEdit.phoneNumber || "");
       if (patientToEdit.dateOfBirth) {
         // Normalize to yyyy-MM-dd if it's ISO string
@@ -46,7 +44,6 @@ export function PatientFormDrawer({
       }
     } else {
       setFullName("");
-      setPatientCode("");
       setPhoneNumber("");
       setDateOfBirth("");
     }
@@ -94,7 +91,6 @@ export function PatientFormDrawer({
       if (isEditing && patientToEdit) {
         const payload: UpdatePatientRequest = {
           fullName: trimmedName,
-          patientCode: patientCode.trim() || undefined,
           phoneNumber: trimmedPhone || undefined,
           dateOfBirth: dateOfBirth || undefined
         };
@@ -103,7 +99,6 @@ export function PatientFormDrawer({
       } else {
         const payload: CreatePatientRequest = {
           fullName: trimmedName,
-          patientCode: patientCode.trim() || undefined,
           phoneNumber: trimmedPhone || undefined,
           dateOfBirth: dateOfBirth || undefined
         };
@@ -173,43 +168,31 @@ export function PatientFormDrawer({
           />
         </FormField>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FormField
-            label="Mã hồ sơ bệnh nhân"
-            id="patient-code"
-            hint="Để trống nếu muốn hệ thống tự cấp mã"
-          >
-            <input
-              id="patient-code"
-              type="text"
-              autoComplete="off"
-              value={patientCode}
-              onChange={(e) => setPatientCode(e.target.value.toUpperCase())}
-              placeholder="ví dụ: BN-00123"
-              className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] font-mono text-[var(--text-sm)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            />
-          </FormField>
+        {isEditing && patientToEdit?.patientCode && (
+          <p className="text-sm text-[var(--color-text-muted)]">
+            Mã bệnh nhân: <span className="font-mono font-semibold text-[var(--color-text)]">{patientToEdit.patientCode}</span>
+          </p>
+        )}
 
-          <FormField
-            label="Số điện thoại di động"
+        <FormField
+          label="Số điện thoại di động"
+          id="patient-phone"
+          error={errors.phoneNumber}
+          hint="10 chữ số, ví dụ: 0912345678"
+        >
+          <input
             id="patient-phone"
-            error={errors.phoneNumber}
-            hint="10 chữ số, ví dụ: 0912345678"
-          >
-            <input
-              id="patient-phone"
-              type="tel"
-              autoComplete="tel-national"
-              value={phoneNumber}
-              onChange={(e) => {
-                setPhoneNumber(e.target.value);
-                if (errors.phoneNumber) setErrors((prev) => ({ ...prev, phoneNumber: "" }));
-              }}
-              placeholder="0912 345 678"
-              className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            />
-          </FormField>
-        </div>
+            type="tel"
+            autoComplete="tel-national"
+            value={phoneNumber}
+            onChange={(e) => {
+              setPhoneNumber(e.target.value);
+              if (errors.phoneNumber) setErrors((prev) => ({ ...prev, phoneNumber: "" }));
+            }}
+            placeholder="0912 345 678"
+            className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+          />
+        </FormField>
 
         <FormField
           label="Ngày sinh"

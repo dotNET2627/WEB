@@ -127,7 +127,9 @@ public class UpdateToothConditionHandlerTests
 
     private Patient AddPatient()
     {
-        var patient = new Patient(PatientId, ClinicId, "Lê Thị Cúc", "BN003");
+        var patient = new Patient(PatientId, "Lê Thị Cúc",
+            PatientSource.Staff, PatientVerificationStatus.Verified, "BN003");
+        patient.AddClinic(ClinicId, "BN003", null, DateTimeOffset.UtcNow);
         _repository.Patients.Add(patient);
         return patient;
     }

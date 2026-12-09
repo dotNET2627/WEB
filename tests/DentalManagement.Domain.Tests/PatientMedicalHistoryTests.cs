@@ -5,7 +5,13 @@ namespace DentalManagement.Domain.Tests;
 
 public class PatientMedicalHistoryTests
 {
-    private static Patient CreatePatient() => new(Guid.NewGuid(), Guid.NewGuid(), "Nguyễn Văn An", "BN001");
+    private static Patient CreatePatient()
+    {
+        var patient = new Patient(Guid.NewGuid(), "Nguyễn Văn An",
+            PatientSource.Staff, PatientVerificationStatus.Verified, "BN001");
+        patient.AddClinic(Guid.NewGuid(), "BN001", null, DateTimeOffset.UtcNow);
+        return patient;
+    }
 
     private static MedicalHistoryItem Item(string type = "allergy", string name = "Dị ứng Penicillin") =>
         new(type, name, "severe", "Gây sốc phản vệ", DateTimeOffset.UtcNow);
@@ -109,7 +115,13 @@ public class PatientMedicalHistoryTests
 
 public class PatientOdontogramTests
 {
-    private static Patient CreatePatient() => new(Guid.NewGuid(), Guid.NewGuid(), "Trần Thị Bé", "BN002");
+    private static Patient CreatePatient()
+    {
+        var patient = new Patient(Guid.NewGuid(), "Trần Thị Bé",
+            PatientSource.Staff, PatientVerificationStatus.Verified, "BN002");
+        patient.AddClinic(Guid.NewGuid(), "BN002", null, DateTimeOffset.UtcNow);
+        return patient;
+    }
 
     private static ToothCondition Tooth(int number, ToothConditionType condition = ToothConditionType.Caries) =>
         new(number, condition, [ToothSurface.O], "Ghi chú", DateTimeOffset.UtcNow, "bs-001");

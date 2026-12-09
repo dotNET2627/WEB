@@ -68,6 +68,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Clinics.Read,
                     DefaultPermissions.Patients.Read,
                     DefaultPermissions.Patients.Update,
+                    DefaultPermissions.Patients.Verify,
                     DefaultPermissions.Appointments.Read,
                     DefaultPermissions.Appointments.Create,
                     DefaultPermissions.Appointments.Update,
@@ -85,6 +86,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 doctorRole.AddPermission(DefaultPermissions.Clinics.Read);
                 doctorRole.AddPermission(DefaultPermissions.Prescriptions.Read);
                 doctorRole.AddPermission(DefaultPermissions.Prescriptions.Create);
+                doctorRole.AddPermission(DefaultPermissions.Patients.Verify);
                 await roleRepo.UpdateAsync(doctorRole, cancellationToken);
             }
 
@@ -97,6 +99,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Clinics.Read,
                     DefaultPermissions.Patients.Read,
                     DefaultPermissions.Patients.Create,
+                    DefaultPermissions.Patients.Verify,
                     DefaultPermissions.Appointments.Read,
                     DefaultPermissions.Appointments.Create,
                     DefaultPermissions.Appointments.Confirm,
@@ -116,6 +119,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 receptionistRole.AddPermission(DefaultPermissions.Appointments.CheckIn);
                 receptionistRole.AddPermission(DefaultPermissions.Appointments.Confirm);
                 receptionistRole.AddPermission(DefaultPermissions.Reception.Read);
+                receptionistRole.AddPermission(DefaultPermissions.Patients.Verify);
                 await roleRepo.UpdateAsync(receptionistRole, cancellationToken);
             }
 
@@ -323,14 +327,25 @@ public sealed class DatabaseSeedHostedService : IHostedService
 
             // Seed sample patients
             var patientRepo = scope.ServiceProvider.GetRequiredService<IPatientRepository>();
+            var patientCodeGenerator = scope.ServiceProvider.GetRequiredService<IPatientCodeGenerator>();
             var existingPatients = await patientRepo.GetPageAsync(defaultClinic.Id, new PagedQuery(1, 1), null, cancellationToken);
             Patient patient1;
             Patient patient2;
             Patient patient3;
 
+            async Task<Patient> CreateSeedPatientAsync(string name, string legacyCode)
+            {
+                var code = await patientCodeGenerator.NextAsync(cancellationToken);
+                var patient = new Patient(
+                    Guid.NewGuid(), name, PatientSource.Staff,
+                    PatientVerificationStatus.Verified, code);
+                patient.AddClinic(defaultClinic.Id, legacyCode, null, clock.UtcNow);
+                return patient;
+            }
+
             if (existingPatients.TotalCount == 0)
             {
-                patient1 = new Patient(Guid.NewGuid(), defaultClinic.Id, "Bệnh nhân thử 001", "BN-2026-0001");
+                patient1 = await CreateSeedPatientAsync("Bệnh nhân thử 001", "BN-2026-0001");
                 patient1.UpdateContact("Bệnh nhân thử 001", "0900 000 001", new DateOnly(1990, 5, 15));
                 patient1.AddMedicalHistory(new MedicalHistoryItem("allergy", "Penicillin", "high", "Dị ứng nổi mề đay và khó thở khi dùng kháng sinh Beta-lactam", clock.UtcNow));
                 patient1.AddMedicalHistory(new MedicalHistoryItem("condition", "Tăng huyết áp", "moderate", "Huyết áp ổn định 135/85 mmHg khi dùng Amlodipine 5mg", clock.UtcNow));
@@ -338,13 +353,13 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 patient1.UpsertToothCondition(new ToothCondition(36, ToothConditionType.Crown, [ToothSurface.M, ToothSurface.O, ToothSurface.D], "Mão toàn sứ Zirconia sau điều trị tủy", clock.UtcNow, "BS. CKI Trần Minh Trí"));
                 await patientRepo.AddAsync(patient1, cancellationToken);
 
-                patient2 = new Patient(Guid.NewGuid(), defaultClinic.Id, "Bệnh nhân thử 002", "BN-2026-0002");
+                patient2 = await CreateSeedPatientAsync("Bệnh nhân thử 002", "BN-2026-0002");
                 patient2.UpdateContact("Bệnh nhân thử 002", "0900 000 002", new DateOnly(1985, 11, 20));
                 patient2.AddMedicalHistory(new MedicalHistoryItem("medication", "Aspirin 81mg", "moderate", "Thuốc chống đông máu tim mạch, cần hội chẩn trước phẫu thuật", clock.UtcNow));
                 patient2.UpsertToothCondition(new ToothCondition(21, ToothConditionType.Caries, [ToothSurface.B, ToothSurface.M], "Mẻ góc cắn và sâu men mặt ngoài", clock.UtcNow, "ThS. BS Lê Thanh Hương"));
                 await patientRepo.AddAsync(patient2, cancellationToken);
 
-                patient3 = new Patient(Guid.NewGuid(), defaultClinic.Id, "Bệnh nhân thử 003", "BN-2026-0003");
+                patient3 = await CreateSeedPatientAsync("Bệnh nhân thử 003", "BN-2026-0003");
                 patient3.UpdateContact("Bệnh nhân thử 003", "0900 000 003", new DateOnly(2002, 8, 3));
                 patient3.AddMedicalHistory(new MedicalHistoryItem("none", "Chưa ghi nhận dị ứng", null, "Đã khai thác bệnh sử và khám sàng lọc", clock.UtcNow));
                 patient3.UpsertToothCondition(new ToothCondition(48, ToothConditionType.Extracted, [], "Răng khôn hàm dưới mọc lệch kẹt đã nhổ tiểu phẫu", clock.UtcNow, "BS. Nguyễn Hoàng Nam"));
@@ -355,7 +370,8 @@ public sealed class DatabaseSeedHostedService : IHostedService
             else
             {
                 var patientList = await patientRepo.GetPageAsync(defaultClinic.Id, new PagedQuery(1, 3), null, cancellationToken);
-                patient1 = patientList.Items.ElementAtOrDefault(0) ?? new Patient(Guid.NewGuid(), defaultClinic.Id, "Bệnh nhân thử 001");
+                patient1 = patientList.Items.ElementAtOrDefault(0) ??
+                    await CreateSeedPatientAsync("Bệnh nhân thử 001", "BN-2026-0001");
                 patient2 = patientList.Items.ElementAtOrDefault(1) ?? patient1;
                 patient3 = patientList.Items.ElementAtOrDefault(2) ?? patient1;
             }

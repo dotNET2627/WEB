@@ -183,7 +183,10 @@ public sealed class PatientAccountAccessTests
             var clinic = new Clinic(Guid.NewGuid(), clinicName, "Address test");
             _clinics[clinic.Id] = clinic;
             var identity = new PatientPortalIdentity(Guid.NewGuid(), clinic.Id);
-            _patients.Patients.Add(new Patient(identity.PatientId, identity.ClinicId, "Patient " + clinicName));
+            var patient = new Patient(identity.PatientId, "Patient " + clinicName,
+                PatientSource.Staff, PatientVerificationStatus.Pending);
+            patient.AddClinic(identity.ClinicId, null, null, DateTimeOffset.UtcNow);
+            _patients.Patients.Add(patient);
             return identity;
         }
 

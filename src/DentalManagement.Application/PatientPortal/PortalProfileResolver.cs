@@ -112,7 +112,7 @@ public sealed class PortalProfileResolver(
         var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
         var clinic = await clinics.GetByIdAsync(identity.ClinicId, ct);
         return patient is not null && clinic is { IsActive: true }
-            ? new(patient.Id, patient.ClinicId, patient.FullName, patient.PatientCode, clinic.Name, relationship,
+            ? new(patient.Id, identity.ClinicId, patient.FullName, patient.PatientCode, clinic.Name, relationship,
                 verifiedAt, lastUsedAt)
             : null;
     }

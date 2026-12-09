@@ -8,6 +8,7 @@ public static class DefaultPermissions
         public const string Create = "patients.create";
         public const string Update = "patients.update";
         public const string Delete = "patients.delete";
+        public const string Verify = "patients.verify";
         public const string PortalAccess = "patients.portal.manage";
     }
 
@@ -89,7 +90,7 @@ public static class DefaultPermissions
     [
         Clinics.Read, Clinics.Create, Clinics.Update, Clinics.Delete,
         Doctors.Read, Doctors.Create, Doctors.Update, Doctors.Delete,
-        Patients.Read, Patients.Create, Patients.Update, Patients.Delete, Patients.PortalAccess,
+        Patients.Read, Patients.Create, Patients.Update, Patients.Delete, Patients.Verify, Patients.PortalAccess,
         Appointments.Read, Appointments.Create, Appointments.Update, Appointments.Confirm, Appointments.Cancel, Appointments.CheckIn, Appointments.Treat,
         Reception.Read,
         Invoices.Read, Invoices.Create, Invoices.Pay, Invoices.Refund,

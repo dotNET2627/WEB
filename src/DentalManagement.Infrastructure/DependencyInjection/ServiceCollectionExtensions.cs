@@ -36,6 +36,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MongoIndexInitializer>();
         services.AddHostedService<MongoIndexInitializerHostedService>();
         services.AddSingleton<PortalAccountLinkBackfill>();
+        services.AddSingleton<GlobalPatientBackfill>();
         services.AddHostedService<MongoDataMigrationHostedService>();
 
         // Redis – IDistributedCache (used for output cache and token blacklist)
@@ -53,6 +54,7 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddSingleton<IClock, DentalManagement.Infrastructure.Services.SystemClock>();
+        services.AddSingleton<IPatientCodeGenerator, MongoPatientCodeGenerator>();
         services.AddSingleton<IPasswordHasher, DentalManagement.Infrastructure.Security.BcryptPasswordHasher>();
         services.AddSingleton<ITokenService, DentalManagement.Infrastructure.Security.JsonWebTokenService>();
 

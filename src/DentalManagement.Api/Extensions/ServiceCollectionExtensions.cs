@@ -13,6 +13,7 @@ using DentalManagement.Application.PatientPortal;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Insurance;
 using DentalManagement.Domain.Inventory;
+using DentalManagement.Domain.Patients;
 using DentalManagement.Domain.Treatments;
 using DentalManagement.Infrastructure.Security;
 using FluentValidation;
@@ -44,6 +45,8 @@ public static class ServiceCollectionExtensions
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<TreatmentStepStatus>(allowIntegerValues: false));
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<InsuranceType>());
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ClaimStatusAction>());
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<PatientSource>(allowIntegerValues: false));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<PatientVerificationStatus>(allowIntegerValues: false));
         });
         services.AddHttpContextAccessor();
 

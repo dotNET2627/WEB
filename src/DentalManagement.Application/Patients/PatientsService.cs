@@ -1,4 +1,5 @@
 using DentalManagement.Application.Abstractions.Persistence;
+using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Common;
 using DentalManagement.Domain.Patients;
@@ -10,7 +11,9 @@ namespace DentalManagement.Application.Patients;
 public sealed class PatientService(
     IPatientRepository patients,
     IValidator<CreatePatientCommand> validator,
-    IValidator<AddMedicalHistoryCommand> historyValidator)
+    IValidator<AddMedicalHistoryCommand> historyValidator,
+    IPatientCodeGenerator codeGenerator,
+    IClock clock)
 {
     public async Task<Result<Guid>> CreateAsync(CreatePatientCommand command, CancellationToken cancellationToken)
     {
@@ -18,27 +21,58 @@ public sealed class PatientService(
         if (!validation.IsValid)
             return Result<Guid>.Failure("patient.invalid", string.Join(" ", validation.Errors.Select(x => x.ErrorMessage)));
 
-        var code = string.IsNullOrWhiteSpace(command.PatientCode) ? null : command.PatientCode.Trim();
-        if (code is not null && await patients.PatientCodeExistsAsync(command.ClinicId, code, cancellationToken))
-            return Result<Guid>.Failure("patient.duplicate_code", "Mã bệnh nhân đã tồn tại trong phòng khám.");
+        var legacyCode = string.IsNullOrWhiteSpace(command.PatientCode)
+            ? null
+            : command.PatientCode.Trim();
 
-        var patient = new Patient(Guid.NewGuid(), command.ClinicId, command.FullName, code);
+        var normalizedPhone = MobilePhone.Normalize(command.PhoneNumber);
+        if (normalizedPhone is not null && command.DateOfBirth is { } dateOfBirth)
+        {
+            var existing = await patients.FindByPhoneAndDateOfBirthAsync(
+                normalizedPhone, dateOfBirth, cancellationToken);
+
+            if (existing is not null)
+            {
+                if (existing.HasClinic(command.ClinicId))
+                    return Result<Guid>.Success(existing.Id);
+
+                var membership = new PatientClinicMembership(
+                    command.ClinicId, legacyCode, null, clock.UtcNow);
+
+                if (!await patients.AddClinicAsync(existing.Id, membership, cancellationToken))
+                    return Result<Guid>.Failure(
+                        "patient.not_found", "Không thể gắn hồ sơ vào phòng khám.");
+
+                return Result<Guid>.Success(existing.Id);
+            }
+        }
+
+        var patient = new Patient(
+            Guid.NewGuid(),
+            command.FullName,
+            PatientSource.Staff,
+            PatientVerificationStatus.Verified,
+            await codeGenerator.NextAsync(cancellationToken));
+
         patient.UpdateContact(command.FullName, command.PhoneNumber, command.DateOfBirth);
+        patient.AddClinic(command.ClinicId, legacyCode, null, clock.UtcNow);
+
         try
         {
             await patients.AddAsync(patient, cancellationToken);
         }
         catch (DuplicatePatientCodeException)
         {
-            return Result<Guid>.Failure("patient.duplicate_code", "Mã bệnh nhân đã tồn tại trong phòng khám.");
+            return Result<Guid>.Failure("patient.duplicate_code", "Mã bệnh nhân đã tồn tại.");
         }
+
         return Result<Guid>.Success(patient.Id);
     }
 
     public async Task<Result<PatientDto>> UpdateAsync(UpdatePatientCommand command, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(new CreatePatientCommand(
-            command.ClinicId, command.FullName, command.PatientCode, command.PhoneNumber, command.DateOfBirth), cancellationToken);
+            command.ClinicId, command.FullName, null, command.PhoneNumber, command.DateOfBirth), cancellationToken);
         if (!validation.IsValid)
             return Result<PatientDto>.Failure("patient.invalid", string.Join(" ", validation.Errors.Select(x => x.ErrorMessage)));
 
@@ -46,21 +80,38 @@ public sealed class PatientService(
         if (patient is null)
             return Result<PatientDto>.Failure("patient.not_found", "Không tìm thấy bệnh nhân.");
 
-        var code = string.IsNullOrWhiteSpace(command.PatientCode) ? null : command.PatientCode.Trim();
-        if (code is not null && code != patient.PatientCode &&
-            await patients.PatientCodeExistsAsync(command.ClinicId, code, cancellationToken))
-            return Result<PatientDto>.Failure("patient.duplicate_code", "Mã bệnh nhân đã tồn tại trong phòng khám.");
+        patient.UpdateContact(command.FullName, command.PhoneNumber, command.DateOfBirth);
+        if (!await patients.UpdateProfileAsync(patient, cancellationToken))
+            return Result<PatientDto>.Failure("patient.not_found", "Không tìm thấy bệnh nhân.");
 
-        patient.UpdateProfile(command.FullName, code, command.PhoneNumber, command.DateOfBirth);
-        try
+        return Result<PatientDto>.Success(PatientDto.FromDomain(patient));
+    }
+
+    public async Task<Result<PatientDto>> VerifyAsync(
+        VerifyPatientCommand command, CancellationToken cancellationToken)
+    {
+        var patient = await patients.GetByIdAsync(
+            command.ClinicId, command.PatientId, cancellationToken);
+
+        if (patient is null)
+            return Result<PatientDto>.Failure(
+                "patient.not_found", "Không tìm thấy bệnh nhân.");
+
+        if (patient.VerificationStatus == PatientVerificationStatus.Pending)
         {
-            if (!await patients.UpdateProfileAsync(patient, cancellationToken))
-                return Result<PatientDto>.Failure("patient.not_found", "Không tìm thấy bệnh nhân.");
+            var code = await codeGenerator.NextAsync(cancellationToken);
+            if (patient.Verify(command.StaffId, code, clock.UtcNow) &&
+                !await patients.UpdateVerificationAsync(patient, cancellationToken))
+            {
+                patient = await patients.GetByIdAsync(
+                    command.ClinicId, command.PatientId, cancellationToken);
+
+                if (patient is null)
+                    return Result<PatientDto>.Failure(
+                        "patient.not_found", "Không tìm thấy bệnh nhân.");
+            }
         }
-        catch (DuplicatePatientCodeException)
-        {
-            return Result<PatientDto>.Failure("patient.duplicate_code", "Mã bệnh nhân đã tồn tại trong phòng khám.");
-        }
+
         return Result<PatientDto>.Success(PatientDto.FromDomain(patient));
     }
 
@@ -169,8 +220,10 @@ public sealed record CreatePatientCommand(
     DateOnly? DateOfBirth);
 
 public sealed record UpdatePatientCommand(
-    Guid ClinicId, Guid Id, string FullName, string? PatientCode,
+    Guid ClinicId, Guid Id, string FullName,
     string? PhoneNumber, DateOnly? DateOfBirth);
+
+public sealed record VerifyPatientCommand(Guid ClinicId, Guid PatientId, Guid StaffId);
 
 public sealed record DeletePatientCommand(Guid ClinicId, Guid Id);
 

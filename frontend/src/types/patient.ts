@@ -1,10 +1,23 @@
+export type PatientSource = "Staff" | "Portal";
+export type PatientVerificationStatus = "Pending" | "Verified";
+
+export interface PatientClinicMembership {
+  clinicId: string;
+  legacyPatientCode?: string | null;
+  firstVisitAt?: string | null;
+  addedAt: string;
+}
+
 export interface PatientListItem {
   id: string;
-  clinicId?: string;
   patientCode?: string;
   fullName: string;
   phoneNumber?: string;
   dateOfBirth?: string; // ISO date string or yyyy-MM-dd
+  source?: PatientSource;
+  verificationStatus?: PatientVerificationStatus;
+  verifiedAt?: string | null;
+  clinics?: PatientClinicMembership[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -23,14 +36,12 @@ export interface PatientDetail extends PatientListItem {
 
 export interface CreatePatientRequest {
   fullName: string;
-  patientCode?: string;
   phoneNumber?: string;
   dateOfBirth?: string; // yyyy-MM-dd
 }
 
 export interface UpdatePatientRequest {
   fullName: string;
-  patientCode?: string;
   phoneNumber?: string;
   dateOfBirth?: string;
 }

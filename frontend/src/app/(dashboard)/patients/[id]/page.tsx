@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { patientService } from "@/services/patient-service";
 import type { PatientDetail, MedicalHistoryItem } from "@/types/patient";
 import { useToast } from "@/components/ui/toast";
+import { StatusTag } from "@/components/ui/status-tag";
 import { PatientFormDrawer } from "@/features/patients/PatientFormDrawer";
 import { OdontogramView } from "@/features/patients/odontogram/OdontogramView";
 import { MedicalImageGallery } from "@/features/patients/images/MedicalImageGallery";
@@ -198,6 +199,11 @@ export default function PatientDetailPage() {
                 <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] font-mono text-[var(--text-xs)] font-bold tabular-nums">
                   {patient.patientCode || `BN-${patient.id.slice(0, 6).toUpperCase()}`}
                 </span>
+                {patient.verificationStatus === "Pending" ? (
+                  <StatusTag variant="warning">Chờ xác minh</StatusTag>
+                ) : patient.verificationStatus === "Verified" ? (
+                  <StatusTag variant="success">Đã xác minh</StatusTag>
+                ) : null}
               </div>
 
               {/* Patient Metadata (Age, DOB, Phone) */}
@@ -224,6 +230,12 @@ export default function PatientDetailPage() {
                   </button>
                 </div>
               </div>
+
+              {patient.clinics?.length ? (
+                <div className="mt-1.5 text-[var(--text-xs)] text-[var(--color-text-muted)]">
+                  Đã tiếp nhận tại {patient.clinics.length} chi nhánh
+                </div>
+              ) : null}
             </div>
           </div>
 

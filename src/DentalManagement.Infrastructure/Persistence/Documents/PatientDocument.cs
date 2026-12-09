@@ -1,3 +1,5 @@
+using DentalManagement.Domain.Patients;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace DentalManagement.Infrastructure.Persistence.Documents;
@@ -7,8 +9,9 @@ public sealed class PatientDocument : MongoDocument
     [BsonElement("isDeleted")]
     public bool IsDeleted { get; init; }
 
-    [BsonElement("clinicId")]
-    public Guid ClinicId { get; init; }
+    /// <summary>Legacy. Chỉ dùng để rollback; contract phase sẽ xóa.</summary>
+    [BsonElement("clinicId"), BsonIgnoreIfDefault]
+    public Guid? ClinicId { get; init; }
 
     [BsonElement("patientCode")]
     public string? PatientCode { get; init; }
@@ -19,8 +22,26 @@ public sealed class PatientDocument : MongoDocument
     [BsonElement("phoneNumber")]
     public string? PhoneNumber { get; init; }
 
+    [BsonElement("phoneNormalized")]
+    public string? PhoneNormalized { get; init; }
+
     [BsonElement("dateOfBirth")]
     public DateOnly? DateOfBirth { get; init; }
+
+    [BsonElement("source"), BsonRepresentation(BsonType.String)]
+    public PatientSource Source { get; init; }
+
+    [BsonElement("verificationStatus"), BsonRepresentation(BsonType.String)]
+    public PatientVerificationStatus VerificationStatus { get; init; }
+
+    [BsonElement("verifiedAt")]
+    public DateTimeOffset? VerifiedAt { get; init; }
+
+    [BsonElement("verifiedBy")]
+    public Guid? VerifiedBy { get; init; }
+
+    [BsonElement("clinics")]
+    public IReadOnlyCollection<PatientClinicMembershipDocument> Clinics { get; init; } = [];
 
     [BsonElement("medicalHistory")]
     public IReadOnlyCollection<MedicalHistoryDocument> MedicalHistory { get; init; } = [];
@@ -28,6 +49,12 @@ public sealed class PatientDocument : MongoDocument
     [BsonElement("teeth")]
     public IReadOnlyCollection<ToothConditionDocument> Teeth { get; init; } = [];
 }
+
+public sealed record PatientClinicMembershipDocument(
+    [property: BsonElement("clinicId")] Guid ClinicId,
+    [property: BsonElement("legacyPatientCode")] string? LegacyPatientCode,
+    [property: BsonElement("firstVisitAt")] DateOnly? FirstVisitAt,
+    [property: BsonElement("addedAt")] DateTimeOffset AddedAt);
 
 public sealed record MedicalHistoryDocument(
     string Type,

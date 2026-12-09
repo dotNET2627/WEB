@@ -15,15 +15,18 @@ public sealed class MongoIndexInitializer
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
-        await _context.Patients.Indexes.CreateOneAsync(
-            new CreateIndexModel<PatientDocument>(
-                Builders<PatientDocument>.IndexKeys.Ascending(document => document.ClinicId).Ascending(document => document.PatientCode),
-                new CreateIndexOptions<PatientDocument>
-                {
-                    Unique = true,
-                    PartialFilterExpression = Builders<PatientDocument>.Filter.Type(document => document.PatientCode, BsonType.String),
-                    Name = "uq_patients_clinic_patient_code"
-                }),
+        // Unique index toàn cục được tạo trong GlobalPatientBackfill sau khi backfill.
+        await _context.Patients.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<PatientDocument>(
+                    Builders<PatientDocument>.IndexKeys.Ascending("clinics.clinicId"),
+                    new CreateIndexOptions { Name = "ix_patients_clinics_clinic" }),
+                new CreateIndexModel<PatientDocument>(
+                    Builders<PatientDocument>.IndexKeys
+                        .Ascending(document => document.PhoneNormalized)
+                        .Ascending(document => document.DateOfBirth),
+                    new CreateIndexOptions { Name = "ix_patients_phone_dob" })
+            ],
             cancellationToken: cancellationToken);
 
         await _context.MedicalImages.Indexes.CreateOneAsync(

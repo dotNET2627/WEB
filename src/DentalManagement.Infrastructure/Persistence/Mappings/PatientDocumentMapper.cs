@@ -8,11 +8,24 @@ internal static class PatientDocumentMapper
     public static PatientDocument ToDocument(Patient patient) => new()
     {
         Id = patient.Id,
-        ClinicId = patient.ClinicId,
+        // Legacy rollback field: first membership wins. Contract phase removes it.
+        ClinicId = patient.Clinics.FirstOrDefault()?.ClinicId,
         PatientCode = patient.PatientCode,
         FullName = patient.FullName,
         PhoneNumber = patient.PhoneNumber,
+        PhoneNormalized = MobilePhone.Normalize(patient.PhoneNumber),
         DateOfBirth = patient.DateOfBirth,
+        Source = patient.Source,
+        VerificationStatus = patient.VerificationStatus,
+        VerifiedAt = patient.VerifiedAt,
+        VerifiedBy = patient.VerifiedBy,
+        Clinics = patient.Clinics
+            .Select(clinic => new PatientClinicMembershipDocument(
+                clinic.ClinicId,
+                clinic.LegacyPatientCode,
+                clinic.FirstVisitAt,
+                clinic.AddedAt))
+            .ToArray(),
         CreatedAt = patient.CreatedAt,
         UpdatedAt = patient.UpdatedAt,
         MedicalHistory = patient.MedicalHistory
@@ -31,15 +44,58 @@ internal static class PatientDocumentMapper
 
     public static Patient ToDomain(PatientDocument document)
     {
-        var patient = new Patient(document.Id, document.ClinicId, document.FullName, document.PatientCode);
+        var status = document.VerificationStatus;
+
+        // Legacy documents predate verificationStatus. A stored code means the
+        // profile was already verified; a missing code means it was not.
+        if (status == PatientVerificationStatus.Pending &&
+            !string.IsNullOrWhiteSpace(document.PatientCode))
+        {
+            status = PatientVerificationStatus.Verified;
+        }
+        else if (status == PatientVerificationStatus.Verified &&
+                 string.IsNullOrWhiteSpace(document.PatientCode))
+        {
+            status = PatientVerificationStatus.Pending;
+        }
+
+        var patient = new Patient(
+            document.Id,
+            document.FullName,
+            document.Source,
+            status,
+            document.PatientCode,
+            document.VerifiedAt,
+            document.VerifiedBy);
+
         patient.UpdateContact(document.FullName, document.PhoneNumber, document.DateOfBirth);
 
-        foreach (var item in document.MedicalHistory)
+        var clinics = document.Clinics ?? [];
+        foreach (var clinic in clinics)
+        {
+            patient.AddClinic(
+                clinic.ClinicId,
+                clinic.LegacyPatientCode,
+                clinic.FirstVisitAt,
+                clinic.AddedAt);
+        }
+
+        // Legacy documents have no clinics[] until the backfill runs.
+        if (clinics.Count == 0 && document.ClinicId is { } legacyClinicId)
+        {
+            patient.AddClinic(
+                legacyClinicId,
+                document.PatientCode,
+                null,
+                document.CreatedAt);
+        }
+
+        foreach (var item in document.MedicalHistory ?? [])
         {
             patient.AddMedicalHistory(new MedicalHistoryItem(item.Type, item.Name, item.Severity, item.Note, item.UpdatedAt));
         }
 
-        foreach (var tooth in document.Teeth)
+        foreach (var tooth in document.Teeth ?? [])
         {
             if (!ToothCondition.IsValidToothNumber(tooth.ToothNumber) ||
                 !ToothConditionTypeExtensions.TryParse(tooth.Condition, out var condition) ||

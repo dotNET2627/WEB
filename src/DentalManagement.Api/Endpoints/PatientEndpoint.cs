@@ -109,7 +109,7 @@ public static class PatientEndpoints
 
         // Thêm bệnh nhân.
         group.MapPost("", async (
-            PatientRequest request,
+            CreatePatientRequest request,
             [FromServices] ICurrentUser user,
             [FromServices] PatientService service,
             CancellationToken ct) =>
@@ -138,7 +138,7 @@ public static class PatientEndpoints
         // Sửa bệnh nhân.
         group.MapPut("/{id:guid}", async (
             Guid id,
-            PatientRequest request,
+            UpdatePatientRequest request,
             [FromServices] ICurrentUser user,
             [FromServices] PatientService service,
             CancellationToken ct) =>
@@ -148,7 +148,6 @@ public static class PatientEndpoints
                     user.ClinicId!.Value,
                     id,
                     request.FullName,
-                    request.PatientCode,
                     request.PhoneNumber,
                     request.DateOfBirth),
                 ct);
@@ -181,6 +180,32 @@ public static class PatientEndpoints
         .WithName("DeletePatient")
         .RequireAuthorization(DefaultPermissions.Patients.Delete)
         .Produces(204)
+        .ProducesProblem(404);
+
+        // Xác minh hồ sơ đang chờ và cấp mã toàn chuỗi.
+        group.MapPost("/{id:guid}/verify", async (
+            Guid id,
+            [FromServices] ICurrentUser user,
+            [FromServices] PatientService service,
+            [FromServices] IAuditRepository audit,
+            [FromServices] IClock clock,
+            HttpContext context,
+            CancellationToken ct) =>
+        {
+            var result = await service.VerifyAsync(
+                new VerifyPatientCommand(user.ClinicId!.Value, id, user.UserId!.Value), ct);
+
+            if (result.IsFailure) return ToProblem(result.Error!);
+
+            await audit.AppendAsync(new(Guid.NewGuid(), clock.UtcNow, user.UserId!.Value,
+                context.Connection.RemoteIpAddress?.ToString(), "patient.verify",
+                "patient", id, null, null, null, user.ClinicId), ct);
+
+            return Results.Ok(result.Value);
+        })
+        .WithName("VerifyPatient")
+        .RequireAuthorization(DefaultPermissions.Patients.Verify)
+        .Produces<PatientDto>()
         .ProducesProblem(404);
 
         // ---- Tiền sử bệnh lý (medical history) ----
@@ -330,9 +355,14 @@ public static class PatientEndpoints
     }
 }
 
-public sealed record PatientRequest(
+public sealed record CreatePatientRequest(
     string FullName,
     string? PatientCode = null,
+    string? PhoneNumber = null,
+    DateOnly? DateOfBirth = null);
+
+public sealed record UpdatePatientRequest(
+    string FullName,
     string? PhoneNumber = null,
     DateOnly? DateOfBirth = null);
 

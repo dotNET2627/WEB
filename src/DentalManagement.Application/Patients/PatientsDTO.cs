@@ -2,20 +2,39 @@ using DentalManagement.Domain.Patients;
 
 namespace DentalManagement.Application.Patients;
 
+public sealed record PatientClinicDto(
+    Guid ClinicId,
+    string? LegacyPatientCode,
+    DateOnly? FirstVisitAt,
+    DateTimeOffset AddedAt)
+{
+    public static PatientClinicDto FromDomain(PatientClinicMembership membership) => new(
+        membership.ClinicId,
+        membership.LegacyPatientCode,
+        membership.FirstVisitAt,
+        membership.AddedAt);
+}
+
 public sealed record PatientDto(
-    Guid Id, Guid ClinicId, string FullName, string? PatientCode,
+    Guid Id, string FullName, string? PatientCode,
     string? PhoneNumber, DateOnly? DateOfBirth,
+    PatientSource Source, PatientVerificationStatus VerificationStatus,
+    DateTimeOffset? VerifiedAt,
+    IReadOnlyList<PatientClinicDto> Clinics,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     IReadOnlyList<MedicalHistoryItemDto> MedicalHistory,
     IReadOnlyList<ToothConditionDto> Odontogram)
 {
     public static PatientDto FromDomain(Patient patient) => new(
         patient.Id,
-        patient.ClinicId,
         patient.FullName,
         patient.PatientCode,
         patient.PhoneNumber,
         patient.DateOfBirth,
+        patient.Source,
+        patient.VerificationStatus,
+        patient.VerifiedAt,
+        patient.Clinics.Select(PatientClinicDto.FromDomain).ToArray(),
         patient.CreatedAt,
         patient.UpdatedAt,
         patient.MedicalHistory

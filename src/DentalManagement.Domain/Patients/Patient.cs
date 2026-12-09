@@ -6,12 +6,16 @@ public sealed class Patient : AuditableEntity
 {
     private readonly List<MedicalHistoryItem> _medicalHistory = [];
     private readonly List<ToothCondition> _teeth = [];
+    private readonly List<PatientClinicMembership> _clinics = [];
 
     public Patient(
         Guid id,
-        Guid clinicId,
         string fullName,
-        string? patientCode = null)
+        PatientSource source,
+        PatientVerificationStatus verificationStatus,
+        string? patientCode = null,
+        DateTimeOffset? verifiedAt = null,
+        Guid? verifiedBy = null)
         : base(id)
     {
         if (string.IsNullOrWhiteSpace(fullName))
@@ -21,18 +25,42 @@ public sealed class Patient : AuditableEntity
                 nameof(fullName));
         }
 
-        ClinicId = clinicId;
+        if (verificationStatus == PatientVerificationStatus.Verified &&
+            string.IsNullOrWhiteSpace(patientCode))
+        {
+            throw new ArgumentException(
+                "Verified patient requires a patient code.",
+                nameof(patientCode));
+        }
+
+        if (verificationStatus == PatientVerificationStatus.Pending &&
+            !string.IsNullOrWhiteSpace(patientCode))
+        {
+            throw new ArgumentException(
+                "Pending patient cannot have a patient code.",
+                nameof(patientCode));
+        }
+
         FullName = fullName.Trim();
+        Source = source;
+        VerificationStatus = verificationStatus;
         PatientCode = string.IsNullOrWhiteSpace(patientCode)
             ? null
             : patientCode.Trim();
+        VerifiedAt = verifiedAt;
+        VerifiedBy = verifiedBy;
     }
 
-    public Guid ClinicId { get; private set; }
+    public PatientSource Source { get; private set; }
+    public PatientVerificationStatus VerificationStatus { get; private set; }
+    public DateTimeOffset? VerifiedAt { get; private set; }
+    public Guid? VerifiedBy { get; private set; }
     public string? PatientCode { get; private set; }
     public string FullName { get; private set; }
     public DateOnly? DateOfBirth { get; private set; }
     public string? PhoneNumber { get; private set; }
+
+    public IReadOnlyCollection<PatientClinicMembership> Clinics => _clinics.AsReadOnly();
 
     public IReadOnlyCollection<MedicalHistoryItem> MedicalHistory
         => _medicalHistory.AsReadOnly();
@@ -40,20 +68,6 @@ public sealed class Patient : AuditableEntity
     /// <summary>Teeth with a recorded condition. Healthy teeth are absent from the list.</summary>
     public IReadOnlyCollection<ToothCondition> Teeth
         => _teeth.AsReadOnly();
-
-    // Hàm này phải nằm BÊN TRONG lớp Patient.
-    public void UpdateProfile(
-        string fullName,
-        string? patientCode,
-        string? phoneNumber,
-        DateOnly? dateOfBirth)
-    {
-        UpdateContact(fullName, phoneNumber, dateOfBirth);
-
-        PatientCode = string.IsNullOrWhiteSpace(patientCode)
-            ? null
-            : patientCode.Trim();
-    }
 
     public void UpdateContact(
         string fullName,
@@ -74,6 +88,68 @@ public sealed class Patient : AuditableEntity
 
         DateOfBirth = dateOfBirth;
         Touch();
+    }
+
+    /// <summary>
+    /// Gắn bệnh nhân vào một chi nhánh. Idempotent theo <paramref name="clinicId"/>.
+    /// </summary>
+    public bool AddClinic(
+        Guid clinicId,
+        string? legacyPatientCode,
+        DateOnly? firstVisitAt,
+        DateTimeOffset addedAt)
+    {
+        if (clinicId == Guid.Empty)
+            throw new ArgumentException("Clinic is required.", nameof(clinicId));
+
+        if (_clinics.Any(clinic => clinic.ClinicId == clinicId))
+            return false;
+
+        _clinics.Add(new PatientClinicMembership(
+            clinicId,
+            string.IsNullOrWhiteSpace(legacyPatientCode)
+                ? null
+                : legacyPatientCode.Trim(),
+            firstVisitAt,
+            addedAt));
+        Touch();
+        return true;
+    }
+
+    public bool HasClinic(Guid clinicId) =>
+        _clinics.Any(clinic => clinic.ClinicId == clinicId);
+
+    public bool RemoveClinic(Guid clinicId)
+    {
+        var index = _clinics.FindIndex(clinic => clinic.ClinicId == clinicId);
+        if (index < 0)
+            return false;
+
+        _clinics.RemoveAt(index);
+        Touch();
+        return true;
+    }
+
+    /// <summary>
+    /// Xác minh hồ sơ đang chờ và cấp mã toàn chuỗi. Idempotent: hồ sơ đã xác minh trả false.
+    /// </summary>
+    public bool Verify(Guid staffId, string patientCode, DateTimeOffset now)
+    {
+        if (VerificationStatus == PatientVerificationStatus.Verified)
+            return false;
+
+        if (staffId == Guid.Empty)
+            throw new ArgumentException("Staff is required.", nameof(staffId));
+
+        if (string.IsNullOrWhiteSpace(patientCode))
+            throw new ArgumentException("Patient code is required.", nameof(patientCode));
+
+        VerificationStatus = PatientVerificationStatus.Verified;
+        PatientCode = patientCode.Trim();
+        VerifiedAt = now;
+        VerifiedBy = staffId;
+        Touch();
+        return true;
     }
 
     // ---- Tiền sử bệnh lý (embedded collection) ----

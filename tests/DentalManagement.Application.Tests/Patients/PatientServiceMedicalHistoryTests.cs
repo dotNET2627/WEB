@@ -18,12 +18,16 @@ public class PatientServiceMedicalHistoryTests
         _service = new PatientService(
             _repository,
             new CreatePatientValidator(),
-            new AddMedicalHistoryValidator());
+            new AddMedicalHistoryValidator(),
+            new StubPatientCodeGenerator(),
+            new StubClock(DateTimeOffset.UtcNow));
     }
 
     private Patient AddPatient()
     {
-        var patient = new Patient(PatientId, ClinicId, "Nguyễn Văn An", "BN001");
+        var patient = new Patient(PatientId, "Nguyễn Văn An",
+            PatientSource.Staff, PatientVerificationStatus.Verified, "BN001");
+        patient.AddClinic(ClinicId, "BN001", null, DateTimeOffset.UtcNow);
         _repository.Patients.Add(patient);
         return patient;
     }
