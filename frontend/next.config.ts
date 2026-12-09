@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     distDir: `.next-dev/dev-${devPort}`,
     typescript: { tsconfigPath: `.next-dev/tsconfig.dev-${devPort}.json` },
   } : {}),
-  output: process.env.DENTAL_STANDALONE_BUILD === "1" ? "standalone" : undefined,
+  output: "standalone",
 };
 
 export default nextConfig;

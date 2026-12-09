@@ -1,10 +1,17 @@
-﻿import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTypescript from "eslint-config-next/typescript";
+import { dirname } from "path";
+import { fileURLToPath } from "url";
+import { FlatCompat } from "@eslint/eslintrc";
+import { defineConfig, globalIgnores } from "eslint/config";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const compat = new FlatCompat({
+  baseDirectory: __dirname,
+});
 
 export default defineConfig([
-  ...nextVitals,
-  ...nextTypescript,
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     // Keep compiler migration diagnostics visible while this app uses ordinary React rendering.
     rules: {
@@ -13,7 +20,13 @@ export default defineConfig([
     },
   },
   globalIgnores([
-    ".next/**", ".next-dev/**", "out/**", "build/**",
-    "next-env.d.ts", "node_modules/**", "test-results/**", "playwright-report/**",
+    ".next/**",
+    ".next-dev/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "node_modules/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);

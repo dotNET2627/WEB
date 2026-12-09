@@ -73,17 +73,29 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrentUser, CurrentUser>();
 
         // CORS
-        var frontendOrigin = configuration["Frontend:Origin"] ?? "http://localhost:3000";
+        var rawOrigins = configuration["Frontend:Origin"] ?? "http://localhost:3000";
+        var allowedOrigins = rawOrigins
+            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var frontendOrigin = allowedOrigins.FirstOrDefault() ?? "http://localhost:3000";
         services.AddCors(options =>
         {
             options.AddPolicy("Frontend", policy => policy
-                .SetIsOriginAllowed(origin => string.Equals(origin, frontendOrigin, StringComparison.OrdinalIgnoreCase)
+                .SetIsOriginAllowed(origin =>
+                    allowedOrigins.Any(o => string.Equals(origin, o, StringComparison.OrdinalIgnoreCase))
+                    || allowedOrigins.Any(o => o.StartsWith("*.") && HostMatchesWildcard(origin, o))
                     || (environment.IsDevelopment() && Uri.TryCreate(origin, UriKind.Absolute, out var uri)
                         && uri.Scheme is "http" or "https" && uri.Host == "localhost"))
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials());
         });
+
+        static bool HostMatchesWildcard(string origin, string pattern)
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+            var domain = pattern[2..]; // remove "*."
+            return uri.Host.EndsWith(domain, StringComparison.OrdinalIgnoreCase);
+        }
 
         // JWT Authentication
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();

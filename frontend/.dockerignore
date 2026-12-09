@@ -1,8 +1,12 @@
 node_modules
 .next
+out
+build
+.git
 .env
 .env.*
-*.env
+!.env.example
+*.tsbuildinfo
+npm-debug.log*
 test-results
 playwright-report
-tsconfig.tsbuildinfo

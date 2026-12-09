@@ -36,9 +36,7 @@ const localizer = dateFnsLocalizer({
 });
 
 // ─── Drag-and-drop calendar ───────────────────────────────────────────────────
-const DragAndDropCalendar = withDragAndDrop<CalEvent, object>(
-  Calendar as unknown as React.ComponentType<CalendarProps<CalEvent, object>>
-);
+const DragAndDropCalendar = withDragAndDrop<CalEvent>(Calendar);
 
 // ─── Status colours ───────────────────────────────────────────────────────────
 const STATUS_COLORS: Record<string, string> = {

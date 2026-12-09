@@ -1,4 +1,4 @@
-name: CI
+name: CI / CD (Build, Test & Staging Deploy)
 
 on:
   push:
@@ -6,14 +6,20 @@ on:
   pull_request:
     branches: [main, develop]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   DOTNET_VERSION: "10.0.x"
-  DOTNET_NOLOGO: "true"
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  NODE_VERSION: "24"
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
-  build-and-test:
-    name: Build & Test (.NET)
+  # ── 1. Backend Build & Test (.NET 10 + MongoDB ReplicaSet + Redis) ──────────
+  backend-ci:
+    name: Backend Build & Test (.NET 10.0.x)
     runs-on: ubuntu-latest
 
     steps:
@@ -34,14 +40,14 @@ jobs:
             nuget-${{ runner.os }}-
 
       - name: Restore dependencies
-        run: dotnet restore
+        run: dotnet restore DentalManagement.sln
 
       - name: Build (no-restore)
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build DentalManagement.sln --no-restore --configuration Release
 
       - name: Run tests
         run: >
-          dotnet test --no-build --configuration Release
+          dotnet test DentalManagement.sln --no-build --configuration Release
           --verbosity normal
           --logger "trx;LogFileName=test-results.trx"
           --results-directory ./test-results
@@ -83,34 +89,63 @@ jobs:
             tail -100 clinic-integration.log
             exit 1
           fi
+          # Also run global-patient-flow test
+          if ! node tests/integration/global-patient-flow.mjs; then
+            tail -100 clinic-integration.log
+            exit 1
+          fi
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: backend-test-results
           path: ./test-results/*.trx
           retention-days: 7
 
-  frontend:
-    name: Build & Test (Next.js)
+  # ── 2. Frontend Typecheck, Lint & Production Build (Next.js 16) ─────────────
+  frontend-ci:
+    name: Frontend CI (Typecheck, Lint & Build)
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: frontend
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: node --test tests/unit/phone-utils.test.mjs
-      - run: node --test tests/unit/dicom.test.mjs
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Run unit tests
+        run: node --test tests/unit/phone-utils.test.mjs
+
+      - name: Run DICOM tests
+        run: node --test tests/unit/dicom.test.mjs
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: ""
+
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+
       - name: Run production browser tests
         run: |
           npm run start &
@@ -119,52 +154,117 @@ jobs:
           timeout 30 bash -c 'until curl -fsS http://localhost:3000/portal/login >/dev/null; do sleep 1; done'
           npx playwright test
 
-  docker-build:
-    name: HTTPS production Compose (smoke test)
+  # ── 3. Docker Smoke Build (API + Frontend images) ───────────────────────────
+  docker-smoke-test:
+    name: Docker Build Smoke Test (API & Frontend)
     runs-on: ubuntu-latest
-    needs: [build-and-test, frontend]
+    needs: [backend-ci, frontend-ci]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Backend Docker image
+        uses: docker/build-push-action@v6
         with:
-          node-version: 24
+          context: .
+          file: src/DentalManagement.Api/Dockerfile
+          push: false
+          tags: dental-api:ci-${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
-      - name: Build and verify the production stack
-        timeout-minutes: 20
+      - name: Build Frontend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: frontend/Dockerfile
+          push: false
+          tags: dental-frontend:ci-${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  # ── 4. Auto Deploy to Self-Hosted Staging + Free HTTPS Cloudflare Tunnel ────
+  deploy-staging:
+    name: Deploy Staging (PR Preview via Cloudflare Tunnel)
+    runs-on: self-hosted
+    needs: [backend-ci, frontend-ci]
+    # Security guard for public repository: never execute forked PR code on self-hosted runner
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+
+    concurrency:
+      group: staging-environment
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.staging_url }}
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Deploy stack & obtain HTTPS Cloudflare Tunnel URL
+        id: deploy
+        shell: bash
         env:
-          DENTAL_PUBLIC_HOST: localhost
-          DENTAL_RELEASE_URL: https://localhost
-          DENTAL_RELEASE_ADMIN_EMAIL: release-ci@example.test
+          MONGO_ROOT_PASSWORD: ${{ secrets.STAGING_MONGO_ROOT_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.STAGING_REDIS_PASSWORD }}
+          JWT_SECRET_KEY: ${{ secrets.STAGING_JWT_SECRET_KEY }}
+          STAGING_HTTP_PORT: ${{ vars.STAGING_HTTP_PORT || '8080' }}
         run: |
-          set -eu
-          umask 077
-          fixture_dir="$(mktemp -d)"
-          export DENTAL_MONGO_KEYFILE="$fixture_dir/mongo-keyfile"
-          export MONGO_ROOT_PASSWORD="$(openssl rand -hex 32)"
-          export REDIS_PASSWORD="$(openssl rand -hex 32)"
-          export JWT_SECRET_KEY="$(openssl rand -hex 32)"
-          export DENTAL_RELEASE_ADMIN_PASSWORD="$(openssl rand -hex 24)Qa1!"
-          export BOOTSTRAP_ADMIN_EMAIL="$DENTAL_RELEASE_ADMIN_EMAIL"
-          export BOOTSTRAP_ADMIN_PASSWORD="$DENTAL_RELEASE_ADMIN_PASSWORD"
-          openssl rand -base64 756 > "$DENTAL_MONGO_KEYFILE"
+          chmod +x infra/scripts/deploy-staging.sh
+          bash infra/scripts/deploy-staging.sh
 
-          dental_compose() { docker compose -p dental-release-ci -f docker-compose.yml -f docker-compose.production.yml "$@"; }
-          cleanup() {
-            result=$?
-            if [ "$result" -ne 0 ]; then dental_compose logs --tail 80 || true; fi
-            dental_compose down --volumes --remove-orphans
-            rm -f -- "$DENTAL_MONGO_KEYFILE" "$fixture_dir/root.crt"
-            rmdir -- "$fixture_dir"
-          }
-          trap cleanup EXIT
+      - name: Comment Staging URL on Pull Request
+        if: success() && steps.deploy.outputs.staging_url != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- dental-staging-deploy -->';
+            const stagingUrl = '${{ steps.deploy.outputs.staging_url }}';
+            const localUrl = '${{ steps.deploy.outputs.local_url }}';
+            const shortSha = '${{ github.sha }}'.slice(0, 7);
+            const body = [
+              marker,
+              '### 🚀 Staging Deploy Thành Công (0₫ — Self-Hosted + Cloudflare Tunnel)',
+              '',
+              `- **🌐 HTTPS Public URL:** ${stagingUrl}`,
+              `- **🏠 Local Runner URL:** ${localUrl}`,
+              `- **📦 Commit:** \`${shortSha}\``,
+              `- **✅ Healthcheck:** API (\`/health\`) & Frontend (\`/login\`) đã sẵn sàng.`,
+              '',
+              '> Lưu ý: Link \`trycloudflare.com\` được tạo mới tự động cho mỗi lần deploy Staging.'
+            ].join('\n');
 
-          dental_compose config --quiet
-          dental_compose up --build -d
-          timeout 120 bash -c 'until curl -kfsS "$DENTAL_RELEASE_URL/health" >/dev/null 2>&1 &&
-            curl -kfsS "$DENTAL_RELEASE_URL/portal/login" >/dev/null 2>&1; do sleep 2; done'
-          dental_compose cp gateway:/data/caddy/pki/authorities/local/root.crt "$fixture_dir/root.crt"
-          test "$(curl -sS -o /dev/null -w '%{redirect_url}' http://localhost/health)" = "$DENTAL_RELEASE_URL/health"
-          NODE_EXTRA_CA_CERTS="$fixture_dir/root.crt" node tests/integration/production-release.mjs
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

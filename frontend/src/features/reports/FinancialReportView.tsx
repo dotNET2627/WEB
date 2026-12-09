@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { reportService } from "@/services/report-service";
 import type { FinancialReportDto } from "@/types/report";
+import type { InvoiceStatus } from "@/types/invoice";
 import { InvoiceStatusBadge } from "@/features/billing/InvoiceStatusBadge";
 import { clinicDate, formatDateTime, formatDate, formatVND } from "@/lib/format";
 
@@ -578,7 +579,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                               )}
                             </td>
                             <td className="px-4 py-3 text-center">
-                              <InvoiceStatusBadge status={inv.status} />
+                              <InvoiceStatusBadge status={inv.status as InvoiceStatus} />
                             </td>
                             <td className="px-4 py-3 text-right">
                               <Link
