@@ -77,6 +77,13 @@ public sealed class TreatmentPlan : AuditableEntity
     public decimal DiscountAmount { get; private set; }
     public decimal FinalAmount { get; private set; }
 
+    // Chữ ký cam kết của bệnh nhân và bác sĩ
+    public string? PatientSignatureBase64 { get; private set; }
+    public DateTimeOffset? PatientSignedAt { get; private set; }
+    public string? DoctorSignatureBase64 { get; private set; }
+    public DateTimeOffset? DoctorSignedAt { get; private set; }
+    public string? ConsentNotes { get; private set; }
+
     public void UpdateDetails(
         string name,
         decimal estimatedCost,
@@ -176,6 +183,40 @@ public sealed class TreatmentPlan : AuditableEntity
         Touch();
     }
 
+    /// <summary>
+    /// Ghi nhận chữ ký cam kết của bệnh nhân.
+    /// </summary>
+    public void SignByPatient(string signatureBase64, DateTimeOffset signedAt, string? consentNotes = null)
+    {
+        if (string.IsNullOrWhiteSpace(signatureBase64))
+        {
+            throw new ArgumentException("Chữ ký bệnh nhân không được để trống.", nameof(signatureBase64));
+        }
+
+        PatientSignatureBase64 = signatureBase64.Trim();
+        PatientSignedAt = signedAt;
+        if (!string.IsNullOrWhiteSpace(consentNotes))
+        {
+            ConsentNotes = consentNotes.Trim();
+        }
+        Touch();
+    }
+
+    /// <summary>
+    /// Ghi nhận chữ ký xác nhận của bác sĩ điều trị.
+    /// </summary>
+    public void SignByDoctor(string signatureBase64, DateTimeOffset signedAt)
+    {
+        if (string.IsNullOrWhiteSpace(signatureBase64))
+        {
+            throw new ArgumentException("Chữ ký bác sĩ không được để trống.", nameof(signatureBase64));
+        }
+
+        DoctorSignatureBase64 = signatureBase64.Trim();
+        DoctorSignedAt = signedAt;
+        Touch();
+    }
+
     public static TreatmentPlan Rehydrate(
         Guid id,
         Guid patientId,
@@ -193,7 +234,12 @@ public sealed class TreatmentPlan : AuditableEntity
         decimal discountAmount,
         decimal finalAmount,
         DateTimeOffset createdAt,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        string? patientSignatureBase64 = null,
+        DateTimeOffset? patientSignedAt = null,
+        string? doctorSignatureBase64 = null,
+        DateTimeOffset? doctorSignedAt = null,
+        string? consentNotes = null)
     {
         var plan = new TreatmentPlan(
             id,
@@ -211,7 +257,12 @@ public sealed class TreatmentPlan : AuditableEntity
             DiscountPromoId = discountPromoId,
             PromotionCode = promotionCode,
             DiscountAmount = discountAmount,
-            FinalAmount = finalAmount
+            FinalAmount = finalAmount,
+            PatientSignatureBase64 = patientSignatureBase64,
+            PatientSignedAt = patientSignedAt,
+            DoctorSignatureBase64 = doctorSignatureBase64,
+            DoctorSignedAt = doctorSignedAt,
+            ConsentNotes = consentNotes
         };
         plan.SetAuditDates(createdAt, updatedAt);
         return plan;

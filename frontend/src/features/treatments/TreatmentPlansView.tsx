@@ -13,7 +13,8 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { StatusTag } from "@/components/ui/status-tag";
 import { CreateTreatmentPlanDrawer } from "@/components/treatments/create-treatment-plan-drawer";
 import { TreatmentStepsManager } from "@/components/treatments/treatment-steps-manager";
-import { Plus, ClipboardList, User, Layers } from "lucide-react";
+import { SignaturePadModal } from "@/components/treatments/signature-pad-modal";
+import { Plus, ClipboardList, User, Layers, PenTool, FileDown } from "lucide-react";
 
 export function TreatmentPlansView() {
   const { user } = useAuth();
@@ -39,6 +40,8 @@ function ClinicTreatmentPlansView() {
   const [editingPlan, setEditingPlan] = useState<TreatmentPlan>();
   const [changingStatus, setChangingStatus] = useState<string | null>(null);
   const [activePlanForSteps, setActivePlanForSteps] = useState<TreatmentPlan | null>(null);
+  const [activePlanForSign, setActivePlanForSign] = useState<TreatmentPlan | null>(null);
+  const [exportingPlanId, setExportingPlanId] = useState<string | null>(null);
 
   // Load danh sách bệnh nhân và bác sĩ ban đầu
   useEffect(() => {
@@ -188,17 +191,59 @@ function ClinicTreatmentPlansView() {
       render: (row) => (
         <div className="flex flex-wrap items-center gap-2">
           {canEdit && (
-            <button type="button" className="text-sm font-medium text-blue-700 hover:underline"
-              onClick={() => { setEditingPlan(row); setIsDrawerOpen(true); }}>
+            <button
+              type="button"
+              className="text-sm font-medium text-blue-700 hover:underline"
+              onClick={() => { setEditingPlan(row); setIsDrawerOpen(true); }}
+            >
               Sửa phác đồ
             </button>
           )}
           <button
-          onClick={() => setActivePlanForSteps(row)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 hover:text-blue-800 transition shadow-2xs"
-        >
-          <Layers className="h-3.5 w-3.5 text-blue-600" />
-          Xem Giai Đoạn (Kanban/Timeline)
+            onClick={() => setActivePlanForSign(row)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/80 px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 transition shadow-2xs"
+            title="Ký cam kết phác đồ"
+          >
+            <PenTool className="h-3.5 w-3.5 text-teal-600" />
+            Ký cam kết
+          </button>
+          <button
+            onClick={async () => {
+              if (!selectedPatientId) return;
+              setExportingPlanId(row.id);
+              try {
+                const baseUrl = process.env.NEXT_PUBLIC_API_URL || "";
+                const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+                const res = await fetch(
+                  `${baseUrl}${treatmentPlanService.exportPdfUrl(selectedPatientId, row.id)}`,
+                  {
+                    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+                  }
+                );
+                if (!res.ok) throw new Error("Không thể xuất PDF");
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                window.open(url, "_blank", "noopener,noreferrer");
+              } catch (err) {
+                console.error("Lỗi xuất PDF:", err);
+                alert("Không thể xuất file PDF. Vui lòng thử lại.");
+              } finally {
+                setExportingPlanId(null);
+              }
+            }}
+            disabled={exportingPlanId === row.id}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition shadow-2xs"
+            title="Xuất bản in PDF"
+          >
+            <FileDown className="h-3.5 w-3.5 text-slate-600" />
+            {exportingPlanId === row.id ? "Đang xuất..." : "Xuất PDF"}
+          </button>
+          <button
+            onClick={() => setActivePlanForSteps(row)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 hover:text-blue-800 transition shadow-2xs"
+          >
+            <Layers className="h-3.5 w-3.5 text-blue-600" />
+            Xem Giai Đoạn (Kanban/Timeline)
           </button>
         </div>
       )
@@ -291,6 +336,21 @@ function ClinicTreatmentPlansView() {
           plan={activePlanForSteps}
           doctors={doctors}
           onClose={() => setActivePlanForSteps(null)}
+        />
+      )}
+      {/* Modal Ký cam kết phác đồ điều trị */}
+      {activePlanForSign && (
+        <SignaturePadModal
+          isOpen={!!activePlanForSign}
+          onClose={() => setActivePlanForSign(null)}
+          planName={activePlanForSign.name}
+          initialPatientSignature={activePlanForSign.patientSignatureBase64}
+          initialDoctorSignature={activePlanForSign.doctorSignatureBase64}
+          initialConsentNotes={activePlanForSign.consentNotes}
+          onSave={async (payload) => {
+            await treatmentPlanService.sign(selectedPatientId, activePlanForSign.id, payload);
+            await loadPlans();
+          }}
         />
       )}
     </div>

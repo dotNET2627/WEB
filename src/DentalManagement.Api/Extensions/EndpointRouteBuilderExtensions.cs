@@ -39,6 +39,7 @@ public static class EndpointRouteBuilderExtensions
         endpoints.MapServiceEndpoints();
         endpoints.MapPromotionEndpoints();
         endpoints.MapTreatmentPlanEndpoints();
+        endpoints.MapRecallEndpoints();
         endpoints.MapTreatmentStepEndpoints();
         endpoints.MapReceptionEndpoints();
         endpoints.MapInvoiceEndpoints();

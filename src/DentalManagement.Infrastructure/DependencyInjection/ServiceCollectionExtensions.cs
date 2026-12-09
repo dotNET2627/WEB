@@ -81,6 +81,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInventoryTransactionRepository, MongoInventoryTransactionRepository>();
         services.AddScoped<ITreatmentPlanRepository, MongoTreatmentPlanRepository>();
         services.AddScoped<ITreatmentStepRepository, MongoTreatmentStepRepository>();
+        services.AddScoped<IFollowUpRecallRepository, MongoFollowUpRecallRepository>();
         services.AddScoped<IServiceRepository, MongoServiceRepository>();
         services.AddScoped<IServiceCategoryRepository, MongoServiceCategoryRepository>();
         services.AddScoped<IDiscountPromoRepository, MongoDiscountPromoRepository>();
@@ -89,6 +90,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInsuranceClaimRepository, MongoInsuranceClaimRepository>();
         services.AddScoped<ICashierShiftRepository, MongoCashierShiftRepository>();
         services.AddScoped<ITransactionRunner, MongoTransactionRunner>();
+        services.AddSingleton<ITreatmentPlanPdfGenerator, DentalManagement.Infrastructure.Services.Pdf.QuestPdfTreatmentPlanGenerator>();
 
         // Local disk file storage for medical images (Storage:RootPath, default storage/medical-images).
         services.AddSingleton<IFileStorage>(serviceProvider =>
