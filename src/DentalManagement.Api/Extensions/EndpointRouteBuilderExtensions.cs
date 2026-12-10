@@ -33,6 +33,7 @@ public static class EndpointRouteBuilderExtensions
         endpoints.MapTreatmentPlanEndpoints();
         endpoints.MapRecallEndpoints();
         endpoints.MapNotificationEndpoints();
+        endpoints.MapAnalyticsEndpoints();
         endpoints.MapTreatmentStepEndpoints();
         endpoints.MapReceptionEndpoints();
         endpoints.MapInvoiceEndpoints();
