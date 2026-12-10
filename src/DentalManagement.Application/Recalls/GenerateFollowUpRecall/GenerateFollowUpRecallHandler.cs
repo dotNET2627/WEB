@@ -1,6 +1,7 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Common;
+using DentalManagement.Domain.Notifications;
 using DentalManagement.Domain.Recalls;
 using DentalManagement.Domain.Treatments;
 
@@ -9,7 +10,8 @@ namespace DentalManagement.Application.Recalls.GenerateFollowUpRecall;
 public sealed class GenerateFollowUpRecallHandler(
     ITreatmentStepRepository treatmentStepRepository,
     ITreatmentPlanRepository treatmentPlanRepository,
-    IFollowUpRecallRepository recallRepository) : ICommandHandler<GenerateFollowUpRecallCommand, Result<Guid>>
+    IFollowUpRecallRepository recallRepository,
+    INotificationRepository notificationRepository) : ICommandHandler<GenerateFollowUpRecallCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(GenerateFollowUpRecallCommand command, CancellationToken cancellationToken)
     {
@@ -52,6 +54,16 @@ public sealed class GenerateFollowUpRecallHandler(
             command.IntervalDays);
 
         await recallRepository.AddAsync(recall, cancellationToken);
+
+        var notification = new Notification(
+            Guid.NewGuid(),
+            command.ClinicId,
+            NotificationType.FollowUpRecallDue,
+            "Lịch nhắc tái khám mới",
+            $"Đã tạo lịch nhắc tái khám cho thủ thuật \"{step.Title}\" (dự kiến {dueDate.ToLocalTime():dd/MM/yyyy}).",
+            "/recalls");
+
+        await notificationRepository.AddAsync(notification, cancellationToken);
         return Result<Guid>.Success(recall.Id);
     }
 }
