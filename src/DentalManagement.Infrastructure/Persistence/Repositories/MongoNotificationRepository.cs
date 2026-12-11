@@ -2,12 +2,11 @@ using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Domain.Notifications;
 using DentalManagement.Infrastructure.Persistence.Documents;
 using DentalManagement.Infrastructure.Persistence.Mappings;
-using DentalManagement.Infrastructure.Persistence.Mongo;
 using MongoDB.Driver;
 
 namespace DentalManagement.Infrastructure.Persistence.Repositories;
 
-public sealed class MongoNotificationRepository(MongoDbContext context) : INotificationRepository
+public sealed class MongoNotificationRepository(MongoDatabaseContext context) : INotificationRepository
 {
     private readonly IMongoCollection<NotificationDocument> _collection =
         context.GetCollection<NotificationDocument>("notifications");

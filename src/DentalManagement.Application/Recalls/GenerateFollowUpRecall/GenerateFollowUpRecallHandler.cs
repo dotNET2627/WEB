@@ -60,7 +60,7 @@ public sealed class GenerateFollowUpRecallHandler(
             command.ClinicId,
             NotificationType.FollowUpRecallDue,
             "Lịch nhắc tái khám mới",
-            $"Đã tạo lịch nhắc tái khám cho thủ thuật \"{step.Title}\" (dự kiến {dueDate.ToLocalTime():dd/MM/yyyy}).",
+            $"Đã tạo lịch nhắc tái khám cho thủ thuật \"{step.StepName}\" (dự kiến {dueDate.ToLocalTime():dd/MM/yyyy}).",
             "/recalls");
 
         await notificationRepository.AddAsync(notification, cancellationToken);

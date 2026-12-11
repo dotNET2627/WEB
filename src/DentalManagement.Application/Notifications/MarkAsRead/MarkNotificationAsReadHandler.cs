@@ -12,7 +12,7 @@ public sealed class MarkNotificationAsReadHandler(
         var notification = await notificationRepository.GetByIdAsync(command.NotificationId, cancellationToken);
         if (notification is null || notification.ClinicId != command.ClinicId)
         {
-            return Result<bool>.Failure(new Error("notification.not_found", "Không tìm thấy thông báo."));
+            return Result<bool>.Failure("notification.not_found", "Không tìm thấy thông báo.");
         }
 
         notification.MarkAsRead(DateTimeOffset.UtcNow);

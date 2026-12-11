@@ -1,13 +1,13 @@
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Analytics.Common;
 using DentalManagement.Domain.Treatments;
+using DentalManagement.Infrastructure.Persistence;
 using DentalManagement.Infrastructure.Persistence.Documents;
-using DentalManagement.Infrastructure.Persistence.Mongo;
 using MongoDB.Driver;
 
 namespace DentalManagement.Infrastructure.Services.Analytics;
 
-public sealed class MongoClinicalAnalyticsService(MongoDbContext context) : IClinicalAnalyticsService
+public sealed class MongoClinicalAnalyticsService(MongoDatabaseContext context) : IClinicalAnalyticsService
 {
     private readonly IMongoCollection<TreatmentPlanDocument> _plans =
         context.GetCollection<TreatmentPlanDocument>("treatment_plans");
@@ -58,12 +58,12 @@ public sealed class MongoClinicalAnalyticsService(MongoDbContext context) : ICli
         var steps = await _steps.Find(stepFilter).ToListAsync(cancellationToken);
 
         var topProcedures = steps
-            .Where(s => !string.IsNullOrWhiteSpace(s.Title))
-            .GroupBy(s => s.Title.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Where(s => !string.IsNullOrWhiteSpace(s.StepName))
+            .GroupBy(s => s.StepName.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => new TopProcedureStatDto(
-                g.First().Title.Trim(),
+                g.First().StepName.Trim(),
                 g.Count(),
-                g.Sum(x => x.EstimatedCost)))
+                g.Sum(x => x.Cost)))
             .OrderByDescending(x => x.Count)
             .ThenByDescending(x => x.TotalEstimatedRevenue)
             .Take(topProceduresLimit)

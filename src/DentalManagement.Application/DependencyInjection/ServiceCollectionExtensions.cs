@@ -142,6 +142,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQueryHandler<DentalManagement.Application.Recalls.GetFollowUpRecalls.GetFollowUpRecallsQuery, Result<IReadOnlyList<DentalManagement.Application.Recalls.Common.FollowUpRecallDto>>>, DentalManagement.Application.Recalls.GetFollowUpRecalls.GetFollowUpRecallsHandler>();
         services.AddScoped<ICommandHandler<DentalManagement.Application.Recalls.UpdateFollowUpRecallStatus.UpdateFollowUpRecallStatusCommand, Result<bool>>, DentalManagement.Application.Recalls.UpdateFollowUpRecallStatus.UpdateFollowUpRecallStatusHandler>();
 
+        // Notification handlers
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Notifications.GetNotifications.GetNotificationsQuery, Result<DentalManagement.Application.Notifications.Common.NotificationListDto>>, DentalManagement.Application.Notifications.GetNotifications.GetNotificationsHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Notifications.MarkAsRead.MarkNotificationAsReadCommand, Result<bool>>, DentalManagement.Application.Notifications.MarkAsRead.MarkNotificationAsReadHandler>();
+        services.AddScoped<ICommandHandler<DentalManagement.Application.Notifications.MarkAllAsRead.MarkAllNotificationsAsReadCommand, Result<bool>>, DentalManagement.Application.Notifications.MarkAllAsRead.MarkAllNotificationsAsReadHandler>();
+
+        // Clinical analytics handlers
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Analytics.GetClinicalAnalytics.GetClinicalAnalyticsQuery, Result<DentalManagement.Application.Analytics.Common.ClinicalAnalyticsDto>>, DentalManagement.Application.Analytics.GetClinicalAnalytics.GetClinicalAnalyticsHandler>();
+
         // Invoice handlers
         services.AddScoped<ICommandHandler<DentalManagement.Application.Invoices.CreateInvoice.CreateInvoiceCommand, Result<Guid>>, DentalManagement.Application.Invoices.CreateInvoice.CreateInvoiceHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Invoices.GetInvoice.GetInvoiceQuery, Result<DentalManagement.Application.Invoices.GetInvoice.InvoiceDto>>, DentalManagement.Application.Invoices.GetInvoice.GetInvoiceHandler>();
