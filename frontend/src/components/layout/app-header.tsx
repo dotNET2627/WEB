@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { ClinicSwitcher } from "@/components/layout/clinic-switcher";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { LogOut, Shield } from "lucide-react";
 
 export function AppHeader() {
@@ -32,8 +33,9 @@ export function AppHeader() {
         <ClinicSwitcher />
       </div>
 
-      {/* Phải: Thông tin người dùng, Badge phân quyền & Nút Đăng xuất */}
-      <div className="flex shrink-0 items-center gap-2 md:gap-4">
+      {/* Phải: Chuông thông báo, Thông tin người dùng, Badge phân quyền & Nút Đăng xuất */}
+      <div className="flex shrink-0 items-center gap-3 md:gap-4">
+        <NotificationBell />
         <div className="hidden sm:flex flex-col text-right">
           <div className="flex items-center justify-end gap-2">
             <span className="text-[var(--text-table)] font-semibold text-[var(--color-text)]">
