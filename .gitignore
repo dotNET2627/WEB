@@ -51,3 +51,8 @@ playwright-report/
 *.log
 /frontend/debug.png
 /console.log*
+
+# Local agent and UI design tooling state
+.superpowers/
+**/.impeccable/
+*.tsbuildinfo
