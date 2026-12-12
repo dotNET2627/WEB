@@ -9,7 +9,7 @@ using DentalManagement.Domain.Doctors;
 
 namespace DentalManagement.Application.PatientPortal;
 
-public sealed record PortalProfile(string FullName, string? PatientCode, string ClinicName);
+public sealed record PortalProfile(string FullName, string? PatientCode, string ClinicName, string VerificationStatus);
 public sealed record PortalDoctor(Guid Id, string Name, string? Specialty);
 public sealed record PortalSlot(DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 public sealed record PortalVisit(Guid Id, string Status, DateTimeOffset StartsAt, DateTimeOffset? EndsAt,
@@ -30,7 +30,7 @@ public sealed class PatientPortalService(
         var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
         var clinic = await clinics.GetByIdAsync(identity.ClinicId, ct);
         return patient is not null && clinic is { IsActive: true }
-            ? new(patient.FullName, patient.PatientCode, clinic.Name) : null;
+            ? new(patient.FullName, patient.PatientCode, clinic.Name, patient.VerificationStatus.ToString()) : null;
     }
 
     public async Task<IReadOnlyList<PortalDoctor>> DoctorsAsync(PatientPortalIdentity identity, CancellationToken ct)

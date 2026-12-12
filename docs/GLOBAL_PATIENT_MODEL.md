@@ -68,6 +68,8 @@ Chuẩn hoá SĐT bằng `MobilePhone.Normalize` và so khớp `dateOfBirth`.
 
 ### Portal tạo hồ sơ (Phase 3)
 
+Đã triển khai: `POST /api/v1/portal/auth/profile` tạo hồ sơ Pending, nhân viên xác minh để sinh mã.
+
 | Tình huống | Hành vi |
 |---|---|
 | Khớp SĐT + ngày sinh | **Không** tự liên kết; yêu cầu mã hồ sơ/OTP để nhận hồ sơ cũ |
@@ -121,7 +123,7 @@ Migration idempotent:
 |---|---|---|
 | 1 | Domain + persistence + migration + staff create/verify + API/DTO + seed + frontend tối thiểu | Plan này |
 | 2 | Cross-clinic read + `patients.read_all` + audit | Sau Phase 1 |
-| 3 | Portal global link + tạo hồ sơ `Pending` + booking theo chi nhánh + switcher | Sau Phase 2 |
+| 3 | Portal global link + tạo hồ sơ `Pending` + booking theo chi nhánh + switcher | Đã triển khai (trừ UI switcher) |
 | 4 | UI nhân viên: membership, verify, merge candidates | Sau Phase 3 |
 | 5 | Merge tool + contract migration | Cuối |
 

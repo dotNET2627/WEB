@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 const steps = [
   { title: "Đăng ký tài khoản", detail: "Dùng email hoặc tài khoản Google để tạo tài khoản cổng bệnh nhân." },
-  { title: "Liên kết hồ sơ", detail: "Sau khi xác minh danh tính tại phòng khám, nhập mã một lần trong thời hạn 15 phút." },
-  { title: "Theo dõi lịch hẹn và toa thuốc", detail: "Bạn có thể xem thông tin và gửi yêu cầu đặt lịch tại chi nhánh đã cấp mã." },
+  { title: "Tạo hồ sơ tại chi nhánh", detail: "Chọn chi nhánh, nhập số điện thoại và ngày sinh. Phòng khám xác minh khi bạn đến lần đầu." },
+  { title: "Theo dõi lịch hẹn và toa thuốc", detail: "Bạn có thể xem thông tin và gửi yêu cầu đặt lịch tại chi nhánh bạn đã chọn." },
 ];
 
 export default function PatientPortalLandingPage() {
@@ -24,7 +24,7 @@ export default function PatientPortalLandingPage() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
           <Link href="/portal" className="inline-flex min-h-11 items-center text-lg font-semibold tracking-tight">{SITE.name}</Link>
           <nav aria-label="Cổng bệnh nhân" className="order-last flex w-full flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600 sm:order-none sm:w-auto">
-            <a href="#kich-hoat" className="inline-flex min-h-11 items-center hover:text-brand">Cách kích hoạt</a>
+            <a href="#kich-hoat" className="inline-flex min-h-11 items-center hover:text-brand">Các bước bắt đầu</a>
             <a href="#ho-tro" className="inline-flex min-h-11 items-center hover:text-brand">Hỗ trợ</a>
           </nav>
           <Link href="/portal/dashboard" className="ui-button">Vào sổ khám <ArrowRight size={16} aria-hidden="true" /></Link>
@@ -70,7 +70,7 @@ export default function PatientPortalLandingPage() {
 
         <section id="kich-hoat" aria-labelledby="activation-title" className="border-t border-slate-200">
           <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-            <h2 id="activation-title" className="text-2xl font-semibold tracking-tight">Kích hoạt hồ sơ</h2>
+            <h2 id="activation-title" className="text-2xl font-semibold tracking-tight">Bắt đầu sử dụng sổ khám</h2>
             <ol className="mt-6 grid list-decimal gap-5 pl-6 marker:font-semibold marker:text-brand md:grid-cols-3 md:gap-10">
               {steps.map((step) => (
                 <li key={step.title} className="pl-1">

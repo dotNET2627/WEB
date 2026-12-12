@@ -13,4 +13,5 @@ public sealed class PatientAccountDocument
     [BsonElement("createdAt")] public DateTime CreatedAt { get; init; }
     [BsonElement("sessionHash")] public string? SessionHash { get; init; }
     [BsonElement("sessionExpiresAt")] public DateTime? SessionExpiresAt { get; init; }
+    [BsonElement("onboardingClaimAt")] public DateTime? OnboardingClaimAt { get; init; }
 }

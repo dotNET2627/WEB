@@ -221,7 +221,7 @@ function PatientsContent() {
         sortable: true,
         render: (p) => (
           <span className="font-mono text-[var(--text-xs)] font-bold tabular-nums text-[var(--color-primary)]">
-            {p.patientCode || `BN-${p.id.slice(0, 6).toUpperCase()}`}
+            {p.patientCode || <span className="font-sans font-medium text-[var(--color-text-muted)]">Chưa cấp mã</span>}
           </span>
         )
       },

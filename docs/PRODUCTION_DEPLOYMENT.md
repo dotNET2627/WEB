@@ -30,7 +30,7 @@ Image Next.js dùng chế độ standalone. Trình duyệt gọi đường dẫn
 ## Nghiệm thu
 
 - Kiểm tra chứng chỉ, chuyển hướng HTTP sang HTTPS, `/health/live` và `/health`. Trên `/health`, trạng thái `healthy` xác nhận API đọc được MongoDB primary và Redis.
-- Đăng nhập nhân viên, chọn chi nhánh rồi tải lại trang. Tạo một hồ sơ thử nghiệm ở chi nhánh thử nghiệm, cấp mã kích hoạt và mở cổng bệnh nhân trong cửa sổ riêng. Kiểm tra giới hạn hồ sơ và khả năng thu hồi phiên.
+- Đăng nhập nhân viên, chọn chi nhánh rồi tải lại trang. Tạo một hồ sơ thử nghiệm ở chi nhánh thử nghiệm, cấp mã kích hoạt và mở cổng bệnh nhân trong cửa sổ riêng. Đăng ký một tài khoản mới, tạo hồ sơ Pending, đặt lịch; sau đó nhân viên xác minh và kiểm tra mã BN xuất hiện. Kiểm tra giới hạn hồ sơ và khả năng thu hồi phiên.
 - Diễn tập sao lưu và khôi phục từ bộ dữ liệu được phép dùng. Đối chiếu hồ sơ, hóa đơn, tồn kho, bản ghi đối soát và mã băm của tệp ảnh. Chỉ chạy di trú nếu phòng khám có bản xuất dữ liệu cũ.
 - Khi triển khai Google, điền OAuth Client ID và xác nhận với một tài khoản thử nghiệm trên origin thật. Với OTP SMS, cấu hình bộ chuyển tiếp do phòng khám chọn và nhận một mã trên số thử đã được phép dùng. Với VietQR, truyền cấu hình kênh qua `.env.api` hoặc `DENTAL_API_ENV_FILE`, rồi kiểm tra một giao dịch thử được xác thực, được ghi đúng một lần và được gắn đúng chi nhánh. [Google trong cổng bệnh nhân](../README.md#bật-đăng-nhập-bằng-google) · [OTP SMS](PATIENT_OTP.md) · [Đối soát VietQR](VIETQR_RECONCILIATION.md)
 

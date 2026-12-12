@@ -525,7 +525,7 @@ CreateAppointmentHandler.Handle(CreateAppointmentCommand)
 | Quản trị nhân sự | Có API và giao diện | SuperAdmin quản lý tài khoản, vai trò tùy chỉnh, phân công chi nhánh và nhật ký thay đổi. Đổi quyền được áp dụng khi kiểm tra JWT. Vô hiệu hóa tài khoản thu hồi cả phiên truy cập và phiên làm mới. |
 | Kiểm toán | Có API và giao diện | Ghi nhận lượt mở chi tiết hồ sơ, đăng nhập thất bại và thao tác quản trị. SuperAdmin xem cảnh báo theo ngưỡng và xuất CSV sau khi nhập lại mật khẩu. |
 | Tổng quan vận hành | Có API và giao diện | Lịch hẹn, thực thu theo ngày giờ Việt Nam, công nợ và cảnh báo tồn kho hiện tại theo chi nhánh và toàn chuỗi. Màn hình làm mới sau mỗi phút khi đang mở. |
-| Cổng bệnh nhân | Có luồng kích hoạt, Google và OTP | Bệnh nhân dùng mã một lần để xem lịch hẹn, toa đã phát hành và gửi yêu cầu đặt lịch. Có thể đăng nhập Google hoặc bằng OTP sau khi cấu hình và liên kết. [Cấu hình OTP SMS](docs/PATIENT_OTP.md) |
+| Cổng bệnh nhân | Có luồng tự tạo hồ sơ, kích hoạt, Google và OTP | Bệnh nhân dùng mã một lần để xem lịch hẹn, toa đã phát hành và gửi yêu cầu đặt lịch. Có thể đăng nhập Google hoặc bằng OTP sau khi cấu hình và liên kết. [Cấu hình OTP SMS](docs/PATIENT_OTP.md) |
 | Kho vật tư | Có API và giao diện | Quản lý nhà cung cấp theo chi nhánh, lập phiếu nhập/xuất nhiều dòng, xuất hủy theo lô, kiểm kê và điều chuyển. |
 | Thu ngân | Có đối soát theo chi nhánh | Hóa đơn, thanh toán, hoàn tiền, chốt ca, báo cáo và xử lý giao dịch VietQR. Kênh nhận sự kiện đã có API và chờ kết nối dịch vụ ngân hàng. [Hướng dẫn đối soát VietQR](docs/VIETQR_RECONCILIATION.md) |
 | Kiểm thử và vận hành | Một phần | Có test .NET, OTP, DICOM, Playwright, luồng tích hợp trên MongoDB/Redis và endpoint health check. Đã diễn tập phục hồi dữ liệu tổng hợp, index và tệp DICOM trên môi trường cách ly. Còn cần xác minh trên máy chủ cuối và di trú dữ liệu cũ nếu có. |
@@ -534,9 +534,10 @@ Phim DICOM dùng mã hóa nén, ảnh màu hoặc thông số hiển thị riên
 
 ## Cổng bệnh nhân
 
+0. Bệnh nhân đăng ký tại `/portal/register`, sau đó tạo hồ sơ tại chi nhánh (chọn chi nhánh, SĐT, ngày sinh, đồng ý lưu thông tin) và dùng cổng ngay. Hồ sơ ở trạng thái Chờ xác minh, chưa có mã.
 1. Nhân viên có quyền `patients.portal.manage` mở **Bệnh nhân → hồ sơ → Cổng bệnh nhân** ở đúng chi nhánh. Sau khi xác minh danh tính, cấp mã và trao trực tiếp cho bệnh nhân.
 2. Bệnh nhân mở liên kết hoặc dán mã ở `/portal/activate`. Mã dùng một lần trong 15 phút. Phiên kéo dài 7 ngày hoặc đến khi đăng xuất, được cấp mã mới hay bị thu hồi quyền. Thao tác cấp và thu hồi ghi nhật ký quản trị.
-3. Tại `/portal/dashboard`, bệnh nhân xem lịch hẹn và toa thuốc đã phát hành hoặc đã cấp. Đặt lịch theo khung 30 phút trong 60 ngày tới và theo giờ Việt Nam. Lễ tân xác nhận yêu cầu ở màn hình lịch hẹn hiện có.
+3. Tại `/portal/dashboard`, bệnh nhân xem lịch hẹn và toa thuốc đã phát hành hoặc đã cấp. Đặt lịch theo khung 30 phút trong 60 ngày tới và theo giờ Việt Nam. Lễ tân xác nhận yêu cầu ở màn hình lịch hẹn hiện có. Nhân viên bấm Xác minh hồ sơ trên trang bệnh nhân để cấp mã.
 
 Next.js giữ mã phiên trong cookie HttpOnly riêng. ASP.NET xác thực từng yêu cầu với MongoDB và giới hạn dữ liệu theo đúng hồ sơ cùng chi nhánh được cấp.
 

@@ -25,6 +25,12 @@ Index:
 
 `patientPortalAccess` tiếp tục giữ mã kích hoạt, phiên legacy/OTP và các trường danh tính cũ để tương thích. Khi cấp mã mới, hệ thống chỉ cập nhật `inviteHash`/`inviteExpiresAt`, không xóa liên kết hay phiên hiện có.
 
+### Tự tạo hồ sơ (đã triển khai)
+
+Tài khoản chưa có liên kết thấy form tạo hồ sơ tại `/portal/dashboard`. Gửi form gọi `POST /api/v1/portal/auth/profile`, tạo trong một transaction: `Patient` với `source = Portal`, `verificationStatus = Pending`, membership chi nhánh, liên kết `Self` trong `patientAccountLinks` và consent `portal-onboarding-v1`. Hồ sơ chưa có mã bệnh nhân nhưng đặt lịch được ngay.
+
+Nhân viên xác minh qua `POST /api/v1/patients/{id}/verify` để sinh mã `BN-xxxxxx`. Hệ thống không auto-link hồ sơ cũ theo số điện thoại/ngày sinh; mã kích hoạt vẫn là đường duy nhất để mở hồ sơ đã có tại phòng khám.
+
 ## Chọn hồ sơ
 
 API đọc header `X-Patient-Id`. Header chỉ là **gợi ý chọn hồ sơ**; backend luôn kiểm tra liên kết thuộc đúng tài khoản, hồ sơ chưa xóa và chi nhánh còn hoạt động.
@@ -59,8 +65,7 @@ Migration idempotent nhờ unique index và marker. OTP legacy chưa backfill v�
 
 ## Còn lại cho giai đoạn sau
 
-- Onboarding tạo hồ sơ mới + chọn chi nhánh + consent.
 - Cookie `portal_profile` và bộ chuyển hồ sơ trên giao diện.
-- Thêm hồ sơ thứ hai từ UI, thu hồi từng liên kết.
-- Xác minh hồ sơ tự đăng ký, mã bệnh nhân, merge hồ sơ trùng.
+- Thêm hồ sơ thứ hai từ UI.
+- Merge hồ sơ trùng; UI chuyển đổi nhiều hồ sơ và thu hồi từng liên kết.
 - Backfill OTP và bỏ các unique index danh tính toàn cục khi chuyển hẳn sang bảng liên kết.

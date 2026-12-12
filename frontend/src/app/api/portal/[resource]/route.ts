@@ -4,6 +4,7 @@ import { portalBackend, portalProblem, portalResponse, sameOrigin, writePortalCo
 
 const queryParams = new Map([
   ["me", []],
+  ["clinics", []],
   ["doctors", []],
   ["availability", ["doctorId", "date"]],
   ["appointments", ["page"]],

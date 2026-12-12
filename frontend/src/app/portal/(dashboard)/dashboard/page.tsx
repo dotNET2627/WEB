@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { CalendarDays, Pill } from "lucide-react";
 import { portalAuthPath } from "@/lib/portal-auth";
 import { PortalError, requestPortal } from "@/lib/portal-client";
-import { PortalCodeForm } from "@/features/portal/PortalCodeForm";
+import { PortalOnboarding } from "@/features/portal/PortalOnboarding";
 import { AppointmentBooking } from "@/features/portal/AppointmentBooking";
 import { dateTime, type Doctor, type Page, type Prescription, type Profile, type Visit } from "@/features/portal/portal-types";
 
@@ -87,7 +86,7 @@ function Records<T>({ title, icon, resource, empty, render }: {
 
 export default function PortalDashboard() {
   const [attempt, setAttempt] = useState(0);
-  const account = usePortalData<{ hasLinkedRecord: boolean }>("account", attempt);
+  const account = usePortalData<{ hasLinkedRecord: boolean; fullName: string | null }>("account", attempt);
 
   if (!account?.data) {
     return account?.error ? (
@@ -99,19 +98,7 @@ export default function PortalDashboard() {
   }
 
   if (!account.data.hasLinkedRecord) {
-    return (
-      <section className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-        <p className="text-sm font-medium text-teal-800">Cổng bệnh nhân</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Chưa liên kết hồ sơ</h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-700">
-          Tài khoản của bạn đã đăng nhập. Nhập mã một lần do phòng khám cấp để mở lịch hẹn và toa thuốc. Mỗi mã có hiệu lực 15 phút.
-        </p>
-        <div className="mt-5"><PortalCodeForm linkAccount returnUrl="/portal/dashboard" /></div>
-        <Link href="/portal#ho-tro" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
-          Tôi cần mã từ phòng khám
-        </Link>
-      </section>
-    );
+    return <PortalOnboarding fullName={account.data.fullName} onCreated={() => setAttempt((count) => count + 1)} />;
   }
 
   return <LinkedPortal />;
@@ -138,6 +125,11 @@ function LinkedPortal() {
         <p className="text-sm font-medium text-teal-800">{profile.data.clinicName}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">Hồ sơ của {profile.data.fullName}</h1>
         {profile.data.patientCode && <p className="mt-2 text-sm text-slate-600">Mã bệnh nhân {profile.data.patientCode}</p>}
+        {profile.data.verificationStatus === "Pending" && (
+          <p className="mt-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+            Chưa xác minh · phòng khám sẽ xác minh khi bạn đến
+          </p>
+        )}
       </div>
       {doctors?.data ? <AppointmentBooking doctors={doctors.data} onBooked={() => setRevision((count) => count + 1)} onExpired={expireSession} />
         : doctors?.error ? (

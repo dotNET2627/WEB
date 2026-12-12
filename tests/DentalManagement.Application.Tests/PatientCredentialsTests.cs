@@ -62,6 +62,10 @@ public sealed class PatientCredentialsTests
             return Task.FromResult(Credential?.SubjectHash == account.SubjectHash);
         }
         public Task<PatientAccountIdentity?> FindSessionAsync(string hash, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<string?> FindFullNameAsync(PatientAccountIdentity account, CancellationToken ct) =>
+            Task.FromResult(FullName);
+        public Task<bool> TryBeginOnboardingAsync(PatientAccountIdentity account, DateTimeOffset now, TimeSpan lease,
+            CancellationToken ct) => Task.FromResult(true);
         public Task RevokeSessionAsync(string hash, CancellationToken ct) => throw new NotSupportedException();
         public string Hash(string password) => "hashed:" + password;
         public bool Verify(string password, string hash) => hash == Hash(password);

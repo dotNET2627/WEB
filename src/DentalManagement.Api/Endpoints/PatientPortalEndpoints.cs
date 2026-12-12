@@ -17,8 +17,15 @@ public static class PatientPortalEndpoints
         portal.MapPatientGoogle();
         portal.MapPatientCredentials();
 
+        portal.MapGet("/clinics", async (IClinicRepository clinics, HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var items = await clinics.GetAllAsync(true, ct);
+            return Results.Ok(items.Select(clinic => new { clinic.Id, clinic.Name }));
+        }).RequireRateLimiting("portal-identity");
+
         portal.MapGet("/auth/account", async (PatientPortalAccess access, PortalProfileResolver resolver,
-            HttpContext context, CancellationToken ct) =>
+            IPatientAccountRepository accounts, HttpContext context, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";
             var account = await access.AuthenticateAccountAsync(SessionToken(context), ct);
@@ -26,6 +33,7 @@ public static class PatientPortalEndpoints
             var resolved = await resolver.ResolveAccountAsync(account, PatientId(context), ct);
             return Results.Ok(new
             {
+                FullName = await accounts.FindFullNameAsync(account, ct),
                 HasLinkedRecord = resolved.Status is PortalAccessStatus.Authenticated or PortalAccessStatus.ProfileRequired,
                 ProfileRequired = resolved.Status == PortalAccessStatus.ProfileRequired,
                 Profiles = resolved.Profiles ?? []
@@ -86,6 +94,24 @@ public static class PatientPortalEndpoints
             context.Response.Headers.CacheControl = "no-store";
             await access.LogoutAsync(SessionToken(context), ct);
             return Results.NoContent();
+        }).RequireRateLimiting("portal-access");
+
+        portal.MapPost("/auth/profile", async (CreateProfileRequest request, PatientOnboarding onboarding,
+            HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var result = await onboarding.CreateAsync(SessionToken(context),
+                new CreatePortalProfileCommand(request.ClinicId, request.FullName, request.PhoneNumber,
+                    request.DateOfBirth, request.Consent),
+                context.Connection.RemoteIpAddress?.ToString(), ct);
+            if (result.IsSuccess) return Results.NoContent();
+            var status = result.Error!.Code switch
+            {
+                "portal.unauthorized" => 401,
+                "portal.profile_exists" => 409,
+                _ => 400
+            };
+            return Results.Problem(statusCode: status, title: result.Error.Code, detail: result.Error.Message);
         }).RequireRateLimiting("portal-access");
 
         var protectedPortal = portal.MapGroup("");
@@ -182,4 +208,6 @@ public static class PatientPortalEndpoints
             error.Code == "appointment.conflict" ? 409 : 400, title: error.Code, detail: error.Message);
 
     public sealed record RedeemInvitation(string? Code, bool LinkGoogle = false, bool LinkOtp = false, bool LinkAccount = false);
+    public sealed record CreateProfileRequest(Guid ClinicId, string? FullName, string? PhoneNumber,
+        DateOnly? DateOfBirth, bool Consent);
 }

@@ -75,6 +75,7 @@ export default function PatientDetailPage() {
   const [medicalHistory, setMedicalHistory] = useState<MedicalHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Phone masking toggle per ADMIN_UI_RULES.md mục 4 & 8
   const [isPhoneUnmasked, setIsPhoneUnmasked] = useState(false);
@@ -115,6 +116,20 @@ export default function PatientDetailPage() {
       showToast("Đã hiển thị số điện thoại đầy đủ. Thao tác đã được ghi nhận.", "info");
     } else {
       setIsPhoneUnmasked(false);
+    }
+  };
+
+  const verifyPatient = async () => {
+    if (!patient || isVerifying) return;
+    if (!window.confirm("Xác minh hồ sơ và cấp mã bệnh nhân?")) return;
+    setIsVerifying(true);
+    try {
+      setPatient(await patientService.verify(patient.id));
+      showToast("Đã xác minh hồ sơ và cấp mã bệnh nhân.", "success");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Không thể xác minh hồ sơ.", "error");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -197,7 +212,7 @@ export default function PatientDetailPage() {
                   {patient.fullName}
                 </h1>
                 <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] font-mono text-[var(--text-xs)] font-bold tabular-nums">
-                  {patient.patientCode || `BN-${patient.id.slice(0, 6).toUpperCase()}`}
+                  {patient.patientCode || <span className="font-sans font-medium text-[var(--color-text-muted)]">Chưa cấp mã</span>}
                 </span>
                 {patient.verificationStatus === "Pending" ? (
                   <StatusTag variant="warning">Chờ xác minh</StatusTag>
@@ -241,6 +256,17 @@ export default function PatientDetailPage() {
 
           {/* Quick Header Actions */}
           <div className="flex items-center gap-2 self-start md:self-center">
+            {patient.verificationStatus === "Pending" && hasPermission("patients.verify") && (
+              <button
+                type="button"
+                onClick={verifyPatient}
+                disabled={isVerifying}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>{isVerifying ? "Đang xác minh…" : "Xác minh hồ sơ"}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsEditOpen(true)}

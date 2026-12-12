@@ -1,4 +1,4 @@
-export type Profile = { fullName: string; patientCode: string | null; clinicName: string };
+export type Profile = { fullName: string; patientCode: string | null; clinicName: string; verificationStatus: "Pending" | "Verified" };
 export type Doctor = { id: string; name: string; specialty: string | null };
 export type Slot = { startsAt: string; endsAt: string };
 export type Visit = { id: string; status: string; doctorName: string | null; startsAt: string; reason: string | null };

@@ -61,6 +61,28 @@ public sealed class MongoPatientAccountRepository(MongoDatabaseContext database,
         return account is null ? null : new(account.Provider, account.SubjectHash);
     }
 
+    public async Task<string?> FindFullNameAsync(PatientAccountIdentity account, CancellationToken ct)
+    {
+        var filter = Builders<PatientAccountDocument>.Filter.Eq(doc => doc.SubjectHash, account.SubjectHash);
+        var query = sessions.Current is { } session ? database.PatientAccounts.Find(session, filter) : database.PatientAccounts.Find(filter);
+        var doc = await query.FirstOrDefaultAsync(ct);
+        return string.IsNullOrWhiteSpace(doc?.FullName) ? null : doc.FullName;
+    }
+
+    public async Task<bool> TryBeginOnboardingAsync(PatientAccountIdentity account, DateTimeOffset now, TimeSpan lease,
+        CancellationToken ct)
+    {
+        var builders = Builders<PatientAccountDocument>.Filter;
+        var filter = builders.Eq(doc => doc.SubjectHash, account.SubjectHash) &
+                     (builders.Eq(doc => doc.OnboardingClaimAt, null) |
+                      builders.Lt(doc => doc.OnboardingClaimAt, now.Subtract(lease).UtcDateTime));
+        var update = Update.Set(doc => doc.OnboardingClaimAt, now.UtcDateTime);
+        var result = sessions.Current is { } session
+            ? await database.PatientAccounts.UpdateOneAsync(session, filter, update, cancellationToken: ct)
+            : await database.PatientAccounts.UpdateOneAsync(filter, update, cancellationToken: ct);
+        return result.ModifiedCount == 1;
+    }
+
     public Task RevokeSessionAsync(string sessionHash, CancellationToken ct) =>
         database.PatientAccounts.UpdateOneAsync(doc => doc.SessionHash == sessionHash,
             Update.Unset(doc => doc.SessionHash).Unset(doc => doc.SessionExpiresAt), cancellationToken: ct);

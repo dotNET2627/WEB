@@ -201,6 +201,12 @@ public sealed class PatientAccountAccessTests
         Task<PatientAccountIdentity?> IPatientAccountRepository.FindSessionAsync(string hash, DateTimeOffset now, CancellationToken ct) =>
             Task.FromResult<PatientAccountIdentity?>(_sessions.FirstOrDefault(pair => pair.Value.Hash == hash && pair.Value.Expiry > now).Key);
 
+        public Task<string?> FindFullNameAsync(PatientAccountIdentity account, CancellationToken ct) =>
+            Task.FromResult<string?>(null);
+
+        public Task<bool> TryBeginOnboardingAsync(PatientAccountIdentity account, DateTimeOffset now, TimeSpan lease,
+            CancellationToken ct) => Task.FromResult(true);
+
         public Task RevokeSessionAsync(string hash, CancellationToken ct)
         {
             var account = _sessions.FirstOrDefault(pair => pair.Value.Hash == hash).Key;

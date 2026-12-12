@@ -1,6 +1,6 @@
 # Đăng ký và đăng nhập cổng bệnh nhân
 
-Bệnh nhân mở `/portal/register` để tạo tài khoản bằng **email và mật khẩu** hoặc **Google**, rồi dùng lại nhà cung cấp đã chọn tại `/portal/login`. Hệ thống lưu định danh đã băm từ nhà cung cấp trong `patientPortalAccounts`. Tài khoản có thể tồn tại trước khi phòng khám cấp quyền xem hồ sơ.
+Bệnh nhân mở `/portal/register` để tạo tài khoản bằng **email và mật khẩu** hoặc **Google**, rồi dùng lại nhà cung cấp đã chọn tại `/portal/login`. Hệ thống lưu định danh đã băm từ nhà cung cấp trong `patientPortalAccounts`. Tài khoản mới có thể tự tạo hồ sơ Pending ngay sau khi đăng nhập; mã kích hoạt chỉ còn dùng để mở hồ sơ đã có tại phòng khám.
 
 ## Quy trình tại phòng khám
 

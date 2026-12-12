@@ -14,6 +14,9 @@ public interface IPatientAccountRepository
     Task<bool> StartSessionAsync(PatientAccountIdentity account, string sessionHash, DateTimeOffset expiresAt,
         DateTimeOffset now, bool create, CancellationToken ct);
     Task<PatientAccountIdentity?> FindSessionAsync(string sessionHash, DateTimeOffset now, CancellationToken ct);
+    Task<string?> FindFullNameAsync(PatientAccountIdentity account, CancellationToken ct);
+    Task<bool> TryBeginOnboardingAsync(PatientAccountIdentity account, DateTimeOffset now, TimeSpan lease,
+        CancellationToken ct);
     Task RevokeSessionAsync(string sessionHash, CancellationToken ct);
 }
 

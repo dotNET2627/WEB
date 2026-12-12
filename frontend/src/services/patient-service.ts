@@ -30,6 +30,9 @@ export const patientService = {
   update: (id: string, data: UpdatePatientRequest) =>
     apiClient.put<PatientDetail, UpdatePatientRequest>(`/api/v1/patients/${id}`, data),
 
+  verify: (id: string) =>
+    apiClient.post<PatientDetail, undefined>(`/api/v1/patients/${id}/verify`),
+
   delete: (id: string) => apiClient.delete<void>(`/api/v1/patients/${id}`),
 
   getOdontogram: (patientId: string) =>

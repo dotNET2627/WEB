@@ -24,7 +24,7 @@ function PortalAuthOptions({ mode }: { mode: PortalAuthMode }) {
     <AccessPage label="Cổng bệnh nhân"
       title={registering ? "Đăng ký tài khoản" : "Đăng nhập sổ khám"}
       description={registering
-        ? "Tạo tài khoản bằng email hoặc tiếp tục với Google. Sau khi đăng ký, liên kết hồ sơ bằng mã do phòng khám cấp."
+        ? "Tạo tài khoản bằng email hoặc tiếp tục với Google. Sau khi đăng ký, bạn tạo hồ sơ tại chi nhánh và có thể đặt lịch ngay."
         : "Chọn phương thức bạn đã dùng để đăng ký cổng bệnh nhân."}
       backLabel="Về cổng bệnh nhân">
       <div className="space-y-4">
