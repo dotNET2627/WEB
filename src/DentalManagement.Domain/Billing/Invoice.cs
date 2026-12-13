@@ -71,6 +71,12 @@ public sealed class Invoice : AuditableEntity
             return Result.Failure("invoice.cancelled", "Hóa đơn đã hủy không thể chỉnh sửa.");
         if (Status == InvoiceStatus.Paid)
             return Result.Failure("invoice.paid", "Hóa đơn đã thanh toán không thể thêm dòng.");
+        if (string.IsNullOrWhiteSpace(line.Description))
+            return Result.Failure("invoice.line_description", "Mô tả dòng dịch vụ không được để trống.");
+        if (line.Quantity <= 0)
+            return Result.Failure("invoice.line_quantity", "Số lượng dịch vụ phải lớn hơn 0.");
+        if (line.UnitPrice < 0)
+            return Result.Failure("invoice.line_unit_price", "Đơn giá dịch vụ không được là số âm.");
 
         _lines.Add(line);
         Touch();

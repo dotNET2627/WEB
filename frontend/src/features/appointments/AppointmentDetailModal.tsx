@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
-import { appointmentService } from "@/services/appointment-service";
+import { receptionService } from "@/services/reception-service";
 import type { AppointmentListItem } from "@/types/appointment";
 
 interface Props {
@@ -43,26 +44,44 @@ export function AppointmentDetailModal({ appointment, onClose, onChanged }: Prop
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"cancel" | "noShow" | null>(null);
 
+  const status = appointment.status;
+  const canConfirm = hasPermission("appointments.confirm") && status === "Pending";
+  const canCheckIn = hasPermission("appointments.checkin") && status === "Confirmed";
   const canTreat = hasPermission("appointments.treat");
+  const canExam = canTreat || hasPermission("appointments.checkin");
+  const canStart = canExam && status === "CheckedIn";
+  const canComplete = canExam && status === "InProgress";
+  const canNoShow =
+    hasPermission("appointments.checkin") && (status === "Confirmed" || status === "CheckedIn");
+  const canCancel =
+    hasPermission("appointments.cancel") &&
+    status !== "Completed" &&
+    status !== "Cancelled" &&
+    status !== "NoShow";
   const canPrescribe = hasPermission("prescriptions.create");
   const canInvoice = hasPermission("invoices.create");
 
-  const canStart = canTreat && appointment.status === "CheckedIn";
-  const canComplete = canTreat && appointment.status === "InProgress";
+  type Action = "confirm" | "checkIn" | "start" | "complete" | "noShow" | "cancel";
 
-  async function run(action: "start" | "complete") {
+  const actionMeta: Record<Action, { run: (id: string) => Promise<void>; message: string }> = {
+    confirm: { run: receptionService.confirm, message: "Đã xác nhận lịch hẹn." },
+    checkIn: { run: receptionService.checkIn, message: "Đã check-in bệnh nhân." },
+    start: { run: receptionService.startExam, message: "Đã bắt đầu ca khám." },
+    complete: { run: receptionService.complete, message: "Đã hoàn tất ca khám." },
+    noShow: { run: receptionService.markNoShow, message: "Đã đánh dấu bệnh nhân vắng mặt." },
+    cancel: { run: receptionService.cancel, message: "Đã hủy lịch hẹn." },
+  };
+
+  async function run(action: Action) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      if (action === "start") {
-        await appointmentService.startDoctorExam(appointment.id);
-        showToast("Đã bắt đầu ca khám.", "success");
-      } else {
-        await appointmentService.completeDoctorExam(appointment.id);
-        showToast("Đã hoàn tất ca khám.", "success");
-      }
+      await actionMeta[action].run(appointment.id);
+      showToast(actionMeta[action].message, "success");
+      setConfirmAction(null);
       onChanged?.();
       onClose();
     } catch (cause) {
@@ -73,8 +92,12 @@ export function AppointmentDetailModal({ appointment, onClose, onChanged }: Prop
   }
 
   const linkClass = "inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition";
+  const secondaryClass = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+  const primaryButtonClass = "rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50";
+  const dangerClass = "rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50";
 
   return (
+    <>
     <Drawer
       isOpen
       onClose={onClose}
@@ -88,23 +111,33 @@ export function AppointmentDetailModal({ appointment, onClose, onChanged }: Prop
           >
             Đóng
           </button>
+          {canCancel && (
+            <button type="button" onClick={() => setConfirmAction("cancel")} disabled={busy} className={dangerClass}>
+              Hủy lịch
+            </button>
+          )}
+          {canNoShow && (
+            <button type="button" onClick={() => setConfirmAction("noShow")} disabled={busy} className={secondaryClass}>
+              Vắng mặt
+            </button>
+          )}
+          {canConfirm && (
+            <button type="button" onClick={() => void run("confirm")} disabled={busy} className={primaryButtonClass}>
+              {busy ? "Đang lưu..." : "Xác nhận"}
+            </button>
+          )}
+          {canCheckIn && (
+            <button type="button" onClick={() => void run("checkIn")} disabled={busy} className={primaryButtonClass}>
+              {busy ? "Đang lưu..." : "Check-in"}
+            </button>
+          )}
           {canStart && (
-            <button
-              type="button"
-              onClick={() => void run("start")}
-              disabled={busy}
-              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
-            >
+            <button type="button" onClick={() => void run("start")} disabled={busy} className={primaryButtonClass}>
               {busy ? "Đang lưu..." : "Bắt đầu khám"}
             </button>
           )}
           {canComplete && (
-            <button
-              type="button"
-              onClick={() => void run("complete")}
-              disabled={busy}
-              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
-            >
+            <button type="button" onClick={() => void run("complete")} disabled={busy} className={primaryButtonClass}>
               {busy ? "Đang lưu..." : "Hoàn tất khám"}
             </button>
           )}
@@ -159,6 +192,22 @@ export function AppointmentDetailModal({ appointment, onClose, onChanged }: Prop
         </div>
       </div>
     </Drawer>
+    {confirmAction && (
+      <ConfirmDialog
+        isOpen
+        title={confirmAction === "cancel" ? "Hủy lịch hẹn" : "Đánh dấu vắng mặt"}
+        description={
+          confirmAction === "cancel"
+            ? "Lịch hẹn sẽ chuyển sang trạng thái đã hủy và không thể khôi phục."
+            : "Bệnh nhân sẽ được đánh dấu vắng mặt và lịch hẹn chuyển sang trạng thái NoShow."
+        }
+        confirmLabel={confirmAction === "cancel" ? "Hủy lịch" : "Đánh dấu vắng mặt"}
+        isLoading={busy}
+        onConfirm={() => void run(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+      />
+    )}
+    </>
   );
 }
 

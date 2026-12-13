@@ -19,18 +19,25 @@ public static class ApplicationBuilderExtensions
         {
             var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("GlobalExceptionHandler");
             var exception = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-            if (exception != null)
+
+            // Invalid request payloads and domain guard failures are client errors, not server faults.
+            var (statusCode, title, detail) = exception switch
             {
-                logger.LogError(exception, "Uncaught exception occurred: {ExceptionType} - {Message}", exception.GetType().Name, exception.Message);
+                BadHttpRequestException bad => (bad.StatusCode, "Yêu cầu không hợp lệ.", "Dữ liệu gửi lên không đúng định dạng."),
+                ArgumentException argument => (StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ.", argument.Message),
+                _ => (StatusCodes.Status500InternalServerError, "An unexpected server error occurred.", (string?)null)
+            };
+
+            if (statusCode >= 500)
+            {
+                logger.LogError(exception, "Uncaught exception occurred: {ExceptionType} - {Message}", exception?.GetType().Name, exception?.Message);
             }
             else
             {
-                logger.LogError("An unhandled exception occurred at {Path}", context.Request.Path);
+                logger.LogWarning(exception, "Rejected request at {Path}: {ExceptionType} - {Message}", context.Request.Path, exception?.GetType().Name, exception?.Message);
             }
 
-            await Results.Problem(
-                statusCode: StatusCodes.Status500InternalServerError,
-                title: "An unexpected server error occurred.").ExecuteAsync(context);
+            await Results.Problem(statusCode: statusCode, title: title, detail: detail).ExecuteAsync(context);
         }));
 
         var urls = app.Configuration["ASPNETCORE_URLS"] ?? string.Empty;

@@ -12,7 +12,7 @@ import {
 import withDragAndDrop, {
   type EventInteractionArgs,
 } from "react-big-calendar/lib/addons/dragAndDrop";
-import { format, parse, startOfWeek, getDay } from "date-fns";
+import { format, parse, startOfWeek, getDay, endOfDay } from "date-fns";
 import { vi } from "date-fns/locale";
 import type { AppointmentListItem } from "@/types/appointment";
 
@@ -108,9 +108,9 @@ export function AppointmentCalendarInner({
   const handleRangeChange = useCallback(
     (range: Date[] | { start: Date; end: Date }) => {
       if (Array.isArray(range)) {
-        onDateRangeChange(range[0], range[range.length - 1]);
+        onDateRangeChange(range[0], endOfDay(range[range.length - 1]));
       } else {
-        onDateRangeChange(range.start, range.end);
+        onDateRangeChange(range.start, endOfDay(range.end));
       }
     },
     [onDateRangeChange]

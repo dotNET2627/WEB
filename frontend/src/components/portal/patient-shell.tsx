@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE } from "@/config/site";
-import { LogOut, CalendarDays, ClipboardList, UserRound } from "lucide-react";
+import { LogOut, CalendarDays, ClipboardList, UserRound, Receipt, Pill } from "lucide-react";
 import { requestPortal } from "@/lib/portal-client";
 
 export function PatientShell({ children }: { children: ReactNode }) {
@@ -26,8 +26,10 @@ export function PatientShell({ children }: { children: ReactNode }) {
   };
 
   const navItems = [
-    { href: "/portal/dashboard", label: "Sổ khám", icon: ClipboardList },
+    { href: "/portal/records", label: "Sổ khám", icon: ClipboardList },
     { href: "/portal/booking", label: "Đặt lịch", icon: CalendarDays },
+    { href: "/portal/invoices", label: "Hóa đơn", icon: Receipt },
+    { href: "/portal/prescriptions", label: "Toa thuốc", icon: Pill },
   ];
 
   return (

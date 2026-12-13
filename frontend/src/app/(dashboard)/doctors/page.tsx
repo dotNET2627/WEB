@@ -299,7 +299,7 @@ function DoctorsContent() {
               type="button"
               onClick={() => setDoctorToDelete(doc)}
               aria-label={`Xóa bác sĩ ${doc.doctorName || ""}`}
-              className="p-1 rounded-[var(--radius)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] transition cursor-pointer"
+              className="p-2.5 rounded-[var(--radius)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] transition cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>

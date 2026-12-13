@@ -38,17 +38,17 @@ export default function HomePage() {
     <>
       <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-          <Link href="/" className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-slate-900">
+          <Link href="/" className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-xl font-bold tracking-tight text-slate-900">
             <span className="grid size-10 place-items-center rounded-xl bg-brand text-white">
               <Smile size={22} strokeWidth={1.7} aria-hidden="true" />
             </span>
             {SITE.name}
           </Link>
-          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="#dich-vu" className="transition hover:text-brand">Dịch vụ</a>
-            <a href="#quy-trinh" className="transition hover:text-brand">Quy trình</a>
-            <a href="#danh-gia" className="transition hover:text-brand">Đánh giá</a>
-            <a href="#hoi-dap" className="transition hover:text-brand">Hỏi đáp</a>
+          <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 lg:flex">
+            <a href="#dich-vu" className="whitespace-nowrap transition hover:text-brand">Dịch vụ</a>
+            <a href="#quy-trinh" className="whitespace-nowrap transition hover:text-brand">Quy trình</a>
+            <a href="#danh-gia" className="whitespace-nowrap transition hover:text-brand">Đánh giá</a>
+            <a href="#hoi-dap" className="whitespace-nowrap transition hover:text-brand">Hỏi đáp</a>
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/portal" className="hidden text-sm font-medium text-slate-600 transition hover:text-brand sm:block">Cổng bệnh nhân</Link>

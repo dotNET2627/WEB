@@ -4,6 +4,9 @@ export type Slot = { startsAt: string; endsAt: string };
 export type Visit = { id: string; status: string; doctorName: string | null; startsAt: string; reason: string | null };
 export type Medicine = { name: string; unit: string; quantity: number; dosage: string; instructions: string | null };
 export type Prescription = { code: string; status: string; issuedAt: string | null; medicines: Medicine[] };
+export type Invoice = { invoiceNumber: string; status: string; totalAmount: number; outstandingAmount: number; issuedAt: string };
+export type PortalMedicalHistory = { type: string; name: string; severity: string | null; note: string | null; updatedAt: string };
+export type PortalTooth = { toothNumber: number; condition: string; surfaces: string[]; note: string | null };
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number };
 
 export const clinicTime = "Asia/Ho_Chi_Minh";

@@ -298,7 +298,7 @@ export default function ClinicsPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[var(--color-border)] pb-4">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[24px] font-semibold text-[var(--color-text)] leading-tight">
               Quản lý Chi nhánh & Cơ sở
             </h1>
@@ -493,7 +493,7 @@ export default function ClinicsPage() {
                   </div>
 
                   {sch.isOpen ? (
-                    <div className="flex items-center gap-2 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
                       <input
                         type="time"
                         aria-label={`Giờ mở cửa ${day.label}`}
@@ -529,8 +529,8 @@ export default function ClinicsPage() {
 
         {/* Sticky Bottom Action Bar as per ADMIN_UI_RULES.md mục 5 */}
         <div className="fixed bottom-0 left-0 right-0 lg:left-60 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-3 shadow-[var(--shadow-overlay)]">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <div className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 text-[var(--text-sm)] text-[var(--color-text-muted)]">
               {isDirty ? (
                 <span className="text-[var(--status-warning-fg)] font-medium">
                   Có thay đổi chưa lưu

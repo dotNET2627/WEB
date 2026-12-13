@@ -267,14 +267,16 @@ export default function PatientDetailPage() {
                 <span>{isVerifying ? "Đang xác minh…" : "Xác minh hồ sơ"}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setIsEditOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
-            >
-              <Edit3 className="w-4 h-4 text-[var(--color-text-muted)]" />
-              <span>Sửa thông tin</span>
-            </button>
+            {hasPermission("patients.update") && (
+              <button
+                type="button"
+                onClick={() => setIsEditOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+              >
+                <Edit3 className="w-4 h-4 text-[var(--color-text-muted)]" />
+                <span>Sửa thông tin</span>
+              </button>
+            )}
 
             <Link
               href="/patients"

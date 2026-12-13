@@ -15,6 +15,11 @@ public sealed class RecordPaymentHandler
     private readonly TransferReconciliationOptions _options;
     private readonly TransferReconciliation _reconciliation;
 
+    private static readonly HashSet<string> AllowedMethods = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Cash", "Card", "Transfer", "Insurance", "Other"
+    };
+
     public RecordPaymentHandler(IInvoiceRepository invoices, ITransactionRunner tx,
         TransferReconciliationOptions options, TransferReconciliation reconciliation)
     {
@@ -29,6 +34,8 @@ public sealed class RecordPaymentHandler
         var method = command.Method?.Trim();
         if (string.IsNullOrEmpty(method))
             return Task.FromResult(Result.Failure("invoice.invalid_payment_method", "Chọn phương thức thanh toán."));
+        if (!AllowedMethods.Contains(method))
+            return Task.FromResult(Result.Failure("invoice.invalid_payment_method", "Phương thức thanh toán không hợp lệ."));
         if (string.Equals(method, "Transfer", StringComparison.OrdinalIgnoreCase) &&
             _options.ForClinic(command.ClinicId) is { } channel)
             return _reconciliation.RecordManualAsync(channel, command.InvoiceId, command.Amount,

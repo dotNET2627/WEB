@@ -51,6 +51,8 @@ function calculateAge(dateStr?: string | null): number | null {
 function PatientsContent() {
   const { isLoading: isAuthLoading, hasPermission } = useAuth();
   const canCreate = hasPermission("patients.create");
+  const canEditPatient = hasPermission("patients.update");
+  const canDeletePatient = hasPermission("patients.delete");
   const { showToast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -290,23 +292,26 @@ function PatientsContent() {
               <span>Hồ sơ & Sơ đồ răng</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={() => handleOpenEdit(p)}
-              aria-label={`Sửa hồ sơ ${p.fullName}`}
-              className="p-1 rounded-[var(--radius)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
-            >
-              <Edit3 className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPatientToDelete(p)}
-              aria-label={`Xóa hồ sơ ${p.fullName}`}
-              className="p-1 rounded-[var(--radius)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] transition cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            {canEditPatient && (
+              <button
+                type="button"
+                onClick={() => handleOpenEdit(p)}
+                aria-label={`Sửa hồ sơ ${p.fullName}`}
+                className="p-2.5 rounded-[var(--radius)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+              >
+                <Edit3 className="w-4 h-4" />
+              </button>
+            )}
+            {canDeletePatient && (
+              <button
+                type="button"
+                onClick={() => setPatientToDelete(p)}
+                aria-label={`Xóa hồ sơ ${p.fullName}`}
+                className="p-2.5 rounded-[var(--radius)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] transition cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         )
       }

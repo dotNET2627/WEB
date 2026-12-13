@@ -209,6 +209,7 @@ export function CreateAppointmentModal({ isOpen, doctors, onClose, onCreated }: 
             <input
               id="appointment-date"
               type="date"
+              min={new Date().toISOString().slice(0, 10)}
               value={date}
               onChange={(event) => setDate(event.target.value)}
               className={fieldClass}

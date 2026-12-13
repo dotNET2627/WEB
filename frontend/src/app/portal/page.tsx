@@ -13,20 +13,20 @@ export default function PatientPortalLandingPage() {
     <div className="min-h-screen bg-white">
       <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
-          <Link href="/portal" className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-slate-900">
+          <Link href="/portal" className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-xl font-bold tracking-tight text-slate-900">
             <span className="grid size-10 place-items-center rounded-xl bg-brand text-white">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden="true"><path d="M12 2C8 2 5 5 5 9c0 3 2 5 2 8 0 2 1 4 3 4s2-2 2-4 1-4 3-4 3 2 3 4 1 2 2 2 1-2 1-4c0-3 2-5 2-8 0-4-3-7-7-7z"/></svg>
             </span>
-            {SITE.name} <span className="text-sm font-normal text-slate-500">Cổng bệnh nhân</span>
+            {SITE.name} <span className="hidden text-sm font-normal text-slate-500 sm:inline">Cổng bệnh nhân</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
-            <a href="#tinh-nang" className="transition hover:text-brand">Tính năng</a>
-            <a href="#bat-dau" className="transition hover:text-brand">Bắt đầu</a>
-            <a href="#ho-tro" className="transition hover:text-brand">Hỗ trợ</a>
+            <a href="#tinh-nang" className="whitespace-nowrap transition hover:text-brand">Tính năng</a>
+            <a href="#bat-dau" className="whitespace-nowrap transition hover:text-brand">Bắt đầu</a>
+            <a href="#ho-tro" className="whitespace-nowrap transition hover:text-brand">Hỗ trợ</a>
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <Link href="/portal/login" className="hidden text-sm font-medium text-slate-600 transition hover:text-brand sm:block">Đăng nhập</Link>
-            <Link href="/portal/register" className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-hover">
+            <Link href="/portal/register" className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-hover">
               <UserRoundPlus size={16} aria-hidden="true" /> Đăng ký
             </Link>
           </div>

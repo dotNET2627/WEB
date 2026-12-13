@@ -8,7 +8,10 @@ const queryParams = new Map([
   ["doctors", []],
   ["availability", ["doctorId", "date"]],
   ["appointments", ["page"]],
-  ["prescriptions", ["page"]]
+  ["prescriptions", ["page"]],
+  ["invoices", ["page"]],
+  ["medical-history", []],
+  ["odontogram", []]
 ]);
 
 type Context = { params: Promise<{ resource: string }> };

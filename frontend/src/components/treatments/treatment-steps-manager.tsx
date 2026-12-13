@@ -282,14 +282,14 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                                       setEditingStep(step);
                                       setIsModalOpen(true);
                                     }}
-                                    className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100"
+                                    className="p-2 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100"
                                     title="Sửa"
                                   >
                                     <Edit className="h-3.5 w-3.5" />
                                   </button>
                                   <button
                                     onClick={() => handleDelete(step.id)}
-                                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                    className="p-2 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                                     title="Xóa"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />

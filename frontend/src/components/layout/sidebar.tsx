@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
-  Menu,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
@@ -32,6 +31,7 @@ import { SITE } from "@/config/site";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { X } from "lucide-react";
 
 interface NavItem {
   href?: string;
@@ -314,14 +314,29 @@ function UserProfile({ user, onLogout, isLoggingOut, collapsed }: { user: any; o
 interface SidebarProps {
   collapsed: boolean;
   onCollapseChange: (collapsed: boolean) => void;
+  mobileOpen: boolean;
+  onMobileClose: () => void;
 }
 
-export function Sidebar({ collapsed, onCollapseChange }: SidebarProps) {
+export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
-  const mobileMenu = useRef<HTMLDetailsElement>(null);
   const { hasPermission, user, logout } = useAuth();
   const userRoles = user?.roles || [];
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onMobileClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileOpen, onMobileClose]);
 
   const handleLogout = async () => {
     try {
@@ -334,7 +349,7 @@ export function Sidebar({ collapsed, onCollapseChange }: SidebarProps) {
 
   const visibleSections = filterItems(allSections, hasPermission, userRoles);
 
-  const closeMobile = () => { if (mobileMenu.current) mobileMenu.current.open = false; };
+  const closeMobile = onMobileClose;
 
   const renderNav = () => (
     <nav className="space-y-2" aria-label="Danh mục phòng khám">
@@ -374,24 +389,35 @@ export function Sidebar({ collapsed, onCollapseChange }: SidebarProps) {
       </aside>
 
       {/* Mobile drawer */}
-      <details ref={mobileMenu} className="lg:hidden fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 transform transition-transform duration-300 ease-out" onKeyDown={(event) => {
-        if (event.key === "Escape" && mobileMenu.current?.open) {
-          mobileMenu.current.open = false;
-          mobileMenu.current.querySelector("summary")?.focus();
-        }
-      }}>
-        <summary className="flex min-h-16 items-center gap-2 px-4 border-b border-slate-200 cursor-pointer list-none text-lg font-semibold">
-          <Menu size={24} className="text-brand" aria-hidden="true" /> Danh mục phòng khám
-        </summary>
-        <div className="flex flex-col h-full">
-          <nav className="flex-1 overflow-y-auto p-4 space-y-1 border-b border-slate-200">
-            {renderNav()}
-          </nav>
-          <div className="p-4 border-t border-slate-200 shrink-0">
-            <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={false} />
-          </div>
+      {mobileOpen && (
+        <div className="lg:hidden">
+          <div
+            className="fixed inset-0 z-40 bg-black/40"
+            aria-hidden="true"
+            onClick={onMobileClose}
+          />
+          <aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-white border-r border-slate-200 shadow-overlay" aria-label="Danh mục phòng khám">
+            <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
+              <span className="text-lg font-semibold text-slate-900">Danh mục phòng khám</span>
+              <button
+                type="button"
+                autoFocus
+                onClick={onMobileClose}
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Đóng danh mục"
+              >
+                <X size={22} aria-hidden="true" />
+              </button>
+            </div>
+            <nav className="flex-1 overflow-y-auto p-4 space-y-1">
+              {renderNav()}
+            </nav>
+            <div className="shrink-0 border-t border-slate-200 p-4">
+              <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={false} />
+            </div>
+          </aside>
         </div>
-      </details>
+      )}
     </>
   );
 }

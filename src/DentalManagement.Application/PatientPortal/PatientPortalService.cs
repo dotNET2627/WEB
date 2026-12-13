@@ -4,6 +4,7 @@ using DentalManagement.Application.Appointments;
 using DentalManagement.Application.Appointments.CreateAppointment;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Appointments;
+using DentalManagement.Domain.Billing;
 using DentalManagement.Domain.Common;
 using DentalManagement.Domain.Doctors;
 
@@ -16,11 +17,14 @@ public sealed record PortalVisit(Guid Id, string Status, DateTimeOffset StartsAt
     string? Reason, string? DoctorName);
 public sealed record PortalMedicine(string Name, string Unit, int Quantity, string Dosage, string? Instructions);
 public sealed record PortalPrescription(string Code, DateTimeOffset? IssuedAt, string Status, IReadOnlyList<PortalMedicine> Medicines);
+public sealed record PortalMedicalHistory(string Type, string Name, string? Severity, string? Note, DateTimeOffset UpdatedAt);
+public sealed record PortalTooth(int ToothNumber, string Condition, IReadOnlyList<string> Surfaces, string? Note);
+public sealed record PortalInvoice(string InvoiceNumber, string Status, decimal TotalAmount, decimal OutstandingAmount, DateTimeOffset IssuedAt);
 public sealed record PortalBookingRequest(Guid DoctorId, DateTimeOffset StartsAt, string? Reason);
 
 public sealed class PatientPortalService(
     IPatientRepository patients, IClinicRepository clinics, IDoctorRepository doctors, IUserRepository users,
-    IAppointmentRepository appointments, IPrescriptionRepository prescriptions,
+    IAppointmentRepository appointments, IPrescriptionRepository prescriptions, IInvoiceRepository invoiceRepository,
     ICommandHandler<CreateAppointmentCommand, Result<Guid>> createAppointment, IClock clock)
 {
     private const int BookingDays = 60;
@@ -126,5 +130,33 @@ public sealed class PatientPortalService(
         return new(page.Items.Select(order => new PortalPrescription(order.Code, order.IssuedAt, order.Status.ToString(),
             order.Lines.Select(line => new PortalMedicine(line.Name, line.Unit, line.Quantity, line.Dosage, line.Instructions)).ToArray()))
             .ToArray(), page.Page, page.PageSize, page.TotalCount);
+    }
+
+    public async Task<IReadOnlyList<PortalMedicalHistory>> MedicalHistoryAsync(PatientPortalIdentity identity, CancellationToken ct)
+    {
+        var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
+        return patient is null
+            ? []
+            : patient.MedicalHistory
+                .Select(item => new PortalMedicalHistory(item.Type, item.Name, item.Severity, item.Note, item.UpdatedAt))
+                .ToArray();
+    }
+
+    public async Task<IReadOnlyList<PortalTooth>> OdontogramAsync(PatientPortalIdentity identity, CancellationToken ct)
+    {
+        var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
+        return patient is null
+            ? []
+            : patient.Teeth
+                .Select(tooth => new PortalTooth(tooth.ToothNumber, tooth.Condition.ToString(), tooth.Surfaces.Select(s => s.ToString()).ToArray(), tooth.Note))
+                .ToArray();
+    }
+
+    public async Task<PagedResult<PortalInvoice>> InvoicesAsync(PatientPortalIdentity identity, PagedQuery query, CancellationToken ct)
+    {
+        var all = await invoiceRepository.GetByClinicAsync(identity.ClinicId, null, null, identity.PatientId, ct);
+        var page = all.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToArray();
+        return new(page.Select(inv => new PortalInvoice(inv.InvoiceNumber, inv.Status.ToString(), inv.TotalAmount, inv.OutstandingAmount, inv.IssuedAt)).ToArray(),
+            query.Page, query.PageSize, all.Count);
     }
 }

@@ -102,13 +102,16 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Patients.Verify,
                     DefaultPermissions.Appointments.Read,
                     DefaultPermissions.Appointments.Create,
+                    DefaultPermissions.Appointments.Update,
                     DefaultPermissions.Appointments.Confirm,
+                    DefaultPermissions.Appointments.Cancel,
                     DefaultPermissions.Appointments.CheckIn,
                     DefaultPermissions.Reception.Read,
                     DefaultPermissions.Invoices.Read,
                     DefaultPermissions.Invoices.Create,
                     DefaultPermissions.Invoices.Pay,
-                    DefaultPermissions.Prescriptions.Read
+                    DefaultPermissions.Prescriptions.Read,
+                    DefaultPermissions.Prescriptions.Dispense
                 ]);
                 await roleRepo.AddAsync(receptionistRole, cancellationToken);
                 _logger.LogInformation("Đã khởi tạo Role Receptionist mặc định.");
@@ -119,9 +122,12 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 receptionistRole.AddPermission(DefaultPermissions.Clinics.Read);
                 receptionistRole.AddPermission(DefaultPermissions.Appointments.CheckIn);
                 receptionistRole.AddPermission(DefaultPermissions.Appointments.Confirm);
+                receptionistRole.AddPermission(DefaultPermissions.Appointments.Update);
+                receptionistRole.AddPermission(DefaultPermissions.Appointments.Cancel);
                 receptionistRole.AddPermission(DefaultPermissions.Reception.Read);
                 receptionistRole.AddPermission(DefaultPermissions.Patients.Verify);
                 receptionistRole.AddPermission(DefaultPermissions.Prescriptions.Read);
+                receptionistRole.AddPermission(DefaultPermissions.Prescriptions.Dispense);
                 await roleRepo.UpdateAsync(receptionistRole, cancellationToken);
             }
 

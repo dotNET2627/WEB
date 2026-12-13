@@ -35,4 +35,8 @@ export const receptionService = {
   /** Xác nhận: Pending → Confirmed */
   confirm: (id: string) =>
     apiClient.patch(`${BASE}/appointments/${id}/confirm`),
+
+  /** Hủy lịch hẹn (trừ Completed/Cancelled) */
+  cancel: (id: string) =>
+    apiClient.patch(`${BASE}/appointments/${id}/cancel`),
 };

@@ -155,6 +155,14 @@ public static class ServiceCollectionExtensions
                 policy.RequireAuthenticatedUser().RequireAssertion(context =>
                     PermissionAuthorizationHandler.HasPermission(context.User, DefaultPermissions.Appointments.Confirm)
                     || PermissionAuthorizationHandler.HasPermission(context.User, DefaultPermissions.Appointments.Update)));
+            // Exam transitions: doctors (treat) and front-desk (check-in) both drive them.
+            foreach (var policyName in new[] { "appointments.start-exam", "appointments.complete" })
+            {
+                options.AddPolicy(policyName, policy =>
+                    policy.RequireAuthenticatedUser().RequireAssertion(context =>
+                        PermissionAuthorizationHandler.HasPermission(context.User, DefaultPermissions.Appointments.Treat)
+                        || PermissionAuthorizationHandler.HasPermission(context.User, DefaultPermissions.Appointments.CheckIn)));
+            }
         });
 
         // Rate Limiting
