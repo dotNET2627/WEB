@@ -107,7 +107,8 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Reception.Read,
                     DefaultPermissions.Invoices.Read,
                     DefaultPermissions.Invoices.Create,
-                    DefaultPermissions.Invoices.Pay
+                    DefaultPermissions.Invoices.Pay,
+                    DefaultPermissions.Prescriptions.Read
                 ]);
                 await roleRepo.AddAsync(receptionistRole, cancellationToken);
                 _logger.LogInformation("Đã khởi tạo Role Receptionist mặc định.");
@@ -120,6 +121,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 receptionistRole.AddPermission(DefaultPermissions.Appointments.Confirm);
                 receptionistRole.AddPermission(DefaultPermissions.Reception.Read);
                 receptionistRole.AddPermission(DefaultPermissions.Patients.Verify);
+                receptionistRole.AddPermission(DefaultPermissions.Prescriptions.Read);
                 await roleRepo.UpdateAsync(receptionistRole, cancellationToken);
             }
 

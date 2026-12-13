@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RefreshCw, ShieldAlert } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { staffAdminService, type SecurityAuditAlert } from "@/services/staff-admin-service";
-import { adminButton, adminPanel } from "./controls";
+import { AdminAlert, AdminPanel } from "@/components/admin/admin-ui";
 
 export function AuditAlerts() {
   const [alerts, setAlerts] = useState<SecurityAuditAlert[]>();
@@ -12,43 +13,56 @@ export function AuditAlerts() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void staffAdminService.auditAlerts(controller.signal).then((results) => {
-      if (!controller.signal.aborted) setAlerts(results);
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Không thể tải cảnh báo.");
-    });
+    staffAdminService.auditAlerts(controller.signal)
+      .then((results) => {
+        if (!controller.signal.aborted) {
+          setAlerts(results);
+          setError("");
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không thể tải cảnh báo.");
+      });
     return () => controller.abort();
   }, [refresh]);
 
   return (
-    <section className={`${adminPanel} space-y-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Cảnh báo an ninh trong 15 phút qua</h2>
-        <button type="button" className={adminButton} onClick={() => {
+    <AdminPanel
+      title="Cảnh báo an ninh"
+      description="Hoạt động bất thường trong 15 phút gần nhất."
+      padding="compact"
+      actions={
+        <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => {
           setError("");
           setAlerts(undefined);
           setRefresh((value) => value + 1);
-        }}>Cập nhật cảnh báo</button>
-      </div>
-      {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-      {!alerts && !error && <p role="status" className="text-sm text-slate-800">Đang kiểm tra hoạt động…</p>}
-      {alerts?.length === 0 && <p className="text-sm text-slate-800">Chưa có hoạt động đạt ngưỡng cảnh báo.</p>}
+        }}>
+          <RefreshCw size={14} aria-hidden="true" /> Cập nhật
+        </button>
+      }
+    >
+      {error && <AdminAlert tone="danger">{error}</AdminAlert>}
+      {!alerts && !error && <p role="status" className="text-[var(--text-sm)] text-[var(--color-text-muted)]">Đang kiểm tra hoạt động…</p>}
+      {alerts?.length === 0 && <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">Chưa có hoạt động đạt ngưỡng cảnh báo.</p>}
       {Boolean(alerts?.length) && (
-        <ul className="divide-y divide-slate-200">
+        <ul className="divide-y divide-[var(--color-border)]">
           {alerts?.map((alert) => (
-            <li key={`${alert.kind}/${alert.ipAddress ?? alert.actorId}/${alert.clinicId ?? ""}`} className="py-3 text-sm">
-              <p className="font-medium text-amber-800">
-                {alert.kind === "auth.login_failed"
-                  ? `${alert.count} lượt đăng nhập thất bại từ cùng địa chỉ IP`
-                  : `${alert.count} hồ sơ bệnh nhân được mở tại cùng chi nhánh`}
-              </p>
-              <p className="mt-1 break-all text-slate-800">
-                {alert.ipAddress ?? `Nhân viên ${alert.actorId} · Chi nhánh ${alert.clinicId}`} · {formatDateTime(alert.lastSeenAt)}
-              </p>
+            <li key={`${alert.kind}/${alert.ipAddress ?? alert.actorId}/${alert.clinicId ?? ""}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+              <ShieldAlert size={18} className="mt-0.5 shrink-0 text-[var(--status-warning-fg)]" aria-hidden="true" />
+              <div className="min-w-0 space-y-1 text-[var(--text-sm)]">
+                <p className="font-medium text-[var(--color-text)]">
+                  {alert.kind === "auth.login_failed"
+                    ? `${alert.count} lượt đăng nhập thất bại từ cùng địa chỉ IP`
+                    : `${alert.count} hồ sơ bệnh nhân được mở tại cùng chi nhánh`}
+                </p>
+                <p className="break-all text-[var(--color-text-muted)]">
+                  {alert.ipAddress ?? `Nhân viên ${alert.actorId} · Chi nhánh ${alert.clinicId}`} · {formatDateTime(alert.lastSeenAt)}
+                </p>
+              </div>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </AdminPanel>
   );
 }

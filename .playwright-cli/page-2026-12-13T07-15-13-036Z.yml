@@ -1,0 +1,142 @@
+- generic [ref=f8e1]:
+  - generic [ref=f8e13]:
+    - complementary [ref=f8e14]:
+      - generic [ref=f8e15]:
+        - link "Dental Care" [ref=f8e16] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Thu gọn sidebar" [ref=f8e18]
+      - navigation "Danh mục phòng khám" [ref=f8e21]:
+        - navigation "Danh mục phòng khám" [ref=f8e22]:
+          - button "Tổng quan & Làm việc" [ref=f8e24]
+          - button "Quản lý Bệnh nhân" [ref=f8e35]
+          - button "Dịch vụ & Giá" [ref=f8e46]
+          - generic [ref=f8e55]:
+            - button "Tài chính" [expanded] [ref=f8e56]
+            - group "Tài chính" [ref=f8e63]:
+              - link "Hóa đơn & Thu ngân" [ref=f8e65] [cursor=pointer]:
+                - /url: /invoices
+              - link "Báo cáo tài chính" [ref=f8e71] [cursor=pointer]:
+                - /url: /reports/financial
+          - button "Nhân sự & Chi nhánh" [ref=f8e77]
+          - button "Kho & Vật tư" [ref=f8e87]
+          - button "Hệ thống" [ref=f8e96]
+      - generic [ref=f8e110]:
+        - paragraph [ref=f8e111]: Quản Trị Viên Hệ Thống
+        - paragraph [ref=f8e112]: admin@clinic.vn
+        - generic [ref=f8e113]:
+          - generic [ref=f8e114]: SuperAdmin
+          - button "Đăng xuất" [ref=f8e118]
+    - generic [ref=f8e123]:
+      - banner [ref=f8e124]:
+        - button "Nha khoa DentalCare - Chi nhánh Trung tâm Quản trị chuỗi" [ref=f8e127] [cursor=pointer]:
+          - generic [ref=f8e133]:
+            - generic [ref=f8e134]: Nha khoa DentalCare - Chi nhánh Trung tâm
+            - generic [ref=f8e135]: Quản trị chuỗi
+        - button "Thông báo" [ref=f8e140]
+      - main [ref=f8e144]:
+        - generic [ref=f8e145]:
+          - link "Đối soát VietQR" [ref=f8e146] [cursor=pointer]:
+            - /url: /invoices/reconciliation
+          - generic [ref=f8e147]:
+            - generic [ref=f8e148]:
+              - generic [ref=f8e149]:
+                - heading "Hóa đơn & Thanh toán" [level=1] [ref=f8e150]
+                - paragraph [ref=f8e151]: Quản lý hóa đơn dịch vụ, thanh toán và công nợ bệnh nhân
+              - button "+ Tạo hóa đơn mới" [active] [ref=f8e152]:
+                - generic [ref=f8e153]: +
+                - text: Tạo hóa đơn mới
+            - generic [ref=f8e154]:
+              - generic [ref=f8e155]:
+                - paragraph [ref=f8e156]: Tổng số hóa đơn
+                - paragraph [ref=f8e157]: "0"
+              - generic [ref=f8e158]:
+                - paragraph [ref=f8e159]: Doanh thu
+                - paragraph [ref=f8e160]: 0 ₫
+              - generic [ref=f8e161]:
+                - paragraph [ref=f8e162]: Đã thanh toán
+                - paragraph [ref=f8e163]: 0 ₫
+              - generic [ref=f8e164]:
+                - paragraph [ref=f8e165]: Chưa thanh toán / Nợ
+                - paragraph [ref=f8e166]: 0 ₫
+            - generic [ref=f8e168]:
+              - textbox "🔍 Tìm theo mã HĐ hoặc tên bệnh nhân..." [ref=f8e170]
+              - combobox [ref=f8e172]:
+                - option "Tất cả trạng thái" [selected]
+                - option "Chưa thanh toán"
+                - option "Thanh toán một phần"
+                - option "Đã thanh toán"
+                - option "Đã hủy"
+              - generic [ref=f8e173]:
+                - textbox "Từ ngày" [ref=f8e174]
+                - textbox "Đến ngày" [ref=f8e175]
+            - table [ref=f8e177]:
+              - rowgroup [ref=f8e178]:
+                - row [ref=f8e179]:
+                  - columnheader "Mã HĐ" [ref=f8e180]
+                  - columnheader "Bệnh nhân" [ref=f8e181]
+                  - columnheader "Ngày lập" [ref=f8e182]
+                  - columnheader "Tổng tiền" [ref=f8e183]
+                  - columnheader "Đã thu" [ref=f8e184]
+                  - columnheader "Còn lại" [ref=f8e185]
+                  - columnheader "Trạng thái" [ref=f8e186]
+                  - columnheader "Thao tác" [ref=f8e187]
+              - rowgroup [ref=f8e188]:
+                - row [ref=f8e189]:
+                  - cell "Không tìm thấy hóa đơn nào" [ref=f8e190]
+            - generic [ref=f8e192]:
+              - generic [ref=f8e193]:
+                - heading "🧾 Tạo hóa đơn mới" [level=2] [ref=f8e194]
+                - button "✕" [ref=f8e195]
+              - generic [ref=f8e196]:
+                - generic [ref=f8e197]:
+                  - generic [ref=f8e198]:
+                    - text: Bệnh nhân *
+                    - textbox "Tìm bệnh nhân (tên, mã, SĐT)..." [ref=f8e201]
+                  - generic [ref=f8e202]:
+                    - generic [ref=f8e203]:
+                      - heading "Dịch vụ" [level=3] [ref=f8e204]
+                      - button "+ Thêm dịch vụ" [ref=f8e205]
+                    - generic [ref=f8e207]:
+                      - generic [ref=f8e208]:
+                        - generic [ref=f8e209]: Mô tả *
+                        - textbox "Tên dịch vụ..." [ref=f8e210]
+                      - generic [ref=f8e211]:
+                        - generic [ref=f8e212]: Răng số
+                        - textbox "11, 12..." [ref=f8e213]
+                      - generic [ref=f8e214]:
+                        - generic [ref=f8e215]: SL
+                        - spinbutton [ref=f8e216]: "1"
+                      - generic [ref=f8e217]:
+                        - generic [ref=f8e218]: Đơn giá (₫)
+                        - spinbutton [ref=f8e219]: "0"
+                      - button "×" [disabled] [ref=f8e221]
+                  - generic [ref=f8e222]:
+                    - heading "Chiết khấu" [level=3] [ref=f8e223]
+                    - generic [ref=f8e224]:
+                      - generic [ref=f8e225] [cursor=pointer]:
+                        - radio "Không" [checked] [ref=f8e226]
+                        - text: Không
+                      - generic [ref=f8e227] [cursor=pointer]:
+                        - radio "Theo %" [ref=f8e228]
+                        - text: Theo %
+                      - generic [ref=f8e229] [cursor=pointer]:
+                        - radio "Số tiền cố định" [ref=f8e230]
+                        - text: Số tiền cố định
+                      - generic [ref=f8e231] [cursor=pointer]:
+                        - radio "Mã khuyến mãi" [ref=f8e232]
+                        - text: Mã khuyến mãi
+                  - generic [ref=f8e233]:
+                    - generic [ref=f8e234]: Ghi chú
+                    - textbox "Ghi chú thêm (tùy chọn)..." [ref=f8e235]
+                  - generic [ref=f8e236]:
+                    - generic [ref=f8e237]:
+                      - generic [ref=f8e238]: Tạm tính
+                      - generic [ref=f8e239]: 0 ₫
+                    - generic [ref=f8e240]:
+                      - generic [ref=f8e241]: Tổng cộng
+                      - generic [ref=f8e242]: 0 ₫
+                - generic [ref=f8e243]:
+                  - button "Hủy" [ref=f8e244]
+                  - button "Tạo hóa đơn" [ref=f8e245]
+  - button "Open Next.js Dev Tools" [ref=f8e8] [cursor=pointer]
+  - alert [ref=f8e246]

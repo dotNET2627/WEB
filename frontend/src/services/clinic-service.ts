@@ -5,6 +5,7 @@ export interface GetClinicsParams {
   search?: string;
   page?: number;
   pageSize?: number;
+  activeOnly?: boolean;
 }
 
 export const clinicService = {
@@ -13,6 +14,7 @@ export const clinicService = {
     if (params.search) searchParams.set("search", params.search);
     if (params.page) searchParams.set("page", params.page.toString());
     if (params.pageSize) searchParams.set("pageSize", params.pageSize.toString());
+    if (params.activeOnly !== undefined) searchParams.set("activeOnly", String(params.activeOnly));
 
     const qs = searchParams.toString();
     const url = `/api/v1/clinics${qs ? `?${qs}` : ""}`;

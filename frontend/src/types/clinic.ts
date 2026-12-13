@@ -30,6 +30,7 @@ export interface UpdateClinicRequest {
   description?: string;
   openingHours?: Record<string, string>;
   logo?: string;
+  isActive?: boolean;
 }
 
 export interface ClinicListResponse {
@@ -37,5 +38,4 @@ export interface ClinicListResponse {
   totalCount: number;
   page: number;
   pageSize: number;
-  totalPages: number;
 }

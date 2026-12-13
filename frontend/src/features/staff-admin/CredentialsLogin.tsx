@@ -2,7 +2,7 @@
 
 import { Suspense, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { AccessLoading, AccessPage } from "@/components/ui/access-page";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -50,11 +50,26 @@ function CredentialsForm({ admin }: { admin: boolean }) {
       description={admin ? "Dùng tài khoản SuperAdmin để quản lý chi nhánh, phân quyền và nhật ký kiểm toán." : "Dùng tài khoản do phòng khám cấp để mở lịch làm việc và hồ sơ tại chi nhánh của bạn."}
       backHref={admin ? "/login" : "/portal"}
       backLabel={admin ? "Cổng nhân viên" : "Cổng bệnh nhân"}
+      tone={admin ? "admin" : "default"}
+      aside={admin ? (
+        <ul className="space-y-2">
+          {[
+            "Quản lý chi nhánh, giờ mở cửa và trạng thái vận hành.",
+            "Phân quyền nhân sự theo vai trò và từng chi nhánh.",
+            "Theo dõi thao tác nhạy cảm trong nhật ký kiểm toán."
+          ].map((item) => (
+            <li key={item} className="flex items-start gap-2">
+              <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      ) : undefined}
     >
       {searchParams.get("passwordChanged") === "1" && (
-        <p className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</p>
+        <p className="mb-4 rounded-[var(--radius)] bg-[var(--status-success-bg)] p-3 text-[var(--text-sm)] text-[var(--status-success-fg)]" role="status">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</p>
       )}
-      {message && <p className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{message}</p>}
+      {message && <p className="mb-4 rounded-[var(--radius)] border border-[var(--color-danger)] bg-[var(--status-danger-bg)] p-3 text-[var(--text-sm)] text-[var(--status-danger-fg)]" role="alert">{message}</p>}
       <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <div>
           <label className="mb-1.5 block text-sm font-semibold" htmlFor="staff-email">Email</label>
@@ -65,7 +80,7 @@ function CredentialsForm({ admin }: { admin: boolean }) {
           <div className="relative">
             <input className="ui-field pr-12" id="staff-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
               value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button type="button" className="absolute inset-y-0 right-0 grid h-11 w-11 place-items-center rounded-md text-slate-600 hover:bg-slate-100"
+            <button type="button" className="absolute inset-y-0 right-0 grid h-11 w-11 place-items-center rounded-[var(--radius)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)]"
               onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}>
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </button>

@@ -19,7 +19,8 @@ public sealed record SavePrescriptionRequest(
 public sealed record PrescriptionView(
     Guid Id, string Code, Guid PatientId, Guid? AppointmentId, string? DoctorName, bool OwnsPrescription,
     string Status, string Diagnosis, string? Notes, IReadOnlyList<PrescriptionLine> Lines,
-    DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, DateTimeOffset? DispensedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, DateTimeOffset? DispensedAt,
+    string? PatientName = null, string? PatientCode = null);
 
 public sealed record PrescriptionCatalogItem(Guid Id, string Code, string Name, string Unit);
 
@@ -40,7 +41,19 @@ public sealed class PrescriptionService(
 
         var doctor = await GetDoctorAsync(actor, ct);
         var result = await prescriptions.ListAsync(clinicId, patientId, doctor?.Id, query, ct);
-        var views = await ToViewsAsync(result.Items, doctor?.Id, ct);
+        var views = await ToViewsAsync(result.Items, doctor?.Id, clinicId, ct);
+        return Result<PrescriptionPage>.Success(new(views, result.Page, result.PageSize, result.TotalCount, doctor is not null));
+    }
+
+    public async Task<Result<PrescriptionPage>> ListAllAsync(
+        ICurrentUser actor, Guid? patientId, Guid? doctorId, string? status, PagedQuery query, CancellationToken ct)
+    {
+        var clinicId = actor.ClinicId!.Value;
+        var doctor = await GetDoctorAsync(actor, ct);
+        // Only allow filtering by doctor if the actor is that doctor (for "my prescriptions" view)
+        var effectiveDoctorId = (doctorId is { } && doctor is { } && doctorId == doctor.Id) ? doctorId : null;
+        var result = await prescriptions.ListAllAsync(clinicId, patientId, effectiveDoctorId, status, query, ct);
+        var views = await ToViewsAsync(result.Items, doctor?.Id, clinicId, ct);
         return Result<PrescriptionPage>.Success(new(views, result.Page, result.PageSize, result.TotalCount, doctor is not null));
     }
 
@@ -52,7 +65,7 @@ public sealed class PrescriptionService(
             (prescription.Status == PrescriptionStatus.Draft && prescription.DoctorId != doctor?.Id))
             return Result<PrescriptionView>.Failure("prescription.not_found", "Không tìm thấy đơn thuốc.");
 
-        return Result<PrescriptionView>.Success((await ToViewsAsync([prescription], doctor?.Id, ct))[0]);
+        return Result<PrescriptionView>.Success((await ToViewsAsync([prescription], doctor?.Id, actor.ClinicId!.Value, ct))[0]);
     }
 
     public async Task<IReadOnlyList<PrescriptionCatalogItem>> ListCatalogAsync(Guid clinicId, string? search, CancellationToken ct) =>
@@ -207,16 +220,20 @@ public sealed class PrescriptionService(
     }
 
     private async Task<IReadOnlyList<PrescriptionView>> ToViewsAsync(
-        IReadOnlyCollection<Prescription> items, Guid? doctorId, CancellationToken ct)
+        IReadOnlyCollection<Prescription> items, Guid? doctorId, Guid clinicId, CancellationToken ct)
     {
         var authors = await doctors.GetByIdsAsync(items.Select(item => item.DoctorId).Distinct().ToArray(), ct);
         var names = (await users.GetByIdsAsync(authors.Select(author => author.UserId).Distinct().ToArray(), ct))
             .ToDictionary(user => user.Id, user => user.FullName);
         var namesByDoctor = authors.ToDictionary(author => author.Id, author => names.GetValueOrDefault(author.UserId));
+        var patientIds = items.Select(item => item.PatientId).Distinct().ToArray();
+        var patientsById = (await patients.GetByIdsAsync(clinicId, patientIds, ct)).ToDictionary(patient => patient.Id);
         return items.Select(item => new PrescriptionView(
             item.Id, item.Code, item.PatientId, item.AppointmentId, namesByDoctor.GetValueOrDefault(item.DoctorId),
             doctorId == item.DoctorId, item.Status.ToString(), item.Diagnosis, item.Notes, item.Lines,
-            item.CreatedAt, item.IssuedAt, item.DispensedAt)).ToArray();
+            item.CreatedAt, item.IssuedAt, item.DispensedAt,
+            patientsById.GetValueOrDefault(item.PatientId)?.FullName,
+            patientsById.GetValueOrDefault(item.PatientId)?.PatientCode)).ToArray();
     }
 
     private static Result NotFound() => Result.Failure("prescription.not_found", "Không tìm thấy đơn thuốc.");

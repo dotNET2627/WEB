@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PageHeading } from "@/components/ui/page-heading";
+import { useAuth } from "@/hooks/useAuth";
 import { dentalServiceApi } from "@/services/dental-service";
 import { CategoryModal } from "@/features/services/category-modal";
 import { ServiceModal } from "@/features/services/service-modal";
@@ -9,6 +10,8 @@ import { ServiceTable } from "@/features/services/service-table";
 import type { DentalService, ServiceCategory } from "@/types/service";
 
 export default function ServicesPage() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("settings.manage");
   const [services, setServices] = useState<DentalService[]>([]);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -133,20 +136,24 @@ export default function ServicesPage() {
         />
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setIsCategoryModalOpen(true)}
-            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition"
-          >
-            + Nhóm Dịch Vụ
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenCreateService}
-            className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-hover transition"
-          >
-            + Thêm Dịch Vụ Mới
-          </button>
+          {canManage && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(true)}
+                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition"
+              >
+                + Nhóm Dịch Vụ
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenCreateService}
+                className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-hover transition"
+              >
+                + Thêm Dịch Vụ Mới
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -262,6 +269,7 @@ export default function ServicesPage() {
       <ServiceTable
         services={services}
         loading={loading}
+        canManage={canManage}
         onEdit={handleOpenEditService}
         onToggleStatus={handleToggleStatus}
         onDelete={handleDeleteService}

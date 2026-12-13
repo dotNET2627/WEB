@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiClient, executeRefreshToken, setAccessToken, setOnSessionExpired, setSelectedClinic } from "@/lib/api-client";
+import { apiClient, executeRefreshToken, setAccessToken, setOnSessionExpired, setSelectedClinic, TOKEN_REFRESHED_EVENT } from "@/lib/api-client";
 import type { LoginRequest, LoginResponse, SwitchClinicResponse, User } from "@/types/auth";
 
 interface AuthContextType {
@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const profileSyncRef = useRef(false);
 
   const clearRefreshTimer = useCallback(() => {
     if (refreshTimerRef.current) {
@@ -96,6 +97,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, [clearRefreshTimer, router]);
+
+  // Keep permission-gated UI in sync when the access token is refreshed after a role change.
+  useEffect(() => {
+    const syncProfile = async () => {
+      if (profileSyncRef.current) return;
+      profileSyncRef.current = true;
+      try {
+        const profile = await apiClient.get<User>("/api/v1/auth/me");
+        setUser(profile);
+        setSessionCookies(profile);
+      } catch {
+        // Session expiry is handled by the API client callback.
+      } finally {
+        profileSyncRef.current = false;
+      }
+    };
+    const handler = () => void syncProfile();
+    window.addEventListener(TOKEN_REFRESHED_EVENT, handler);
+    return () => window.removeEventListener(TOKEN_REFRESHED_EVENT, handler);
+  }, []);
 
   // Initial session restoration on mount
   useEffect(() => {

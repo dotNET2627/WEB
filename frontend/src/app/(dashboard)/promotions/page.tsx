@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PageHeading } from "@/components/ui/page-heading";
+import { useAuth } from "@/hooks/useAuth";
 import { promotionService } from "@/services/promotion-service";
 import { PromotionModal } from "@/features/promotions/promotion-modal";
 import { PromotionTable } from "@/features/promotions/promotion-table";
@@ -9,6 +10,8 @@ import { PromotionTesterBox } from "@/features/promotions/promotion-tester-box";
 import { DiscountType, type DiscountPromo } from "@/types/promotion";
 
 export default function PromotionsPage() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("settings.manage");
   const [promotions, setPromotions] = useState<DiscountPromo[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -123,13 +126,15 @@ export default function PromotionsPage() {
           description="Thiết lập các mã voucher, ưu đãi theo phần trăm hoặc số tiền, cấu hình điều kiện áp dụng cho từng loại dịch vụ khám bệnh."
         />
 
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-hover transition"
-        >
-          + Tạo Mã Ưu Đãi Mới
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-hover transition"
+          >
+            + Tạo Mã Ưu Đãi Mới
+          </button>
+        )}
       </div>
 
       {/* Notification Toast */}
@@ -240,6 +245,7 @@ export default function PromotionsPage() {
       <PromotionTable
         promotions={promotions}
         loading={loading}
+        canManage={canManage}
         onEdit={handleOpenEdit}
         onToggleStatus={handleToggleStatus}
         onDelete={handleDelete}

@@ -5,6 +5,7 @@ import { DiscountScope, DiscountType, type DiscountPromo } from "@/types/promoti
 interface PromotionTableProps {
   promotions: DiscountPromo[];
   loading: boolean;
+  canManage: boolean;
   onEdit: (promo: DiscountPromo) => void;
   onToggleStatus: (id: string, currentStatus: boolean) => void;
   onDelete: (id: string, code: string) => void;
@@ -13,6 +14,7 @@ interface PromotionTableProps {
 export function PromotionTable({
   promotions,
   loading,
+  canManage,
   onEdit,
   onToggleStatus,
   onDelete
@@ -58,7 +60,7 @@ export function PromotionTable({
               <th className="px-4 py-3">Thời hạn</th>
               <th className="px-4 py-3 text-center">Lượt dùng</th>
               <th className="px-4 py-3 text-center">Trạng thái</th>
-              <th className="px-4 py-3 text-right">Thao tác</th>
+              {canManage && <th className="px-4 py-3 text-right">Thao tác</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -145,44 +147,63 @@ export function PromotionTable({
 
                   {/* Trạng thái Bật/Tắt */}
                   <td className="whitespace-nowrap px-4 py-3 text-center">
-                    <button
-                      type="button"
-                      onClick={() => onToggleStatus(promo.id, promo.isActive)}
-                      title={promo.isActive ? "Nhấn để tạm ngưng" : "Nhấn để kích hoạt"}
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
-                        promo.isActive
-                          ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
-                      }`}
-                    >
-                      <span
-                        className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
-                          promo.isActive ? "bg-emerald-500" : "bg-slate-400"
+                    {canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => onToggleStatus(promo.id, promo.isActive)}
+                        title={promo.isActive ? "Nhấn để tạm ngưng" : "Nhấn để kích hoạt"}
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
+                          promo.isActive
+                            ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
                         }`}
-                      />
-                      {promo.isActive ? "Đang áp dụng" : "Tạm ngưng"}
-                    </button>
+                      >
+                        <span
+                          className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
+                            promo.isActive ? "bg-emerald-500" : "bg-slate-400"
+                          }`}
+                        />
+                        {promo.isActive ? "Đang áp dụng" : "Tạm ngưng"}
+                      </button>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium border ${
+                          promo.isActive
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-slate-100 text-slate-600 border-slate-300"
+                        }`}
+                      >
+                        <span
+                          className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
+                            promo.isActive ? "bg-emerald-500" : "bg-slate-400"
+                          }`}
+                        />
+                        {promo.isActive ? "Đang áp dụng" : "Tạm ngưng"}
+                      </span>
+                    )}
                   </td>
 
                   {/* Thao tác */}
-                  <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onEdit(promo)}
-                        className="rounded border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition"
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(promo.id, promo.code)}
-                        className="rounded border border-slate-200 px-2.5 py-1 font-medium text-red-600 hover:bg-red-50 hover:border-red-200 transition"
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  </td>
+                  {canManage && (
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onEdit(promo)}
+                          className="rounded border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition"
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(promo.id, promo.code)}
+                          className="rounded border border-slate-200 px-2.5 py-1 font-medium text-red-600 hover:bg-red-50 hover:border-red-200 transition"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               );
             })}

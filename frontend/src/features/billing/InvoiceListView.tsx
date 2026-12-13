@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { invoiceService } from "@/services/invoice-service";
 import type { InvoiceStatus, InvoiceSummaryDto } from "@/types/invoice";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
@@ -16,9 +16,11 @@ interface InvoiceListViewProps {
 
 export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [invoices, setInvoices] = useState<InvoiceSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<{ patientId?: string; patientName?: string; appointmentId?: string }>({});
 
   // Filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -57,6 +59,18 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
   useEffect(() => {
     fetchInvoices();
   }, [fetchInvoices]);
+
+  // Pre-fill the create form when arriving from an appointment
+  useEffect(() => {
+    const patientId = searchParams.get("patientId");
+    if (!patientId) return;
+    setPrefill({
+      patientId,
+      patientName: searchParams.get("patientName") ?? undefined,
+      appointmentId: searchParams.get("appointmentId") ?? undefined,
+    });
+    setShowCreateModal(true);
+  }, [searchParams]);
 
   // Filter client-side by search term and status
   const filteredInvoices = useMemo(() => {
@@ -102,7 +116,10 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
           </p>
         </div>
         <button
-          onClick={() => setShowCreateModal(true)}
+          onClick={() => {
+            setPrefill({});
+            setShowCreateModal(true);
+          }}
           className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors"
         >
           <span>+</span> Tạo hóa đơn mới
@@ -316,6 +333,9 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
       {showCreateModal && (
         <CreateInvoiceModal
           clinicId={clinicId}
+          patientId={prefill.patientId}
+          patientName={prefill.patientName}
+          appointmentId={prefill.appointmentId}
           onClose={() => setShowCreateModal(false)}
           onSuccess={(newId) => {
             setShowCreateModal(false);

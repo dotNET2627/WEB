@@ -8,6 +8,7 @@ public interface IPrescriptionRepository
     Task<Prescription?> GetAsync(Guid clinicId, Guid patientId, Guid id, CancellationToken ct);
     Task<PagedResult<Prescription>> ListAsync(Guid clinicId, Guid patientId, Guid? draftDoctorId, PagedQuery query,
         CancellationToken ct, bool issuedOnly = false);
+    Task<PagedResult<Prescription>> ListAllAsync(Guid clinicId, Guid? patientId, Guid? doctorId, string? status, PagedQuery query, CancellationToken ct);
     Task AddAsync(Prescription prescription, CancellationToken ct);
     Task ReplaceAsync(Prescription prescription, CancellationToken ct);
 }

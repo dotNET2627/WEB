@@ -5,6 +5,7 @@ import type { DentalService } from "@/types/service";
 interface ServiceTableProps {
   services: DentalService[];
   loading: boolean;
+  canManage: boolean;
   onEdit: (service: DentalService) => void;
   onToggleStatus: (id: string, currentStatus: boolean) => void;
   onDelete: (id: string, name: string) => void;
@@ -13,6 +14,7 @@ interface ServiceTableProps {
 export function ServiceTable({
   services,
   loading,
+  canManage,
   onEdit,
   onToggleStatus,
   onDelete
@@ -53,7 +55,7 @@ export function ServiceTable({
               <th className="px-4 py-3 text-center">ĐVT</th>
               <th className="px-4 py-3 text-center">Thời lượng</th>
               <th className="px-4 py-3 text-center">Trạng thái</th>
-              <th className="px-4 py-3 text-right">Thao tác</th>
+              {canManage && <th className="px-4 py-3 text-right">Thao tác</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -104,44 +106,63 @@ export function ServiceTable({
 
                 {/* Trạng thái Bật/Tắt */}
                 <td className="whitespace-nowrap px-4 py-3 text-center">
-                  <button
-                    type="button"
-                    onClick={() => onToggleStatus(service.id, service.isActive)}
-                    title={service.isActive ? "Nhấn để tạm ngưng" : "Nhấn để kích hoạt"}
-                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
-                      service.isActive
-                        ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
-                    }`}
-                  >
-                    <span
-                      className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
-                        service.isActive ? "bg-emerald-500" : "bg-slate-400"
+                  {canManage ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleStatus(service.id, service.isActive)}
+                      title={service.isActive ? "Nhấn để tạm ngưng" : "Nhấn để kích hoạt"}
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
+                        service.isActive
+                          ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
                       }`}
-                    />
-                    {service.isActive ? "Đang áp dụng" : "Tạm ngưng"}
-                  </button>
+                    >
+                      <span
+                        className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
+                          service.isActive ? "bg-emerald-500" : "bg-slate-400"
+                        }`}
+                      />
+                      {service.isActive ? "Đang áp dụng" : "Tạm ngưng"}
+                    </button>
+                  ) : (
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium border ${
+                        service.isActive
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-slate-100 text-slate-600 border-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
+                          service.isActive ? "bg-emerald-500" : "bg-slate-400"
+                        }`}
+                      />
+                      {service.isActive ? "Đang áp dụng" : "Tạm ngưng"}
+                    </span>
+                  )}
                 </td>
 
                 {/* Nút Thao tác */}
-                <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
-                  <div className="flex justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onEdit(service)}
-                      className="rounded border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition"
-                    >
-                      Sửa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDelete(service.id, service.name)}
-                      className="rounded border border-slate-200 px-2.5 py-1 font-medium text-red-600 hover:bg-red-50 hover:border-red-200 transition"
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                </td>
+                {canManage && (
+                  <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(service)}
+                        className="rounded border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition"
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(service.id, service.name)}
+                        className="rounded border border-slate-200 px-2.5 py-1 font-medium text-red-600 hover:bg-red-50 hover:border-red-200 transition"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

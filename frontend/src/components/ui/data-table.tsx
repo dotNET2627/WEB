@@ -39,6 +39,7 @@ export interface DataTableProps<T> {
   onClearFilter?: () => void;
   // Density
   density?: "default" | "compact";
+  minWidth?: string;
   className?: string;
 }
 
@@ -65,6 +66,7 @@ export function DataTable<T>({
   isFiltered = false,
   onClearFilter,
   density = "default",
+  minWidth,
   className
 }: DataTableProps<T>) {
   const rowHeightClass = density === "compact" ? "h-[36px] py-1.5" : "h-[48px] py-2.5";
@@ -75,7 +77,7 @@ export function DataTable<T>({
   return (
     <div className={clsx("w-full border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)]", className)}>
       <div className="overflow-x-auto focus-visible:outline-offset-[-2px]" role="region" aria-label="Bảng dữ liệu" tabIndex={0}>
-        <table className="w-full text-left text-[var(--text-table)] border-collapse">
+        <table style={minWidth ? { minWidth } : undefined} className="w-full text-left text-[var(--text-table)] border-collapse">
           <thead className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
             <tr>
               {columns.map((col) => {
@@ -135,7 +137,7 @@ export function DataTable<T>({
                   <tr key={`skeleton-${idx}`} className={rowHeightClass}>
                     {columns.map((col) => (
                       <td key={col.key} className="px-4">
-                        <div className="h-4 bg-slate-200 rounded animate-pulse w-3/4" />
+                        <div className="h-4 w-3/4 rounded-[var(--radius)] bg-[var(--color-surface-muted)] motion-safe:animate-pulse" />
                       </td>
                     ))}
                   </tr>
@@ -206,10 +208,18 @@ export function DataTable<T>({
                   <tr
                     key={rowKey}
                     onClick={() => onRowClick?.(row)}
+                    onKeyDown={onRowClick ? (event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onRowClick(row);
+                      }
+                    } : undefined}
+                    tabIndex={onRowClick ? 0 : undefined}
                     className={clsx(
                       rowHeightClass,
                       "transition-colors",
-                      onRowClick ? "cursor-pointer hover:bg-slate-50" : "hover:bg-slate-50/50"
+                      onRowClick ? "cursor-pointer hover:bg-[var(--color-surface-muted)]" : "hover:bg-[var(--color-surface-muted)]"
                     )}
                   >
                     {columns.map((col) => {
@@ -233,6 +243,11 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+      {minWidth && (
+        <p className="border-t border-[var(--color-border)] px-4 py-2 text-[var(--text-xs)] text-[var(--color-text-muted)] md:hidden">
+          Vuốt ngang để xem thêm cột.
+        </p>
+      )}
 
       {/* Pagination Footer */}
       {!isLoading && !error && totalCount > 0 && (

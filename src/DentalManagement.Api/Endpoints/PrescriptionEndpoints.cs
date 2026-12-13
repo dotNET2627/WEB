@@ -64,6 +64,22 @@ public static class PrescriptionEndpoints
             ToResponse(await service.DispenseAsync(user, patientId, id, ct)))
             .RequireAuthorization(DefaultPermissions.Prescriptions.Dispense);
 
+        // All prescriptions list (across all patients)
+        var all = endpoints.MapGroup("/api/v1/prescriptions").WithTags("Prescriptions")
+            .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Prescriptions.Read);
+        all.RequireClinic();
+        all.MapGet("", async (int? page, int? pageSize, Guid? patientId, Guid? doctorId, string? status,
+            ICurrentUser user, PrescriptionService service, CancellationToken ct) =>
+        {
+            var paging = new PagedQuery(page ?? 1, pageSize ?? 20);
+            if (paging.Page < 1 || paging.PageSize is < 1 or > 100 ||
+                ((long)paging.Page - 1) * paging.PageSize > int.MaxValue)
+                return Results.Problem(statusCode: 400, detail: "Số trang phải từ 1 và kích thước trang từ 1 đến 100.");
+
+            var result = await service.ListAllAsync(user, patientId, doctorId, status, paging, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        });
+
         var catalog = endpoints.MapGroup("/api/v1/prescriptions/catalog").WithTags("Prescriptions")
             .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
         catalog.RequireClinic();

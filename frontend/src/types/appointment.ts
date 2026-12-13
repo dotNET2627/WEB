@@ -61,3 +61,13 @@ export interface RescheduleRequest {
   endsAt?: string | null;
   reason?: string | null;
 }
+
+export interface CreateAppointmentRequest {
+  patientId: string;
+  doctorId: string;
+  clinicId?: string | null;
+  startsAt: string;
+  endsAt?: string | null;
+  reason?: string | null;
+  plannedServices: PlannedServiceItem[];
+}

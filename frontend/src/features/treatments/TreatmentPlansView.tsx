@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { treatmentPlanService } from "@/services/treatment-plan-service";
 import { doctorService } from "@/services/doctor-service";
@@ -16,6 +16,7 @@ import { TreatmentStepsManager } from "@/components/treatments/treatment-steps-m
 import { SignaturePadModal } from "@/components/treatments/signature-pad-modal";
 import { env } from "@/lib/env";
 import { getAccessToken } from "@/lib/api-client";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Plus, ClipboardList, User, Layers, PenTool, FileDown } from "lucide-react";
 
 export function TreatmentPlansView() {
@@ -276,27 +277,36 @@ function ClinicTreatmentPlansView() {
         </button>}
       </div>
 
-      {/* Patient Selector Filter */}
+      {/* Patient Selector Filter with Search */}
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
         <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
           Chọn Hồ Sơ Bệnh Nhân:
         </label>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <select
+          <SearchableSelect<PatientListItem>
             value={selectedPatientId}
-            onChange={(e) => setSelectedPatientId(e.target.value)}
-            className="w-full sm:max-w-md rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm font-medium focus:border-blue-500 focus:outline-none"
-          >
-            {patients.length === 0 ? (
-              <option value="">Không có bệnh nhân nào</option>
-            ) : (
-              patients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.patientCode ? `[${p.patientCode}] ` : ""}{p.fullName} {p.phoneNumber ? `(${p.phoneNumber})` : ""}
-                </option>
-              ))
-            )}
-          </select>
+            onChange={setSelectedPatientId}
+            placeholder="Tìm kiếm bệnh nhân (tên, mã, SĐT)..."
+            className="w-full sm:max-w-md"
+            minSearchLength={1}
+            debounceMs={300}
+            maxResults={20}
+            initialOptions={patients.map((p) => ({
+              value: p.id,
+              label: `${p.patientCode ? `[${p.patientCode}] ` : ""}${p.fullName} ${p.phoneNumber ? `(${p.phoneNumber})` : ""}`,
+              data: p,
+            }))}
+            searchFn={async (query) => {
+              const res = await patientService.getPatients({ page: 1, pageSize: 20, search: query });
+              return res.items.map((p) => ({
+                value: p.id,
+                label: `${p.patientCode ? `[${p.patientCode}] ` : ""}${p.fullName} ${p.phoneNumber ? `(${p.phoneNumber})` : ""}`,
+                data: p,
+              }));
+            }}
+            getOptionLabel={(opt) => opt.label}
+            getOptionKey={(opt) => opt.value}
+          />
 
           {selectedPatient && (
             <div className="text-xs text-slate-500 flex items-center gap-3">

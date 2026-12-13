@@ -1,0 +1,108 @@
+- generic [ref=f5e1]:
+  - generic [ref=f5e13]:
+    - complementary [ref=f5e14]:
+      - generic [ref=f5e15]:
+        - link "Dental Care" [ref=f5e16] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Thu gọn sidebar" [ref=f5e18]
+      - navigation "Danh mục phòng khám" [ref=f5e21]:
+        - navigation "Danh mục phòng khám" [ref=f5e22]:
+          - generic [ref=f5e23]:
+            - button "Tổng quan & Làm việc" [expanded] [ref=f5e24]
+            - group "Tổng quan & Làm việc" [ref=f5e34]:
+              - link "Tổng quan" [ref=f5e36] [cursor=pointer]:
+                - /url: /dashboard
+              - link "Tiếp đón & Lịch hẹn" [ref=f5e44] [cursor=pointer]:
+                - /url: /reception-appointments
+              - link "Phân tích lâm sàng" [ref=f5e49] [cursor=pointer]:
+                - /url: /analytics
+          - button "Quản lý Bệnh nhân" [ref=f5e55]
+          - button "Dịch vụ & Giá" [ref=f5e66]
+          - button "Tài chính" [ref=f5e76]
+          - button "Nhân sự & Chi nhánh" [ref=f5e84]
+          - button "Kho & Vật tư" [ref=f5e94]
+          - button "Hệ thống" [ref=f5e103]
+      - generic [ref=f5e117]:
+        - paragraph [ref=f5e118]: Quản Trị Viên Hệ Thống
+        - paragraph [ref=f5e119]: admin@clinic.vn
+        - generic [ref=f5e120]:
+          - generic [ref=f5e121]: SuperAdmin
+          - button "Đăng xuất" [ref=f5e125]
+    - generic [ref=f5e130]:
+      - banner [ref=f5e131]:
+        - button "Nha khoa DentalCare - Chi nhánh Trung tâm Quản trị chuỗi" [ref=f5e134] [cursor=pointer]:
+          - generic [ref=f5e140]:
+            - generic [ref=f5e141]: Nha khoa DentalCare - Chi nhánh Trung tâm
+            - generic [ref=f5e142]: Quản trị chuỗi
+        - button "Thông báo" [ref=f5e147]
+      - main [ref=f5e151]:
+        - generic [ref=f5e152]:
+          - tablist "Chức năng" [ref=f5e156]:
+            - tab "🏥 Tiếp đón & Check-in" [ref=f5e157]:
+              - generic [ref=f5e158]: 🏥
+              - generic [ref=f5e159]: Tiếp đón & Check-in
+            - tab "📅 Lịch hẹn" [active] [selected] [ref=f5e160]:
+              - generic [ref=f5e161]: 📅
+              - generic [ref=f5e162]: Lịch hẹn
+          - tabpanel "📅 Lịch hẹn" [ref=f5e163]:
+            - generic [ref=f5e164]:
+              - generic [ref=f5e165]:
+                - generic [ref=f5e166]:
+                  - heading "Lịch hẹn" [level=1] [ref=f5e167]
+                  - paragraph [ref=f5e168]: Quản lý lịch khám, bác sĩ, dịch vụ dự kiến và trạng thái tiếp đón.
+                - generic [ref=f5e169]:
+                  - button "Đặt lịch" [ref=f5e170]
+                  - generic [ref=f5e172]: "Bác sĩ:"
+                  - combobox "Bác sĩ:" [ref=f5e173]:
+                    - option "Tất cả bác sĩ" [selected]
+                    - option "BS. Nguyễn Hoàng Nam"
+                    - option "ThS. BS Lê Thanh Hương"
+                    - option "BS. CKI Trần Minh Trí"
+              - generic [ref=f5e175]:
+                - generic [ref=f5e176]:
+                  - generic [ref=f5e177]: Chờ xác nhận
+                  - generic [ref=f5e179]: Đã xác nhận
+                  - generic [ref=f5e181]: Hoàn thành
+                  - generic [ref=f5e183]: Vắng mặt
+                  - generic [ref=f5e185]: Đã huỷ
+                  - generic [ref=f5e187]: (Kéo-thả để đổi giờ)
+                - generic [ref=f5e189]:
+                  - generic [ref=f5e190]:
+                    - generic [ref=f5e191]:
+                      - button "Hôm nay" [ref=f5e192]
+                      - button "‹" [ref=f5e193]
+                      - button "›" [ref=f5e194]
+                    - generic [ref=f5e195]: 07/12/2026 – 13/12/2026
+                    - generic [ref=f5e196]:
+                      - button "Tháng" [ref=f5e197]
+                      - button "Tuần" [ref=f5e198]
+                      - button "Ngày" [ref=f5e199]
+                      - button "Danh sách" [ref=f5e200]
+                  - generic [ref=f5e201]:
+                    - generic [ref=f5e204]:
+                      - generic [ref=f5e205]:
+                        - button "07 Thứ 2" [ref=f5e207] [cursor=pointer]
+                        - button "08 Thứ 3" [ref=f5e209] [cursor=pointer]
+                        - button "09 Thứ 4" [ref=f5e211] [cursor=pointer]
+                        - button "10 Thứ 5" [ref=f5e213] [cursor=pointer]
+                        - button "11 Thứ 6" [ref=f5e215] [cursor=pointer]
+                        - button "12 Thứ 7" [ref=f5e217] [cursor=pointer]
+                        - button "13 CN" [ref=f5e219] [cursor=pointer]
+                      - rowgroup [ref=f5e220]:
+                        - row [ref=f5e229]
+                    - generic [ref=f5e234]:
+                      - generic [ref=f5e235]: 07:00
+                      - generic [ref=f5e240]: 08:00
+                      - generic [ref=f5e245]: 09:00
+                      - generic [ref=f5e250]: 10:00
+                      - generic [ref=f5e255]: 11:00
+                      - generic [ref=f5e260]: 12:00
+                      - generic [ref=f5e265]: 13:00
+                      - generic [ref=f5e270]: 14:00
+                      - generic [ref=f5e275]: 15:00
+                      - generic [ref=f5e280]: 16:00
+                      - generic [ref=f5e285]: 17:00
+                      - generic [ref=f5e290]: 18:00
+                      - generic [ref=f5e295]: 19:00
+  - button "Open Next.js Dev Tools" [ref=f5e8] [cursor=pointer]
+  - alert [ref=f5e769]

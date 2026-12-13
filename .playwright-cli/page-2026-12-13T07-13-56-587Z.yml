@@ -1,0 +1,30 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e3]:
+    - complementary [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - link "Dental Care" [ref=f1e6] [cursor=pointer]:
+          - /url: /dashboard
+        - button "Thu gọn sidebar" [ref=f1e8]
+      - navigation "Danh mục phòng khám" [ref=f1e11]:
+        - navigation "Danh mục phòng khám" [ref=f1e12]:
+          - button "Tổng quan & Làm việc" [ref=f1e14]
+          - button "Quản lý Bệnh nhân" [ref=f1e25]
+          - button "Dịch vụ & Giá" [ref=f1e36]
+          - button "Nhân sự & Chi nhánh" [ref=f1e46]
+          - button "Hệ thống" [ref=f1e56]
+      - generic [ref=f1e70]:
+        - paragraph [ref=f1e71]: BS. CKI Trần Minh Trí
+        - paragraph [ref=f1e72]: bs.minhtri@clinic.vn
+        - button "Đăng xuất" [ref=f1e74]
+    - generic [ref=f1e79]:
+      - banner [ref=f1e80]:
+        - generic "Cơ sở làm việc được phân công." [ref=f1e82]:
+          - generic [ref=f1e88]:
+            - generic [ref=f1e89]:
+              - generic [ref=f1e90]: Chi nhánh được gán
+              - img "Cố định" [ref=f1e91]
+            - generic [ref=f1e94]: Cơ sở trực thuộc
+        - button "Thông báo" [ref=f1e97]
+      - main [ref=f1e101]
+  - button "Open Next.js Dev Tools" [ref=f1e107] [cursor=pointer]
+  - alert [ref=f1e111]

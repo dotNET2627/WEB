@@ -1,5 +1,5 @@
-import { OperationsOverviewView } from "@/features/reports/OperationsOverviewView";
+import { AdminDashboardView } from "@/features/admin/AdminDashboardView";
 
 export default function AdminDashboardPage() {
-  return <OperationsOverviewView admin />;
+  return <AdminDashboardView />;
 }

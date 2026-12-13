@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { patientService } from "@/services/patient-service";
 import { prescriptionService, type Prescription, type PrescriptionCatalogItem, type PrescriptionLine } from "@/services/prescription-service";
+import type { PatientListItem } from "@/types/patient";
 import { buttonClass, fieldClass, panelClass, primaryClass } from "./styles";
 
 function blankLine(key: number) {
@@ -17,6 +20,8 @@ export function PrescriptionForm({ patientId, appointmentId, draft, onClose, onS
 }) {
   const [diagnosis, setDiagnosis] = useState(draft?.diagnosis ?? "");
   const [notes, setNotes] = useState(draft?.notes ?? "");
+  const [chosenPatientId, setChosenPatientId] = useState(patientId);
+  const effectivePatientId = patientId || chosenPatientId;
   const [lines, setLines] = useState(() => draft?.lines.map((line, key) => ({ ...line, key })) ?? [blankLine(0)]);
   const counter = useRef(lines.length);
   const [search, setSearch] = useState("");
@@ -51,6 +56,10 @@ export function PrescriptionForm({ patientId, appointmentId, draft, onClose, onS
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (!effectivePatientId) {
+      setError("Vui lòng chọn bệnh nhân.");
+      return;
+    }
     setSaving(true);
     try {
       const input = {
@@ -62,10 +71,10 @@ export function PrescriptionForm({ patientId, appointmentId, draft, onClose, onS
         }))
       };
       if (draft) {
-        await prescriptionService.update(patientId, draft.id, input);
+        await prescriptionService.update(effectivePatientId, draft.id, input);
         onSaved(draft.id);
       } else {
-        const created = await prescriptionService.create(patientId, input);
+        const created = await prescriptionService.create(effectivePatientId, input);
         onSaved(created.id);
       }
     } catch (cause) {
@@ -79,6 +88,29 @@ export function PrescriptionForm({ patientId, appointmentId, draft, onClose, onS
     <form className={`${panelClass} p-5`} onSubmit={(event) => void save(event)}>
       <fieldset className="space-y-5" disabled={saving}>
         <legend className="mb-3 text-lg font-semibold">{draft ? "Sửa đơn nháp" : "Tạo đơn thuốc"}</legend>
+        {!draft && !patientId && (
+          <div className="space-y-1">
+            <span className="text-sm font-medium">Bệnh nhân</span>
+            <SearchableSelect<PatientListItem>
+              value={chosenPatientId}
+              onChange={setChosenPatientId}
+              placeholder="Tìm bệnh nhân (tên, mã, SĐT)..."
+              minSearchLength={1}
+              debounceMs={300}
+              maxResults={20}
+              searchFn={async (query) => {
+                const result = await patientService.getPatients({ page: 1, pageSize: 20, search: query });
+                return result.items.map((patient) => ({
+                  value: patient.id,
+                  label: `${patient.patientCode ? `[${patient.patientCode}] ` : ""}${patient.fullName}${patient.phoneNumber ? ` (${patient.phoneNumber})` : ""}`,
+                  data: patient,
+                }));
+              }}
+              getOptionLabel={(option) => option.label}
+              getOptionKey={(option) => option.value}
+            />
+          </div>
+        )}
         <label className="block space-y-1 text-sm font-medium">
           <span>Chẩn đoán</span>
           <textarea required maxLength={1000} className={fieldClass} value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} />

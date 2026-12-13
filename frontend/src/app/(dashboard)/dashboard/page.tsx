@@ -10,7 +10,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const canView = hasPermission("reports.view");
   useEffect(() => {
-    if (!isLoading && !canView) router.replace("/appointments");
+    if (!isLoading && !canView) router.replace("/reception-appointments");
   }, [isLoading, canView, router]);
   if (!isLoading && !canView) return null;
   return <OperationsOverviewView />;

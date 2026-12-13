@@ -1,22 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { addDays, startOfWeek } from "date-fns";
+import { Plus } from "lucide-react";
 import { AppointmentCalendar } from "./AppointmentCalendar";
 import { AppointmentDetailModal } from "./AppointmentDetailModal";
+import { CreateAppointmentModal } from "./CreateAppointmentModal";
 import { appointmentService } from "@/services/appointment-service";
 import { doctorService } from "@/services/doctor-service";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
 import type { AppointmentListItem } from "@/types/appointment";
 import type { Doctor } from "@/types/doctor";
 
 export function AppointmentsView() {
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const [appointments, setAppointments] = useState<AppointmentListItem[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>("");
   const [selectedAppointment, setSelectedAppointment] = useState<AppointmentListItem | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const canCreate = hasPermission("appointments.create");
 
   // Load doctors for filter dropdown
   useEffect(() => {
@@ -43,6 +50,19 @@ export function AppointmentsView() {
     },
     []
   );
+
+  // Initial load: react-big-calendar does not always emit onRangeChange on mount,
+  // so seed the visible week ourselves.
+  useEffect(() => {
+    if (rangeRef.current) return;
+    const from = startOfWeek(new Date(), { weekStartsOn: 1 });
+    const to = addDays(from, 7);
+    rangeRef.current = { from, to };
+    startTransition(() => {
+      void fetchAppointments(from, to, selectedDoctorId);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Called by FullCalendar whenever the visible date range changes (view switch / nav)
   const handleDateRangeChange = useCallback(
@@ -100,6 +120,16 @@ export function AppointmentsView() {
 
         {/* Doctor filter */}
         <div className="flex items-center gap-2">
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-hover"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Đặt lịch
+            </button>
+          )}
           <label htmlFor="doctor-filter" className="text-sm font-medium text-slate-600">
             Bác sĩ:
           </label>
@@ -147,8 +177,26 @@ export function AppointmentsView() {
         <AppointmentDetailModal
           appointment={selectedAppointment}
           onClose={() => setSelectedAppointment(null)}
+          onChanged={() => {
+            if (rangeRef.current) {
+              void fetchAppointments(rangeRef.current.from, rangeRef.current.to, selectedDoctorId);
+            }
+          }}
         />
       )}
+
+      {/* Create modal */}
+      <CreateAppointmentModal
+        isOpen={isCreateOpen}
+        doctors={doctors}
+        onClose={() => setIsCreateOpen(false)}
+        onCreated={() => {
+          showToast("Đã đặt lịch hẹn thành công.", "success");
+          if (rangeRef.current) {
+            void fetchAppointments(rangeRef.current.from, rangeRef.current.to, selectedDoctorId);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -11,7 +11,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
   const isSuperAdmin = Boolean(
     user &&
       (user.roles?.includes("SuperAdmin") ||
-        user.roles?.some((r) => r.toLowerCase() === "superadmin"))
+        user.roles?.some((role) => role.toLowerCase() === "superadmin"))
   );
 
   useEffect(() => {
@@ -20,25 +20,19 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, isSuperAdmin, router]);
 
-  // Hiển thị giao diện Skeleton Loading trong lúc kiểm tra phiên và phân quyền
   if (isLoading || !isSuperAdmin) {
     return (
-      <div className="min-h-screen bg-white text-slate-800 flex flex-col justify-center items-center p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-2xl text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft border border-brand-soft text-brand">
-            <svg className="h-7 w-7 animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-semibold text-slate-900">Đang xác thực quyền Quản trị...</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Hệ thống đang kiểm tra danh tính và vai trò SuperAdmin của tài khoản.
+      <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg)] p-6">
+        <div role="status" aria-live="polite" className="w-full max-w-md rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+          <div className="mb-4 h-2 w-24 rounded-[var(--radius)] bg-[var(--color-primary-soft)]" aria-hidden="true" />
+          <h2 className="text-[18px] font-semibold text-[var(--color-text)]">Đang xác thực quyền quản trị…</h2>
+          <p className="mt-2 text-[var(--text-sm)] leading-relaxed text-[var(--color-text-muted)]">
+            Hệ thống đang kiểm tra phiên đăng nhập và vai trò SuperAdmin của tài khoản.
           </p>
-          <div className="mt-6 flex justify-center">
-            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-slate-50">
-              <div className="h-full w-full bg-brand origin-left animate-pulse" />
-            </div>
+          <div className="mt-5 space-y-2" aria-hidden="true">
+            <div className="h-3 w-full rounded-[var(--radius)] bg-[var(--color-surface-muted)] motion-safe:animate-pulse" />
+            <div className="h-3 w-4/5 rounded-[var(--radius)] bg-[var(--color-surface-muted)] motion-safe:animate-pulse" />
+            <div className="h-3 w-2/3 rounded-[var(--radius)] bg-[var(--color-surface-muted)] motion-safe:animate-pulse" />
           </div>
         </div>
       </div>

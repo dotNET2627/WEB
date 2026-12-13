@@ -1,161 +1,177 @@
 "use client";
 
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { KeyRound, LayoutList, LogOut, MonitorCog, ShieldCheck } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { clinicService } from "@/services/clinic-service";
+import { useToast } from "@/components/ui/toast";
+import { AdminPageHeader, AdminPanel } from "@/components/admin/admin-ui";
+import { StatusTag } from "@/components/ui/status-tag";
+import {
+  readAdminPreferences,
+  writeAdminPreferences,
+  type AdminDensity,
+  type AdminPageSize
+} from "@/lib/admin-preferences";
 
 export default function AdminSettingsPage() {
-  const [maintenanceMode, setMaintenanceMode] = useState(false);
-  const [accessTokenExpiry, setAccessTokenExpiry] = useState("15");
-  const [refreshTokenExpiry, setRefreshTokenExpiry] = useState("7");
-  const [isSaved, setIsSaved] = useState(false);
+  const { user, logout } = useAuth();
+  const { showToast } = useToast();
+  const [density, setDensity] = useState<AdminDensity>("default");
+  const [pageSize, setPageSize] = useState<AdminPageSize>(20);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState("Toàn chuỗi");
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
-  };
+  useEffect(() => {
+    const preferences = readAdminPreferences();
+    setDensity(preferences.density);
+    setPageSize(preferences.pageSize);
+    setReduceMotion(preferences.reduceMotion);
+  }, []);
+
+  useEffect(() => {
+    if (!user?.activeClinicId) {
+      setScope("Toàn chuỗi");
+      return;
+    }
+    let active = true;
+    clinicService.getClinicById(user.activeClinicId)
+      .then((clinic) => { if (active) setScope(clinic.name); })
+      .catch(() => { if (active) setScope("Chi nhánh đang chọn"); });
+    return () => { active = false; };
+  }, [user?.activeClinicId]);
+
+  function save() {
+    writeAdminPreferences({ density, pageSize, reduceMotion });
+    showToast("Đã lưu thiết lập quản trị.", "success");
+  }
 
   return (
-    <div className="space-y-8 max-w-5xl">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Cấu hình Hệ thống Toàn diện</h1>
-            <span className="rounded-full border border-indigo-200 bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
-              System Core
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Thiết lập chính sách an ninh bảo mật, cơ sở dữ liệu MongoDB và chu kỳ bảo trì hệ thống.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <AdminPageHeader
+        eyebrow="Tùy chọn khu quản trị"
+        title="Thiết lập quản trị"
+        description="Chỉ những tùy chọn có tác dụng thật trên trình duyệt này. Cấu hình máy chủ không hiển thị ở đây vì chưa có API."
+      />
 
-        {isSaved && (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 animate-in fade-in">
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-            </svg>
-            Đã lưu cấu hình thành công!
-          </div>
-        )}
-      </div>
-
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Section 1: Security & JWT Policy */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md space-y-5">
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <svg className="h-5 w-5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              Chính sách An ninh & JWT Refresh Token
-            </h2>
-            <p className="text-xs text-slate-600 mt-1">
-              Tuân thủ chuẩn OWASP ASVS v4.0 với cơ chế xoay vòng Refresh Token (Token Rotation)
-            </p>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-800 mb-2">
-                Thời hạn Access Token (Phút)
-              </label>
-              <input
-                type="number"
-                value={accessTokenExpiry}
-                onChange={(e) => setAccessTokenExpiry(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 focus:border-indigo-200 focus:outline-none"
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <div className="space-y-4">
+          <AdminPanel title="Hiển thị bảng" description="Áp dụng cho các bảng quản trị trên trình duyệt này.">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DensityOption
+                checked={density === "default"}
+                label="Tiêu chuẩn (48px)"
+                description="Thoáng, dễ đọc, phù hợp màn hình tiêu chuẩn."
+                onSelect={() => setDensity("default")}
               />
-              <p className="mt-1 text-[11px] text-slate-600">Khuyến nghị: 15 phút để giảm thiểu rủi ro khi lộ token.</p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-800 mb-2">
-                Thời hạn Refresh Token (Ngày)
-              </label>
-              <input
-                type="number"
-                value={refreshTokenExpiry}
-                onChange={(e) => setRefreshTokenExpiry(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 focus:border-indigo-200 focus:outline-none"
+              <DensityOption
+                checked={density === "compact"}
+                label="Gọn (36px)"
+                description="Nhiều dòng hơn trên một màn hình, phù hợp rà soát nhanh."
+                onSelect={() => setDensity("compact")}
               />
-              <p className="mt-1 text-[11px] text-slate-600">Thời hạn token dài hạn lưu trong HttpOnly Cookie.</p>
             </div>
-          </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-800 font-medium">Băm một chiều SHA-256 cho Refresh Token</span>
-              <span className="text-emerald-800 font-semibold">Đã kích hoạt</span>
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-800 font-medium">Tự động hủy toàn bộ Token khi phát hiện tái sử dụng (Reuse Detection)</span>
-              <span className="text-emerald-800 font-semibold">Đã kích hoạt</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: Database Connection */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md space-y-4">
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <svg className="h-5 w-5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 7v10c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3V7c0-2-1.5-3-3.5-3h-9C5.5 4 4 5 4 7zm0 5c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3m-16-5c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3" />
-              </svg>
-              Cơ sở Dữ liệu Phân tán (MongoDB)
-            </h2>
-            <p className="text-xs text-slate-600 mt-1">Thông số kết nối cơ sở dữ liệu tập trung</p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-800 mb-2">
-              Chuỗi kết nối (Connection String)
+            <label className="mt-4 block max-w-xs space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+              <span>Số hàng mặc định mỗi trang</span>
+              <select className="ui-field" name="admin-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value) as AdminPageSize)}>
+                <option value={20}>20 hàng</option>
+                <option value={50}>50 hàng</option>
+                <option value={100}>100 hàng</option>
+              </select>
             </label>
-            <input
-              type="text"
-              readOnly
-              value="mongodb://clinic_admin:••••••••••••@cluster0.mongodb.net/dental_management?replicaSet=rs0"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-mono text-xs text-slate-600 focus:outline-none select-all"
-            />
-          </div>
 
-          <div className="flex items-center justify-between text-xs text-slate-600 pt-2">
-            <span>Trạng thái kết nối: <strong className="text-emerald-800 font-semibold">Ổn định</strong></span>
-            <span>Tự động sao lưu: <strong className="text-slate-800">03:00 AM mỗi ngày</strong></span>
-          </div>
-        </div>
-
-        {/* Section 3: Maintenance Mode */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">Chế độ Bảo trì Hệ thống (Maintenance Mode)</h2>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Khi kích hoạt, chỉ có tài khoản SuperAdmin mới được phép đăng nhập. Tất cả các chi nhánh sẽ nhận thông báo bảo trì.
-              </p>
+            <div className="mt-4 overflow-hidden rounded-[var(--radius)] border border-[var(--color-border)]" aria-label="Xem trước mật độ bảng">
+              <table className="w-full text-left text-[var(--text-table)]">
+                <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg)]">
+                  <tr><th className="px-3 py-2 font-semibold">Dòng mẫu</th><th className="px-3 py-2 font-semibold">Trạng thái</th></tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {[1, 2, 3].map((row) => (
+                    <tr key={row} className={density === "compact" ? "h-9" : "h-12"}>
+                      <td className="px-3">Nội dung xem trước {row}</td>
+                      <td className="px-3"><StatusTag variant={row === 1 ? "success" : "neutral"}>{row === 1 ? "Hoạt động" : "Tạm dừng"}</StatusTag></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
+          </AdminPanel>
+
+          <AdminPanel title="Chuyển động" description="Giảm hiệu ứng để phù hợp với người nhạy cảm chuyển động hoặc máy yếu.">
+            <label className="flex items-start gap-3 text-[var(--text-sm)] text-[var(--color-text)]">
               <input
                 type="checkbox"
-                checked={maintenanceMode}
-                onChange={(e) => setMaintenanceMode(e.target.checked)}
-                className="sr-only peer"
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                checked={reduceMotion}
+                onChange={(event) => setReduceMotion(event.target.checked)}
               />
-              <div className="w-11 h-6 bg-slate-50 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
+              <span>
+                <span className="block font-medium">Giảm chuyển động trong khu quản trị</span>
+                <span className="mt-0.5 block text-[var(--text-xs)] text-[var(--color-text-muted)]">Tắt transition và animation ở shell, bảng, drawer.</span>
+              </span>
             </label>
-          </div>
+          </AdminPanel>
         </div>
 
-        {/* Submit Button */}
-        <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="submit"
-            className="flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-hover active:scale-[0.98] cursor-pointer"
-          >
-            Lưu thay đổi cấu hình
-          </button>
+        <div className="space-y-4">
+          <AdminPanel title="Phiên hiện tại">
+            <div className="space-y-3 text-[var(--text-sm)]">
+              <div><p className="text-[var(--color-text-muted)]">Tài khoản</p><p className="font-medium text-[var(--color-text)]">{user?.fullName ?? "—"}</p></div>
+              <div><p className="text-[var(--color-text-muted)]">Email</p><p className="break-all font-medium text-[var(--color-text)]">{user?.email ?? "—"}</p></div>
+              <div><p className="text-[var(--color-text-muted)]">Vai trò</p><div className="flex flex-wrap gap-1.5">{user?.roles?.length ? user.roles.map((role) => <StatusTag key={role} variant="info">{role}</StatusTag>) : <span className="text-[var(--color-text-muted)]">—</span>}</div></div>
+              <div><p className="text-[var(--color-text-muted)]">Phạm vi</p><p className="font-medium text-[var(--color-text)]">{scope}</p></div>
+              <div><p className="text-[var(--color-text-muted)]">Trạng thái phiên</p><StatusTag variant="success">Đang hoạt động</StatusTag></div>
+            </div>
+            <div className="mt-4 space-y-2">
+              <Link href="/settings/change-password" className="ui-button w-full">
+                <KeyRound size={16} aria-hidden="true" /> Đổi mật khẩu
+              </Link>
+              <button type="button" className="ui-button w-full" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try { await logout("/admin/login"); } finally { setBusy(false); }
+              }}>
+                <LogOut size={16} aria-hidden="true" /> {busy ? "Đang thoát…" : "Đăng xuất"}
+              </button>
+            </div>
+          </AdminPanel>
+
+          <AdminPanel title="Về hệ thống">
+            <div className="space-y-3 text-[var(--text-sm)]">
+              <div className="flex items-center gap-2"><MonitorCog size={16} className="text-[var(--color-primary)]" aria-hidden="true" /><p className="text-[var(--color-text-muted)]">Nền tảng</p><p className="ml-auto font-medium text-[var(--color-text)]">Web</p></div>
+              <div className="flex items-center gap-2"><LayoutList size={16} className="text-[var(--color-primary)]" aria-hidden="true" /><p className="text-[var(--color-text-muted)]">Khu vực</p><p className="ml-auto font-medium text-[var(--color-text)]">Quản trị toàn chuỗi</p></div>
+              <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-[var(--color-primary)]" aria-hidden="true" /><p className="text-[var(--color-text-muted)]">Quyền truy cập</p><p className="ml-auto font-medium text-[var(--color-text)]">SuperAdmin</p></div>
+            </div>
+          </AdminPanel>
+
+          <div className="flex justify-end">
+            <button type="button" className="ui-button-primary" onClick={save}>Lưu thiết lập</button>
+          </div>
         </div>
-      </form>
+      </div>
     </div>
+  );
+}
+
+function DensityOption({ checked, label, description, onSelect }: {
+  checked: boolean;
+  label: string;
+  description: string;
+  onSelect: () => void;
+}) {
+  return (
+    <label className={
+      checked
+        ? "flex cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-[var(--color-primary)] bg-[var(--color-primary-soft)] p-3.5"
+        : "flex cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-[var(--color-border)] p-3.5 hover:bg-[var(--color-surface-muted)]"
+    }>
+      <input type="radio" name="admin-density" className="mt-1 size-4 shrink-0 accent-[var(--color-primary)]" checked={checked} onChange={onSelect} />
+      <span className="min-w-0">
+        <span className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)]">{label}</span>
+        <span className="mt-0.5 block text-[var(--text-xs)] text-[var(--color-text-muted)]">{description}</span>
+      </span>
+    </label>
   );
 }

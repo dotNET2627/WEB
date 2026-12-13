@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
-import { ChangePasswordForm } from "@/features/staff-admin/ChangePasswordForm";
 import { apiClient } from "@/lib/api-client";
 import { Sliders, Lock, Bell, Shield, Save } from "lucide-react";
 
@@ -87,23 +86,23 @@ export default function SettingsPage() {
 
   return (
     <>
-      <div className="space-y-6 max-w-4xl pb-16">
+      <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
+        <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] sm:text-[var(--text-base)] text-[var(--color-text-muted)] flex flex-wrap items-center gap-1.5">
           <Link href="/dashboard" className="hover:text-[var(--color-text)] transition">
             Tổng quan
           </Link>
-          <span>/</span>
+          <span className="mx-1">/</span>
           <span className="text-[var(--color-text)] font-medium">Thiết lập</span>
         </nav>
 
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[var(--color-border)] pb-4">
-          <div>
-            <h1 className="text-[24px] font-semibold text-[var(--color-text)] leading-tight">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 border-b border-[var(--color-border)] pb-3 sm:pb-4">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--color-text)] leading-tight truncate">
               Thiết lập hệ thống & Cá nhân
             </h1>
-            <p className="mt-1 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+            <p className="mt-1 text-[var(--text-sm)] sm:text-[var(--text-base)] text-[var(--color-text-muted)] max-w-md">
               Tùy chỉnh mật độ hiển thị bảng dữ liệu, cấu hình tự động khóa màn hình và thông báo làm việc.
             </p>
           </div>
@@ -111,27 +110,28 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={handleManualLock}
-            className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer w-full sm:w-auto"
           >
             <Lock className="w-4 h-4 text-[var(--color-text-muted)]" />
-            <span>Khóa màn hình ngay</span>
+            <span className="hidden sm:inline">Khóa màn hình ngay</span>
+            <span className="sm:hidden">Khóa ngay</span>
           </button>
         </div>
 
         {/* Section 1: Mật độ hiển thị bảng */}
-        <div className="border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] p-6 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[var(--color-border)]">
-            <Sliders className="w-5 h-5 text-[var(--color-primary)]" />
-            <h2 className="text-[18px] font-semibold text-[var(--color-text)]">
-              Mật độ hiển thị Bảng dữ liệu (DataTable)
+        <section className="border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
+          <header className="flex items-center gap-2 pb-3 border-b border-[var(--color-border)]">
+            <Sliders className="w-5 h-5 text-[var(--color-primary)] flex-shrink-0" />
+            <h2 className="text-lg sm:text-xl font-semibold text-[var(--color-text)]">
+              Mật độ hiển thị Bảng dữ liệu
             </h2>
-          </div>
+          </header>
 
           <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
-            Chiều cao hàng hiển thị trong các danh sách bệnh nhân, bác sĩ và lịch hẹn theo quy tắc UI quản lý.
+            Chiều cao hàng trong danh sách bệnh nhân, bác sĩ, lịch hẹn.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+          <div className="grid grid-cols-1 gap-3">
             <label
               className={`flex items-start gap-3 p-3.5 rounded-[var(--radius)] border text-left transition cursor-pointer ${
                 tableDensity === "default"
@@ -144,14 +144,14 @@ export default function SettingsPage() {
                 name="tableDensity"
                 checked={tableDensity === "default"}
                 onChange={() => setTableDensity("default")}
-                className="mt-1 w-4 h-4 text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer"
+                className="mt-1 w-4 h-4 text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer flex-shrink-0"
               />
-              <div>
+              <div className="min-w-0">
                 <p className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
                   Tiêu chuẩn (48px)
                 </p>
                 <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
-                  Khoảng cách thoáng, đọc nhanh, thích hợp cho màn hình tiêu chuẩn và tablet.
+                  Khoảng cách thoáng, đọc nhanh, phù hợp màn hình tiêu chuẩn và tablet.
                 </p>
               </div>
             </label>
@@ -168,34 +168,34 @@ export default function SettingsPage() {
                 name="tableDensity"
                 checked={tableDensity === "compact"}
                 onChange={() => setTableDensity("compact")}
-                className="mt-1 w-4 h-4 text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer"
+                className="mt-1 w-4 h-4 text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer flex-shrink-0"
               />
-              <div>
+              <div className="min-w-0">
                 <p className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
                   Gọn (36px)
                 </p>
                 <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
-                  Mật độ cao, hiển thị tối đa số dòng dữ liệu trên một trang mà không cần cuộn.
+                  Mật độ cao, hiển thị tối đa số dòng dữ liệu trên một trang.
                 </p>
               </div>
             </label>
           </div>
-        </div>
+        </section>
 
-        {/* Section 2: Khóa màn hình & Bảo mật tại quầy */}
-        <div className="border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] p-6 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[var(--color-border)]">
-            <Shield className="w-5 h-5 text-[var(--color-primary)]" />
-            <h2 className="text-[18px] font-semibold text-[var(--color-text)]">
+        {/* Section 2: Khóa màn hình & Bảo mật */}
+        <section className="border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
+          <header className="flex items-center gap-2 pb-3 border-b border-[var(--color-border)]">
+            <Shield className="w-5 h-5 text-[var(--color-primary)] flex-shrink-0" />
+            <h2 className="text-lg sm:text-xl font-semibold text-[var(--color-text)]">
               Bảo mật dữ liệu & Tự động khóa màn hình
             </h2>
-          </div>
+          </header>
 
           <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
-            Bảo vệ thông tin sức khỏe bệnh nhân khi nhân viên rời khỏi quầy lễ tân hoặc vị trí làm việc.
+            Bảo vệ thông tin sức khỏe bệnh nhân khi nhân viên rời khỏi quầy.
           </p>
 
-          <div className="max-w-md space-y-2">
+          <div className="space-y-2 w-full sm:max-w-md">
             <label htmlFor="lock-timeout" className="block text-[var(--text-sm)] font-medium text-[var(--color-text)]">
               Thời gian tự động khóa sau khi không thao tác:
             </label>
@@ -213,9 +213,9 @@ export default function SettingsPage() {
           </div>
 
           {/* User Session Info Card */}
-          <div className="mt-4 p-4 rounded-[var(--radius)] bg-[var(--color-bg)] border border-[var(--color-border)] space-y-2 text-[var(--text-sm)]">
+          <div className="mt-2 p-4 rounded-[var(--radius)] bg-[var(--color-bg)] border border-[var(--color-border)] space-y-2 text-[var(--text-sm)]">
             <p className="font-semibold text-[var(--color-text)]">Phiên làm việc hiện tại</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-text-muted)] text-[var(--text-xs)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-text-muted)] text-[var(--text-xs)] sm:text-[var(--text-sm)]">
               <div>
                 Tài khoản: <span className="font-medium text-[var(--color-text)]">{user?.fullName || "—"}</span>
               </div>
@@ -230,41 +230,41 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Section 3: Cấu hình Âm thanh Thông báo */}
-        <div className="border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] p-6 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[var(--color-border)]">
-            <Bell className="w-5 h-5 text-[var(--color-primary)]" />
-            <h2 className="text-[18px] font-semibold text-[var(--color-text)]">
+        <section className="border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
+          <header className="flex items-center gap-2 pb-3 border-b border-[var(--color-border)]">
+            <Bell className="w-5 h-5 text-[var(--color-primary)] flex-shrink-0" />
+            <h2 className="text-lg sm:text-xl font-semibold text-[var(--color-text)]">
               Thông báo âm thanh vận hành
             </h2>
-          </div>
+          </header>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)]">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] gap-3">
+              <div className="min-w-0">
                 <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
                   Lịch hẹn mới đặt trực tuyến
                 </p>
-                <p className="text-[var(--text-xs)] text-[var(--color-text-muted)]">
-                  Phát âm thanh thông báo khi bệnh nhân đặt lịch hẹn khám thành công trên cổng Portal.
+                <p className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-text-muted)]">
+                  Phát âm thanh khi bệnh nhân đặt lịch khám thành công trên Portal.
                 </p>
               </div>
               <input
                 type="checkbox"
                 checked={appointmentSound}
                 onChange={(e) => setAppointmentSound(e.target.checked)}
-                className="w-4 h-4 rounded text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer"
+                className="w-4 h-4 rounded text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer flex-shrink-0"
               />
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)]">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] gap-3">
+              <div className="min-w-0">
                 <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
                   Bệnh nhân check-in tại quầy
                 </p>
-                <p className="text-[var(--text-xs)] text-[var(--color-text-muted)]">
+                <p className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-text-muted)]">
                   Báo chuông khi lễ tân quét mã tiếp nhận bệnh nhân vào phòng chờ.
                 </p>
               </div>
@@ -272,14 +272,14 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={checkInSound}
                 onChange={(e) => setCheckInSound(e.target.checked)}
-                className="w-4 h-4 rounded text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer"
+                className="w-4 h-4 rounded text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer flex-shrink-0"
               />
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Submit Button */}
-        <div className="flex justify-end">
+        <div className="flex justify-end sm:justify-end pt-2">
           <button
             type="button"
             onClick={handleSavePreferences}
@@ -289,22 +289,21 @@ export default function SettingsPage() {
             <span>Lưu tất cả thiết lập</span>
           </button>
         </div>
-        <ChangePasswordForm />
       </div>
 
-      {/* Screen Lock Overlay Modal as per ADMIN_UI_RULES.md mục 8 */}
+      {/* Screen Lock Overlay Modal */}
       {isScreenLocked && (
-        <div role="dialog" aria-modal="true" aria-labelledby="screen-lock-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="w-full max-w-sm bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius)] shadow-[var(--shadow-overlay)] p-6 space-y-4 text-center">
+        <div role="dialog" aria-modal="true" aria-labelledby="screen-lock-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+          <div className="w-full max-w-sm bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius)] shadow-[var(--shadow-overlay)] p-5 sm:p-6 space-y-4 text-center">
             <div className="mx-auto inline-flex p-3 rounded-[var(--radius)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]">
               <Lock className="w-6 h-6" aria-hidden="true" />
             </div>
 
             <div>
-              <h2 id="screen-lock-title" className="text-[18px] font-semibold text-[var(--color-text)]">
+              <h2 id="screen-lock-title" className="text-lg sm:text-xl font-semibold text-[var(--color-text)]">
                 Màn hình đang khóa
               </h2>
-              <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1">
+              <p className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-text-muted)] mt-1">
                 Nội dung làm việc đã được bảo vệ. Vui lòng nhập mật khẩu tài khoản {user?.fullName || "của bạn"} để tiếp tục.
               </p>
             </div>
@@ -325,7 +324,7 @@ export default function SettingsPage() {
               />
 
               {unlockError && (
-                <p role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)] font-medium">
+                <p role="alert" className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-danger)] font-medium">
                   {unlockError}
                 </p>
               )}

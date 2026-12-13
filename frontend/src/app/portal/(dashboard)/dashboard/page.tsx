@@ -63,8 +63,8 @@ function Records<T>({ title, icon, resource, empty, render }: {
   const control = "min-h-11 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 disabled:opacity-50";
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
-      <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">{icon}{title}</h2>
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">{icon}{title}</h2>
       {result?.error ? (
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
           <p role="alert" className="text-rose-800">{result.error}</p>

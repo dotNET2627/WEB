@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { AppointmentListItem, AppointmentDetail, PatientAppointmentRecord, RescheduleRequest, TodayAppointment } from "@/types/appointment";
+import type { AppointmentListItem, AppointmentDetail, PatientAppointmentRecord, RescheduleRequest, TodayAppointment, CreateAppointmentRequest } from "@/types/appointment";
 import type { PagedResponse } from "@/types/api";
 
 export const appointmentService = {
@@ -7,10 +7,10 @@ export const appointmentService = {
     apiClient.get<TodayAppointment[]>(`/api/v1/appointments/doctor-workspace?date=${date}`, { signal }),
 
   startDoctorExam: (id: string) =>
-    apiClient.patch<void>(`/api/v1/appointments/doctor-workspace/${id}/start-exam`),
+    apiClient.patch<void>(`/api/v1/appointments/${id}/start-exam`),
 
   completeDoctorExam: (id: string) =>
-    apiClient.patch<void>(`/api/v1/appointments/doctor-workspace/${id}/complete`),
+    apiClient.patch<void>(`/api/v1/appointments/${id}/complete`),
 
   getPatientHistory: (patientId: string, page: number, signal?: AbortSignal) =>
     apiClient.get<PagedResponse<PatientAppointmentRecord>>(
@@ -35,4 +35,8 @@ export const appointmentService = {
   /** Reschedule an appointment (drag & drop or form). */
   reschedule: (id: string, body: RescheduleRequest) =>
     apiClient.put<void, RescheduleRequest>(`/api/v1/appointments/${id}`, body),
+
+  /** Create a new appointment. */
+  create: (body: CreateAppointmentRequest) =>
+    apiClient.post<{ id: string; message: string }, CreateAppointmentRequest>(`/api/v1/appointments`, body),
 };

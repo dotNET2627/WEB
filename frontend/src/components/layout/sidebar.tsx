@@ -1,80 +1,397 @@
 "use client";
 
-import { useRef } from "react";
-import { Menu } from "lucide-react";
+import { useRef, useState, useEffect } from "react";
+import {
+  Menu,
+  ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  LogOut,
+  Shield,
+  User,
+  LayoutDashboard,
+  CalendarDays,
+  Users,
+  FileText,
+  Pill,
+  Package,
+  Tag,
+  Receipt,
+  FileChartColumn,
+  Stethoscope,
+  Building2,
+  Warehouse,
+  Settings,
+  Key,
+  UserCheck,
+  CreditCard,
+  TrendingUp,
+  BellRing,
+} from "lucide-react";
 import { SITE } from "@/config/site";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 
 interface NavItem {
-  href: string;
+  href?: string;
   label: string;
+  icon?: React.ComponentType<{ className?: string }>;
   requiredPermission?: string;
   superAdminOnly?: boolean;
+  children?: NavItem[];
 }
 
-const allItems: NavItem[] = [
-  { href: "/dashboard", label: "Tổng quan", requiredPermission: "reports.view" },
-  { href: "/doctor/workspace", label: "Bàn khám bác sĩ", requiredPermission: "appointments.treat" },
-  { href: "/reception", label: "Tiếp đón & Check-in" },
-  { href: "/patients", label: "Bệnh nhân" },
-  { href: "/appointments", label: "Lịch hẹn" },
-  { href: "/treatment-plans", label: "Phác đồ điều trị" },
-  { href: "/services", label: "Danh mục dịch vụ" },
-  { href: "/promotions", label: "Khuyến mãi" },
-  { href: "/prescriptions", label: "Đơn thuốc", requiredPermission: "prescriptions.read" },
-  { href: "/invoices", label: "Hóa đơn & Thu ngân" },
-  { href: "/doctors", label: "Bác sĩ & Ca trực" },
-  { href: "/clinics", label: "Chi nhánh" },
-  { href: "/inventory", label: "Kho vật tư" },
-  { href: "/insurance", label: "Bảo hiểm" },
-  { href: "/reports/financial", label: "Báo cáo tài chính" },
-  { href: "/cashier-shifts", label: "Chốt ca thu ngân" },
-  { href: "/settings", label: "Thiết lập" },
-  { href: "/admin/users", label: "Quản trị nhân sự", superAdminOnly: true }
+const allSections: NavItem[] = [
+  {
+    label: "Tổng quan & Làm việc",
+    icon: LayoutDashboard,
+    children: [
+      { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, requiredPermission: "reports.view" },
+      { href: "/reception-appointments", label: "Tiếp đón & Lịch hẹn", icon: CalendarDays, requiredPermission: "appointments.read" },
+      { href: "/analytics", label: "Phân tích lâm sàng", icon: TrendingUp, requiredPermission: "reports.view" },
+    ],
+  },
+  {
+    label: "Quản lý Bệnh nhân",
+    icon: Users,
+    children: [
+      { href: "/patients", label: "Bệnh nhân", icon: Users, requiredPermission: "patients.read" },
+      { href: "/treatment-plans", label: "Phác đồ điều trị", icon: FileText, requiredPermission: "patients.read" },
+      { href: "/prescriptions", label: "Đơn thuốc", icon: Pill, requiredPermission: "prescriptions.read" },
+      { href: "/recalls", label: "Nhắc tái khám", icon: BellRing, requiredPermission: "patients.read" },
+    ],
+  },
+  {
+    label: "Dịch vụ & Giá",
+    icon: Package,
+    children: [
+      { href: "/services", label: "Danh mục dịch vụ", icon: Package },
+      { href: "/promotions", label: "Khuyến mãi", icon: Tag },
+    ],
+  },
+  {
+    label: "Tài chính",
+    icon: CreditCard,
+    children: [
+      { href: "/invoices", label: "Hóa đơn & Thu ngân", icon: Receipt, requiredPermission: "invoices.read" },
+      { href: "/reports/financial", label: "Báo cáo tài chính", icon: FileChartColumn, requiredPermission: "reports.view" },
+    ],
+  },
+  {
+    label: "Nhân sự & Chi nhánh",
+    icon: Stethoscope,
+    children: [
+      { href: "/doctors", label: "Bác sĩ & Ca trực", icon: Stethoscope, requiredPermission: "doctors.read" },
+      { href: "/clinics", label: "Chi nhánh", icon: Building2, requiredPermission: "clinics.read" },
+    ],
+  },
+  {
+    label: "Kho & Vật tư",
+    icon: Warehouse,
+    children: [
+      { href: "/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
+    ],
+  },
+  {
+    label: "Hệ thống",
+    icon: Settings,
+    children: [
+      { href: "/settings", label: "Thiết lập", icon: Settings },
+      { href: "/settings/change-password", label: "Đổi mật khẩu", icon: Key },
+      { href: "/admin/users", label: "Quản trị nhân sự", icon: UserCheck, superAdminOnly: true },
+    ],
+  },
 ];
 
-export function Sidebar() {
-  const pathname = usePathname();
-  const mobileMenu = useRef<HTMLDetailsElement>(null);
-  const { hasPermission, user } = useAuth();
+function filterItems(items: NavItem[], hasPermission: (p: string) => boolean, userRoles: string[]): NavItem[] {
+  return items
+    .map((item) => {
+      if (item.superAdminOnly && !userRoles.includes("SuperAdmin")) return null;
+      if (item.requiredPermission && !hasPermission(item.requiredPermission)) return null;
+      if (item.children) {
+        const filteredChildren = filterItems(item.children, hasPermission, userRoles);
+        if (filteredChildren.length === 0) return null;
+        return { ...item, children: filteredChildren };
+      }
+      return item;
+    })
+    .filter((item): item is NavItem => item !== null);
+}
 
-  const visibleItems = allItems.filter((item) => {
-    if (item.superAdminOnly && !user?.roles?.includes("SuperAdmin")) return false;
-    return !item.requiredPermission || hasPermission(item.requiredPermission);
-  });
+function isActive(pathname: string, href?: string): boolean {
+  if (!href) return false;
+  return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+}
 
-  const links = visibleItems.map((item) => {
-    const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
-    return (
-      <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
-        onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
-        className={active
-          ? "block rounded-lg bg-brand-soft px-3 py-2.5 text-sm font-semibold text-brand"
-          : "block rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100"}>
-        {item.label}
-      </Link>
-    );
-  });
+function hasActiveChild(pathname: string, children: NavItem[]): boolean {
+  return children.some((child) => isActive(pathname, child.href) || (child.children && hasActiveChild(pathname, child.children)));
+}
+
+function NavLink({ item, pathname, onClick, depth = 0 }: { item: NavItem; pathname: string; onClick: () => void; depth?: number }) {
+  const active = isActive(pathname, item.href);
+  if (!item.href) return null;
+  const Icon = item.icon;
+  const isChild = depth > 0;
+  const isGrandChild = depth > 1;
 
   return (
-    <aside className="border-b border-slate-200 bg-white px-4 py-3 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-4">
-      <Link className="mb-5 hidden min-h-11 items-center px-3 text-lg font-semibold tracking-tight lg:flex" href="/dashboard">
-        {SITE.name}
-      </Link>
-      <nav className="hidden space-y-1 lg:block" aria-label="Danh mục phòng khám">{links}</nav>
-      <details ref={mobileMenu} className="lg:hidden" onKeyDown={(event) => {
+    <Link
+      key={item.href}
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      onClick={onClick}
+      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all duration-150 ${
+        active
+          ? "bg-brand-soft text-brand"
+          : isGrandChild
+          ? "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+          : isChild
+          ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+      } ${isGrandChild ? "pl-10" : isChild ? "pl-8" : "pl-3"}`}
+    >
+      {Icon && <Icon className={`w-4 h-4 flex-shrink-0 ${active ? "text-brand" : isGrandChild ? "text-slate-400" : "text-slate-400"}`} aria-hidden="true" />}
+      <span className={`truncate ${isGrandChild ? "text-xs font-normal" : isChild ? "text-sm font-normal" : "text-sm font-medium"}`}>
+        {item.label}
+      </span>
+    </Link>
+  );
+}
+
+function NavGroup({ item, pathname, level, onClick, collapsed }: { item: NavItem; pathname: string; level: number; onClick: () => void; collapsed: boolean }) {
+  const [open, setOpen] = useState(hasActiveChild(pathname, item.children || []));
+  const children = item.children || [];
+  const hasActive = hasActiveChild(pathname, children);
+  useEffect(() => {
+    if (hasActive) setOpen(true);
+  }, [hasActive]);
+  const Icon = item.icon;
+  const isTopLevel = level === 0;
+  const indent = isTopLevel ? 0 : level * 12; // px
+
+  if (collapsed) {
+    return (
+      <div style={{ marginLeft: indent }}>
+        <button
+          type="button"
+          onClick={() => { setOpen(!open); onClick(); }}
+          className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
+            hasActive
+              ? "text-brand bg-brand-soft"
+              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          }`}
+          aria-expanded={open}
+          title={item.label}
+        >
+          {Icon && <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />}
+          <span className="sr-only">{item.label}</span>
+          {open && <ChevronDown className="w-4 h-4 text-slate-400 ml-auto" />}
+        </button>
+        {open && (
+          <div className="mt-1 space-y-0.5 pl-2 border-l border-slate-200" role="group" aria-label={item.label}>
+            {children.map((child) =>
+              child.children ? (
+                <NavGroup key={child.label || child.href} item={child} pathname={pathname} level={level + 1} onClick={onClick} collapsed={collapsed} />
+              ) : (
+                <NavLink key={child.href} item={child} pathname={pathname} onClick={onClick} depth={level + 1} />
+              )
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginLeft: indent }}>
+      {/* Group Header */}
+      <button
+        type="button"
+        onClick={() => { setOpen(!open); onClick(); }}
+        className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 transition-all duration-150 ${
+          hasActive
+            ? "text-brand bg-brand-soft"
+            : isTopLevel
+            ? "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        } ${isTopLevel ? "text-sm font-medium" : "text-xs font-normal"}`}
+        aria-expanded={open}
+      >
+        {Icon && <Icon className={`w-5 h-5 flex-shrink-0 ${hasActive ? "text-brand" : isTopLevel ? "text-slate-500" : "text-slate-400"}`} aria-hidden="true" />}
+        <span className={`truncate flex-1 ${isTopLevel ? "" : "text-xs font-normal"}`}>{item.label}</span>
+        <span className="ml-auto flex items-center">
+          {open ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+        </span>
+      </button>
+
+      {/* Children - Indented */}
+      {open && (
+        <div className="mt-1.5 space-y-1 pl-2" role="group" aria-label={item.label}>
+          {children.map((child) => (
+            <div key={child.label || child.href} className="relative">
+              {child.children ? (
+                <NavGroup item={child} pathname={pathname} level={level + 1} onClick={onClick} collapsed={collapsed} />
+              ) : (
+                <NavLink item={child} pathname={pathname} onClick={onClick} depth={level + 1} />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UserProfile({ user, onLogout, isLoggingOut, collapsed }: { user: any; onLogout: () => void; isLoggingOut: boolean; collapsed: boolean }) {
+  const isSuperAdmin = Boolean(
+    user?.roles?.some((r: string) => r.toLowerCase() === "superadmin")
+  );
+  const isClinicAdmin = Boolean(
+    user?.roles?.some((r: string) => r.toLowerCase() === "clinicadmin" || r.toLowerCase() === "branchadmin" || r.toLowerCase() === "manager")
+  );
+
+  if (collapsed) {
+    return (
+      <div className="border-t border-slate-200 p-2 shrink-0">
+        <button
+          type="button"
+          onClick={onLogout}
+          disabled={isLoggingOut}
+          className="flex w-full items-center justify-center gap-2 rounded-lg p-2 border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-700 hover:border-slate-300 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Đăng xuất"
+          title="Đăng xuất"
+        >
+          <LogOut className="w-5 h-5" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-t border-slate-200 p-3 shrink-0 bg-slate-50/50">
+      <div className="flex items-start gap-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand to-brand/80 flex items-center justify-center flex-shrink-0 shadow-sm">
+          <User className="w-5 h-5 text-white" aria-hidden="true" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-slate-900 truncate">
+            {user?.fullName || "Nhân viên phòng khám"}
+          </p>
+          <p className="text-xs text-slate-500 truncate mt-0.5">
+            {user?.email || "staff@clinic.vn"}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+            {isSuperAdmin && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold bg-cyan-100 text-cyan-700 border border-cyan-200">
+                <Shield className="w-3 h-3" />
+                <span>SuperAdmin</span>
+              </span>
+            )}
+            {isClinicAdmin && !isSuperAdmin && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+                <span>Quản lý Cơ sở</span>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onLogout}
+              disabled={isLoggingOut}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Đăng xuất"
+              title="Đăng xuất khỏi hệ thống"
+            >
+              <LogOut className="w-4 h-4 text-slate-400" />
+              <span className="hidden sm:inline">{isLoggingOut ? "Đang thoát..." : "Đăng xuất"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface SidebarProps {
+  collapsed: boolean;
+  onCollapseChange: (collapsed: boolean) => void;
+}
+
+export function Sidebar({ collapsed, onCollapseChange }: SidebarProps) {
+  const pathname = usePathname();
+  const mobileMenu = useRef<HTMLDetailsElement>(null);
+  const { hasPermission, user, logout } = useAuth();
+  const userRoles = user?.roles || [];
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      await logout("/login");
+    } catch {
+      setIsLoggingOut(false);
+    }
+  };
+
+  const visibleSections = filterItems(allSections, hasPermission, userRoles);
+
+  const closeMobile = () => { if (mobileMenu.current) mobileMenu.current.open = false; };
+
+  const renderNav = () => (
+    <nav className="space-y-2" aria-label="Danh mục phòng khám">
+      {visibleSections.map((section) => (
+        <NavGroup key={section.label} item={section} pathname={pathname} level={0} onClick={closeMobile} collapsed={collapsed} />
+      ))}
+    </nav>
+  );
+
+  return (
+    <>
+      {/* Desktop Sidebar - fixed, part of flex layout */}
+      <aside className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 transition-all duration-300 ease-out bg-white border-r border-slate-200 ${collapsed ? "w-16" : "w-64"}`}>
+        {/* Logo - fixed top */}
+        <div className="flex-shrink-0 px-4 py-4 border-b border-slate-200 flex items-center justify-between">
+          <Link className="flex min-h-11 items-center px-2 text-lg font-semibold tracking-tight truncate" href="/dashboard">
+            {collapsed ? <span className="text-brand text-xl">{SITE.name.charAt(0)}</span> : <span className="whitespace-nowrap">{SITE.name}</span>}
+          </Link>
+          <button
+            type="button"
+            onClick={() => onCollapseChange(!collapsed)}
+            className="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all duration-150"
+            aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+            title={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+          >
+            {collapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {/* Navigation - scrollable area */}
+        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-1" aria-label="Danh mục phòng khám">
+          {renderNav()}
+        </nav>
+
+        {/* User Profile - fixed bottom */}
+        <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={collapsed} />
+      </aside>
+
+      {/* Mobile drawer */}
+      <details ref={mobileMenu} className="lg:hidden fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 transform transition-transform duration-300 ease-out" onKeyDown={(event) => {
         if (event.key === "Escape" && mobileMenu.current?.open) {
           mobileMenu.current.open = false;
           mobileMenu.current.querySelector("summary")?.focus();
         }
       }}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-slate-50">
-          <Menu size={20} className="text-brand" aria-hidden="true" /> Danh mục phòng khám
+        <summary className="flex min-h-16 items-center gap-2 px-4 border-b border-slate-200 cursor-pointer list-none text-lg font-semibold">
+          <Menu size={24} className="text-brand" aria-hidden="true" /> Danh mục phòng khám
         </summary>
-        <nav className="mt-2 max-h-[60dvh] space-y-1 overflow-y-auto border-t border-slate-200 pt-2" aria-label="Danh mục phòng khám">{links}</nav>
+        <div className="flex flex-col h-full">
+          <nav className="flex-1 overflow-y-auto p-4 space-y-1 border-b border-slate-200">
+            {renderNav()}
+          </nav>
+          <div className="p-4 border-t border-slate-200 shrink-0">
+            <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={false} />
+          </div>
+        </div>
       </details>
-    </aside>
+    </>
   );
 }

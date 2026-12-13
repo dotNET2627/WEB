@@ -38,6 +38,25 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
         return new(documents.Select(ToDomain).ToArray(), page, size, total);
     }
 
+    public async Task<PagedResult<Prescription>> ListAllAsync(
+        Guid clinicId, Guid? patientId, Guid? doctorId, string? status, PagedQuery query, CancellationToken ct)
+    {
+        var builder = Builders<PrescriptionDocument>.Filter;
+        var filter = builder.Eq(doc => doc.ClinicId, clinicId);
+        if (patientId is { } pid)
+            filter &= builder.Eq(doc => doc.PatientId, pid);
+        if (doctorId is { } did)
+            filter &= builder.Eq(doc => doc.DoctorId, did);
+        if (!string.IsNullOrWhiteSpace(status))
+            filter &= builder.Eq(doc => doc.Status, status);
+        var page = query.NormalizedPage;
+        var size = query.NormalizedPageSize;
+        var total = await context.Prescriptions.CountDocumentsAsync(filter, cancellationToken: ct);
+        var documents = await context.Prescriptions.Find(filter).SortByDescending(doc => doc.CreatedAt)
+            .ThenByDescending(doc => doc.Id).Skip((page - 1) * size).Limit(size).ToListAsync(ct);
+        return new(documents.Select(ToDomain).ToArray(), page, size, total);
+    }
+
     public Task AddAsync(Prescription prescription, CancellationToken ct) =>
         context.Prescriptions.InsertOneAsync(ToDocument(prescription), cancellationToken: ct);
 

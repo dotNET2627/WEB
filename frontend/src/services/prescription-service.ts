@@ -27,6 +27,8 @@ export interface Prescription extends PrescriptionInput {
   id: string;
   code: string;
   patientId: string;
+  patientName?: string;
+  patientCode?: string;
   doctorName?: string;
   ownsPrescription: boolean;
   status: "Draft" | "Issued" | "Cancelled" | "Dispensed";
@@ -46,6 +48,17 @@ export const prescriptionService = {
     apiClient.get<{ items: Prescription[]; totalCount: number; canPrescribe: boolean }>(
       `${patientPrescriptions(patientId)}?page=${page}&pageSize=10`, { signal }
     ),
+  listAll: (params: { page?: number; pageSize?: number; patientId?: string; doctorId?: string; status?: string }, signal: AbortSignal) => {
+    const searchParams = new URLSearchParams();
+    if (params.page) searchParams.set("page", String(params.page));
+    if (params.pageSize) searchParams.set("pageSize", String(params.pageSize));
+    if (params.patientId) searchParams.set("patientId", params.patientId);
+    if (params.doctorId) searchParams.set("doctorId", params.doctorId);
+    if (params.status) searchParams.set("status", params.status);
+    return apiClient.get<{ items: Prescription[]; totalCount: number; canPrescribe: boolean }>(
+      `/api/v1/prescriptions?${searchParams}`, { signal }
+    );
+  },
   catalog: (search: string, signal: AbortSignal) =>
     apiClient.get<PrescriptionCatalogItem[]>(
       `/api/v1/prescriptions/catalog?${new URLSearchParams({ search })}`, { signal }

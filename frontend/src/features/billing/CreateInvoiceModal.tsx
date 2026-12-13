@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { dentalServiceApi } from "@/services/dental-service";
 import { invoiceService } from "@/services/invoice-service";
+import { patientService } from "@/services/patient-service";
 import type { CreateInvoiceLineRequest, CreateInvoiceRequest } from "@/types/invoice";
 import type { DentalService } from "@/types/service";
+import type { PatientListItem } from "@/types/patient";
 import { formatVND } from "@/lib/format";
 
 interface CreateInvoiceModalProps {
@@ -45,6 +48,8 @@ export function CreateInvoiceModal({
   onSuccess,
 }: CreateInvoiceModalProps) {
   const [lines, setLines] = useState<LineItem[]>([emptyLine()]);
+  const [chosenPatientId, setChosenPatientId] = useState("");
+  const effectivePatientId = patientId || chosenPatientId;
   const [discountType, setDiscountType] = useState<DiscountType>("none");
   const [discountPercent, setDiscountPercent] = useState(0);
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -87,6 +92,10 @@ export function CreateInvoiceModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!effectivePatientId) {
+      setError("Vui lòng chọn bệnh nhân.");
+      return;
+    }
     if (lines.length === 0) {
       setError("Vui lòng thêm ít nhất một dịch vụ.");
       return;
@@ -103,7 +112,7 @@ export function CreateInvoiceModal({
     setError(null);
 
     const body: CreateInvoiceRequest = {
-      patientId,
+      patientId: effectivePatientId,
       clinicId,
       appointmentId: appointmentId ?? null,
       notes: notes.trim() || null,
@@ -143,15 +152,39 @@ export function CreateInvoiceModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="overflow-y-auto flex-1 p-6 space-y-5">
-            {/* Patient info */}
-            {patientName && (
-              <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-blue-800">
-                👤 Bệnh nhân: <span className="font-semibold">{patientName}</span>
-                {appointmentId && (
-                  <span className="ml-3 text-blue-500">
-                    · Lịch hẹn: {appointmentId.slice(0, 8)}...
-                  </span>
-                )}
+            {/* Patient info / picker */}
+            {effectivePatientId ? (
+              patientName && (
+                <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-blue-800">
+                  👤 Bệnh nhân: <span className="font-semibold">{patientName}</span>
+                  {appointmentId && (
+                    <span className="ml-3 text-blue-500">
+                      · Lịch hẹn: {appointmentId.slice(0, 8)}...
+                    </span>
+                  )}
+                </div>
+              )
+            ) : (
+              <div className="space-y-1">
+                <span className="text-sm font-medium text-gray-700">Bệnh nhân *</span>
+                <SearchableSelect<PatientListItem>
+                  value={chosenPatientId}
+                  onChange={setChosenPatientId}
+                  placeholder="Tìm bệnh nhân (tên, mã, SĐT)..."
+                  minSearchLength={1}
+                  debounceMs={300}
+                  maxResults={20}
+                  searchFn={async (query) => {
+                    const result = await patientService.getPatients({ page: 1, pageSize: 20, search: query });
+                    return result.items.map((patient) => ({
+                      value: patient.id,
+                      label: `${patient.patientCode ? `[${patient.patientCode}] ` : ""}${patient.fullName}${patient.phoneNumber ? ` (${patient.phoneNumber})` : ""}`,
+                      data: patient,
+                    }));
+                  }}
+                  getOptionLabel={(option) => option.label}
+                  getOptionKey={(option) => option.value}
+                />
               </div>
             )}
 

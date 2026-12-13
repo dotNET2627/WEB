@@ -4,12 +4,13 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { staffAdminService, type StaffAccount, type StaffAssignment, type StaffClinic, type StaffRole } from "@/services/staff-admin-service";
 import { AdminConfirmationFields, adminButton, adminField, adminPanel, adminPrimary, readAdminConfirmation } from "./controls";
 
-export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved }: {
+export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved, embedded = false }: {
   user?: StaffAccount;
   roles: StaffRole[];
   clinics: StaffClinic[];
   onClose: () => void;
   onSaved: (message: string) => void;
+  embedded?: boolean;
 }) {
   const [assignments, setAssignments] = useState(() => {
     const initial = user?.assignments.length ? user.assignments : [{ clinicId: null, roleId: "" }];
@@ -58,9 +59,9 @@ export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved }: 
   }
 
   return (
-    <form className={adminPanel} onSubmit={(event) => void save(event)}>
+    <form className={embedded ? "space-y-4" : adminPanel} onSubmit={(event) => void save(event)}>
       <fieldset className="space-y-4" disabled={saving}>
-        <legend className="mb-2 text-lg font-semibold">{user ? "Phân quyền theo chi nhánh" : "Tạo tài khoản nhân sự"}</legend>
+        <legend className={embedded ? "sr-only" : "mb-2 text-lg font-semibold"}>{user ? "Phân quyền theo chi nhánh" : "Tạo tài khoản nhân sự"}</legend>
         {user ? <p>{user.fullName} · {user.email}</p> : (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-medium"><span>Họ và tên</span><input className={adminField} required maxLength={120} name="fullName" autoComplete="off" /></label>
@@ -69,7 +70,7 @@ export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved }: 
           </div>
         )}
         {assignments.map((item, index) => (
-          <fieldset key={item.key} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+          <fieldset key={item.key} className="grid gap-3 rounded-[var(--radius)] border border-[var(--color-border)] p-3 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">Phân công {index + 1}</legend>
             <div className="space-y-1 text-sm font-medium">
               <label htmlFor={`${fieldId}-clinic-${item.key}`}>Chi nhánh</label>

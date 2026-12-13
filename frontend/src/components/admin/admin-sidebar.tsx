@@ -5,40 +5,81 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, Building2, ClipboardList, LayoutDashboard, Settings, ShieldCheck, Users } from "lucide-react";
 import { SITE } from "@/config/site";
 
-const navItems = [
-  { href: "/admin/dashboard", label: "Tổng quan", icon: LayoutDashboard },
-  { href: "/admin/clinics", label: "Phòng khám và chi nhánh", icon: Building2, developmentOnly: true },
-  { href: "/admin/users", label: "Nhân sự", icon: Users },
-  { href: "/admin/roles", label: "Vai trò và phân quyền", icon: ShieldCheck },
-  { href: "/admin/audit-logs", label: "Nhật ký kiểm toán", icon: ClipboardList },
-  { href: "/admin/settings", label: "Thiết lập hệ thống", icon: Settings, developmentOnly: true },
+const sections = [
+  {
+    label: "Giám sát",
+    items: [
+      { href: "/admin/dashboard", label: "Tổng quan", icon: LayoutDashboard },
+      { href: "/admin/audit-logs", label: "Nhật ký kiểm toán", icon: ClipboardList }
+    ]
+  },
+  {
+    label: "Quản trị",
+    items: [
+      { href: "/admin/users", label: "Nhân sự", icon: Users },
+      { href: "/admin/roles", label: "Vai trò & phân quyền", icon: ShieldCheck },
+      { href: "/admin/clinics", label: "Chi nhánh", icon: Building2 }
+    ]
+  },
+  {
+    label: "Hệ thống",
+    items: [{ href: "/admin/settings", label: "Thiết lập", icon: Settings }]
+  }
 ];
 
 export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-full flex-col gap-5 bg-white lg:w-60 lg:overflow-y-auto lg:border-r lg:border-slate-200 lg:p-4">
-      <div className="hidden border-b border-slate-200 px-3 pb-4 lg:block">
-        <Link href="/admin/dashboard" className="text-lg font-semibold tracking-tight">{SITE.name}</Link>
-        <p className="mt-1 text-sm text-slate-600">Quản trị hệ thống</p>
+    <aside className="flex h-full flex-col bg-white lg:w-[var(--sidebar-w)] lg:overflow-y-auto lg:border-r lg:border-slate-200">
+      <div className="border-b border-slate-200 px-5 py-5">
+        <Link href="/admin/dashboard" className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900">
+          <span className="grid size-9 place-items-center rounded-xl bg-brand text-white">
+            <ShieldCheck size={18} aria-hidden="true" />
+          </span>
+          {SITE.name}
+        </Link>
+        <p className="mt-1.5 pl-[46px] text-xs font-medium text-slate-500">Quản trị hệ thống</p>
       </div>
-      <nav aria-label="Danh mục quản trị" className="space-y-1">
-        {navItems.filter((item) => !item.developmentOnly || process.env.NODE_ENV !== "production").map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(href + "/");
-          return (
-            <Link key={href} href={href} aria-current={active ? "page" : undefined} onClick={onNavigate}
-              className={active
-                ? "flex min-h-11 items-center gap-3 rounded-lg bg-brand-soft px-3 text-sm font-semibold text-brand"
-                : "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-slate-700 hover:bg-slate-100"}>
-              <Icon className="shrink-0" size={18} aria-hidden="true" /> {label}
-            </Link>
-          );
-        })}
+      <nav aria-label="Danh mục quản trị" className="flex-1 space-y-6 px-3 py-5">
+        {sections.map((section) => (
+          <div key={section.label}>
+            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-widest text-slate-500">
+              {section.label}
+            </p>
+            <div className="space-y-1">
+              {section.items.map(({ href, label, icon: Icon }) => {
+                const active = pathname === href || pathname.startsWith(href + "/");
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={onNavigate}
+                    className={`flex min-h-10 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
+                      active
+                        ? "bg-brand-soft text-brand shadow-sm"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon size={18} className={`shrink-0 transition-colors ${active ? "text-brand" : "text-slate-400"}`} aria-hidden="true" />
+                    {label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
-      <Link href="/dashboard" onClick={onNavigate} className="ui-button mt-auto">
-        <ArrowLeft size={16} aria-hidden="true" /> Cổng nhân viên
-      </Link>
+      <div className="border-t border-slate-200 p-4">
+        <Link
+          href="/dashboard"
+          onClick={onNavigate}
+          className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Cổng nhân viên
+        </Link>
+      </div>
     </aside>
   );
 }

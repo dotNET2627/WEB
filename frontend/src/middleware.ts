@@ -60,7 +60,7 @@ const KNOWN_ROUTE_PREFIXES = [
 
 const CLINIC_PUBLIC_PATHS = ["/login", "/forgot-password"];
 const PATIENT_PUBLIC_PATHS = ["/portal", "/portal/login", "/portal/register", "/portal/activate"];
-const LIVE_ADMIN_PATHS = new Set(["/admin", "/admin/login", "/admin/dashboard", "/admin/users", "/admin/roles", "/admin/audit-logs"]);
+const LIVE_ADMIN_PATHS = new Set(["/admin", "/admin/login", "/admin/dashboard", "/admin/users", "/admin/roles", "/admin/audit-logs", "/admin/clinics", "/admin/settings"]);
 
 function isKnownRoute(pathname: string): boolean {
   if (EXACT_KNOWN_ROUTES.has(pathname)) return true;

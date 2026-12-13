@@ -5,6 +5,7 @@ let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 let onSessionExpiredCallback: (() => void) | null = null;
 const SELECTED_CLINIC = "selectedClinicId";
+export const TOKEN_REFRESHED_EVENT = "auth:token-refreshed";
 
 export function setSelectedClinic(clinicId: string | null): void {
   if (clinicId) sessionStorage.setItem(SELECTED_CLINIC, clinicId);
@@ -54,6 +55,7 @@ async function refreshAccessToken(): Promise<string | null> {
     const data = await response.json();
     if (data?.accessToken) {
       setAccessToken(data.accessToken);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(TOKEN_REFRESHED_EVENT));
       return data.accessToken;
     }
 

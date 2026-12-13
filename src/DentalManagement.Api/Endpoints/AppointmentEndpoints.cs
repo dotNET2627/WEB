@@ -280,7 +280,7 @@ public static class AppointmentEndpoints
                 : MapStatusError(result.Error!);
         })
         .WithName("StartExam")
-        .RequireAuthorization(DefaultPermissions.Appointments.CheckIn);
+        .RequireAuthorization(DefaultPermissions.Appointments.Treat);
 
         // 7. Complete (InProgress → Completed)
         group.MapPatch("/{id:guid}/complete", async (
@@ -295,7 +295,7 @@ public static class AppointmentEndpoints
                 : MapStatusError(result.Error!);
         })
         .WithName("CompleteAppointment")
-        .RequireAuthorization(DefaultPermissions.Appointments.CheckIn);
+        .RequireAuthorization(DefaultPermissions.Appointments.Treat);
 
         // 8. No-Show (Confirmed/CheckedIn → NoShow)
         group.MapPatch("/{id:guid}/no-show", async (

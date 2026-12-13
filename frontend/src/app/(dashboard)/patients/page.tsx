@@ -49,7 +49,8 @@ function calculateAge(dateStr?: string | null): number | null {
 }
 
 function PatientsContent() {
-  const { isLoading: isAuthLoading } = useAuth();
+  const { isLoading: isAuthLoading, hasPermission } = useAuth();
+  const canCreate = hasPermission("patients.create");
   const { showToast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -341,14 +342,16 @@ function PatientsContent() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm bệnh nhân</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm bệnh nhân</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -396,14 +399,16 @@ function PatientsContent() {
         emptyTitle="Chưa có bệnh nhân nào"
         emptyDescription="Tiếp nhận và thêm bệnh nhân đầu tiên để bắt đầu lưu đồ nha bạ và lập kế hoạch điều trị."
         emptyAction={
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm bệnh nhân mới</span>
-          </button>
+          canCreate ? (
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm bệnh nhân mới</span>
+            </button>
+          ) : undefined
         }
       />
 

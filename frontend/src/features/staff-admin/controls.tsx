@@ -1,9 +1,10 @@
 import type { PagedResponse } from "@/types/api";
 
-export const adminPanel = "rounded-xl border border-slate-200 bg-white p-5";
-export const adminField = "block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-brand";
-export const adminButton = "inline-flex items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50";
-export const adminPrimary = "inline-flex items-center rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50";
+export const adminPanel = "rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5";
+export const adminField = "ui-field";
+export const adminButton = "ui-button";
+export const adminPrimary = "ui-button-primary";
+export const adminDanger = "ui-button border-[var(--color-danger)] text-[var(--color-danger)] hover:bg-[var(--status-danger-bg)]";
 
 export function readAdminConfirmation(form: HTMLFormElement, values: FormData) {
   const input = form.elements.namedItem("adminPassword");
