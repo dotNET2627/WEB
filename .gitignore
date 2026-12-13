@@ -56,3 +56,6 @@ playwright-report/
 .superpowers/
 **/.impeccable/
 *.tsbuildinfo
+
+# Playwright CLI artifacts
+.playwright-cli/
