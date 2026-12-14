@@ -7,10 +7,10 @@ public sealed class FinancialDashboardValidator : AbstractValidator<GetFinancial
     public FinancialDashboardValidator()
     {
         RuleFor(x => x.ClinicId).NotEqual(Guid.Empty).WithMessage("ClinicId is required.");
-        
+
         // Validate preset against allowed values
         RuleFor(x => x.Preset).Must(BeValidPreset).WithMessage("Invalid preset value.");
-        
+
         // If custom, From and To must be provided
         RuleFor(x => x)
             .Custom((query, context) =>
@@ -20,8 +20,16 @@ public sealed class FinancialDashboardValidator : AbstractValidator<GetFinancial
                 if (query.From.HasValue && query.To.HasValue && query.From > query.To)
                     context.AddFailure("From must be less than or equal to To.");
             });
+
+        // Validate From <= To
+        RuleFor(x => x)
+            .Custom((query, context) =>
+            {
+                if (query.From.HasValue && query.To.HasValue && query.From > query.To)
+                    context.AddFailure("From must be less than or equal to To.");
+            });
     }
-    
+
     private static bool BeValidPreset(string preset)
     {
         return preset switch
