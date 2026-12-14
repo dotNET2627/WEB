@@ -217,3 +217,102 @@ test("Đặt lịch wizard 2 bước: bước 1 chưa gửi, bước 2 xem lại
   await expect(page.getByText(/Đã gửi yêu cầu đặt lịch/)).toBeVisible();
   expect(posts).toEqual([{ doctorId: "d1", startsAt: slotAt, reason: "Đau răng hàm dưới" }]);
 });
+
+test("Sổ khám: bệnh sử, sơ đồ răng, trạng thái lạ nguyên văn, ẩn phân trang khi 1 trang", async ({ page, baseURL }) => {
+  await page.context().addCookies([
+    { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
+  ]);
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Bệnh nhân thử nghiệm" } }));
+  await page.route("**/api/portal/me", (route) =>
+    route.fulfill({
+      json: { fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" },
+    }));
+  await page.route("**/api/portal/medical-history", (route) =>
+    route.fulfill({
+      json: [{ type: "Mạn tính", name: "Tiểu đường tuýp 2", severity: "Nhẹ", note: "Đang dùng metformin", updatedAt: "2026-12-01T09:00:00+07:00" }],
+    }));
+  await page.route("**/api/portal/odontogram", (route) =>
+    route.fulfill({
+      json: [{ toothNumber: 11, condition: "Sâu răng", surfaces: ["Mặt nhai"], note: "Cần trám" }],
+    }));
+  const day = 86_400_000;
+  const at = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
+  // API trả cũ trước, mới sau — UI phải sắp giảm dần theo giờ hẹn.
+  await page.route("**/api/portal/appointments?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { id: "old", status: "Completed", doctorName: "BS cũ", startsAt: at(-5), reason: "Tái khám cũ" },
+          { id: "new", status: "SomeNewStatus", doctorName: "BS mới", startsAt: at(-1), reason: "Tái khám mới" },
+        ],
+        page: 1, pageSize: 20, totalCount: 2,
+      },
+    }));
+  await page.route("**/api/portal/prescriptions?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          code: "TT-OLD", status: "Issued", issuedAt: at(-4),
+          medicines: [{ name: "Thuốc cũ", unit: "viên", quantity: 5, dosage: "", instructions: null }],
+        }, {
+          code: "TT-NEW", status: "Dispensed", issuedAt: at(-1),
+          medicines: [{ name: "Thuốc mới", unit: "viên", quantity: 10, dosage: "2 viên/ngày", instructions: "Uống sau ăn" }],
+        }],
+        page: 1, pageSize: 20, totalCount: 2,
+      },
+    }));
+  await page.goto("/portal/records");
+
+  await expect(page.getByText("Tiểu đường tuýp 2")).toBeVisible();
+  await expect(page.getByText(/Răng 11/)).toBeVisible();
+  await expect(page.getByText("SomeNewStatus")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trang trước" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Trang sau" })).toHaveCount(0);
+  // Toa cũ không có dosage rỗng thì không render <p> rỗng — kiểm qua thẻ thuốc mới vẫn hiện.
+  await expect(page.getByText(/Thuốc mới/)).toBeVisible();
+
+  const order = await page.evaluate(() => {
+    const text = document.body.innerText;
+    return {
+      newVisit: text.indexOf("Tái khám mới"),
+      oldVisit: text.indexOf("Tái khám cũ"),
+      newRx: text.indexOf("TT-NEW"),
+      oldRx: text.indexOf("TT-OLD"),
+    };
+  });
+  expect(order.newVisit).toBeGreaterThan(-1);
+  expect(order.newVisit).toBeLessThan(order.oldVisit);
+  expect(order.newRx).toBeLessThan(order.oldRx);
+});
+
+test("Toa thuốc 360px: dạng thẻ, không bảng cuộn ngang", async ({ page, baseURL }) => {
+  await page.context().addCookies([
+    { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
+  ]);
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Bệnh nhân thử nghiệm" } }));
+  await page.route("**/api/portal/me", (route) =>
+    route.fulfill({ json: { fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" } }));
+  await page.route("**/api/portal/prescriptions?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          code: "TT-360", status: "Issued", issuedAt: new Date().toISOString(),
+          medicines: [{ name: "Paracetamol", unit: "viên", quantity: 10, dosage: "2 viên/ngày", instructions: null }],
+        }],
+        page: 1, pageSize: 20, totalCount: 1,
+      },
+    }));
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/portal/prescriptions");
+
+  await expect(page.getByText("TT-360")).toBeVisible();
+  await expect(page.locator("table")).toHaveCount(0);
+  const noHScroll = await page.evaluate(() => {
+    const el = document.querySelector("main") ?? document.body;
+    return el.scrollWidth <= el.clientWidth;
+  });
+  expect(noHScroll).toBe(true);
+  await expect(page.getByRole("button", { name: "Trang trước" })).toHaveCount(0);
+});

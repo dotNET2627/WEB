@@ -17,7 +17,7 @@ export function PrescriptionCard({ order }: { order: Prescription }) {
         {order.medicines.map((item, index) => (
           <li key={`${item.name}/${index}`}>
             <p className="font-medium">{item.name} · {item.quantity} {item.unit}</p>
-            <p className="text-slate-700">{item.dosage}</p>
+            {item.dosage && <p className="text-slate-700">{item.dosage}</p>}
             {item.instructions && <p className="text-slate-700">{item.instructions}</p>}
           </li>
         ))}

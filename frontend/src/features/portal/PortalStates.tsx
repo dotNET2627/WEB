@@ -1,6 +1,6 @@
 export function ListSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải…" className="mt-4 space-y-3" aria-busy="true">
+    <div role="status" className="mt-4 space-y-3" aria-busy="true">
       <span className="sr-only">Đang tải…</span>
       <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200" aria-hidden="true" />
       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-200" aria-hidden="true" />

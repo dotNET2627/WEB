@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { ReactNode } from "react";
-import { PatientShell } from "@/components/portal/patient-shell";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
-import { CalendarDays, Pill } from "lucide-react";
+import { CalendarDays, ClipboardList, Layers, Pill } from "lucide-react";
 import type { Profile, Visit, Prescription, PortalMedicalHistory, PortalTooth } from "@/features/portal/portal-types";
 import { VisitList } from "@/features/portal/VisitList";
+import { PrescriptionCard } from "@/features/portal/PrescriptionCard";
+import { EmptyState, ErrorState, ListSkeleton } from "@/features/portal/PortalStates";
 
 export default function PortalRecordsPage() {
   const [revision, setRevision] = useState(0);
@@ -14,6 +14,7 @@ export default function PortalRecordsPage() {
   const profile = usePortalData<Profile>("me", attempt);
   const medicalHistory = usePortalData<PortalMedicalHistory[]>("medical-history", revision);
   const odontogram = usePortalData<PortalTooth[]>("odontogram", revision);
+  const retryBlocks = () => setRevision((count) => count + 1);
 
   if (!profile?.data) {
     return (
@@ -43,36 +44,58 @@ export default function PortalRecordsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Records<Visit> key={revision} title="Lịch hẹn của tôi" icon={<CalendarDays size={20} className="text-teal-700" aria-hidden="true" />}
           resource="appointments" empty="Bạn chưa có lịch hẹn tại phòng khám này." render={(items) => (
-            <VisitList visits={items} />
+            <VisitList visits={[...items].sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt))} />
           )} />
-        <Records<Prescription> title="Toa thuốc của tôi" icon={<Pill size={20} className="text-teal-700" aria-hidden="true" />}
+        <Records<Prescription> key={`rx-${revision}`} title="Toa thuốc của tôi" icon={<Pill size={20} className="text-teal-700" aria-hidden="true" />}
           resource="prescriptions" empty="Bạn chưa có toa thuốc được phát hành tại phòng khám này." render={(items) => (
-            <ul className="mt-4 divide-y divide-slate-200 text-sm">
-              {items.map((order) => (
-                <li key={order.code} className="py-3">
-                  <details>
-                    <summary className="cursor-pointer py-1 font-semibold">
-                      {order.code} · {order.status === "Dispensed" ? "Đã cấp thuốc" : "Đã phát hành"}
-                    </summary>
-                    {order.issuedAt && <time dateTime={order.issuedAt} className="block pt-1 text-slate-600">{new Date(order.issuedAt).toLocaleString("vi-VN")}</time>}
-                    <ul className="mt-2 space-y-2 rounded-xl bg-slate-50 p-3">
-                      {order.medicines.map((item, index) => (
-                        <li key={`${item.name}/${index}`}>
-                          <p className="font-medium">{item.name} · {item.quantity} {item.unit}</p>
-                          <p className="text-slate-700">{item.dosage}</p>
-                          {item.instructions && <p className="text-slate-700">{item.instructions}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                </li>
+            <div className="mt-4 space-y-4">
+              {[...items].sort((a, b) => +new Date(b.issuedAt ?? 0) - +new Date(a.issuedAt ?? 0)).map((order) => (
+                <PrescriptionCard key={order.code} order={order} />
               ))}
-            </ul>
+            </div>
           )} />
       </div>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <ClipboardList size={20} className="text-teal-700" aria-hidden="true" />Bệnh sử
+          </h2>
+          {medicalHistory?.error ? <ErrorState message={medicalHistory.error} onRetry={retryBlocks} />
+            : !medicalHistory?.data ? <ListSkeleton />
+            : medicalHistory.data.length === 0 ? <EmptyState message="Bạn chưa có bệnh sử nào được ghi nhận tại phòng khám này." />
+            : (
+              <ul className="mt-4 divide-y divide-slate-200 text-sm">
+                {medicalHistory.data.map((item, index) => (
+                  <li key={`${item.name}/${index}`} className="py-3">
+                    <p className="font-medium">{item.name}</p>
+                    <p className="mt-1 text-slate-600">{item.type}{item.severity ? ` · Mức độ: ${item.severity}` : ""}</p>
+                    {item.note && <p className="mt-1 text-slate-700">{item.note}</p>}
+                    <time dateTime={item.updatedAt} className="mt-1 block text-slate-500">Cập nhật {new Date(item.updatedAt).toLocaleString("vi-VN")}</time>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <Layers size={20} className="text-teal-700" aria-hidden="true" />Sơ đồ răng
+          </h2>
+          {odontogram?.error ? <ErrorState message={odontogram.error} onRetry={retryBlocks} />
+            : !odontogram?.data ? <ListSkeleton />
+            : odontogram.data.length === 0 ? <EmptyState message="Bạn chưa có dữ liệu sơ đồ răng tại phòng khám này." />
+            : (
+              <ul className="mt-4 divide-y divide-slate-200 text-sm">
+                {odontogram.data.map((tooth) => (
+                  <li key={tooth.toothNumber} className="py-3">
+                    <p className="font-medium">Răng {tooth.toothNumber} · {tooth.condition}</p>
+                    {tooth.surfaces.length > 0 && <p className="mt-1 text-slate-600">Mặt răng: {tooth.surfaces.join(", ")}</p>}
+                    {tooth.note && <p className="mt-1 text-slate-700">{tooth.note}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      </div>
     </div>
-
   );
 }
-
-PortalRecordsPage.getLayout = (page: ReactNode) => <PatientShell>{page}</PatientShell>;
