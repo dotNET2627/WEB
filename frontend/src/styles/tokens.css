@@ -30,7 +30,7 @@
   --space-5: 40px;
   --space-6: 64px;
 
-  --font-body: system-ui, "Segoe UI", -apple-system, sans-serif;
+  --font-body: var(--font-body-next, system-ui, "Segoe UI", -apple-system, sans-serif);
   --text-xs: 0.8125rem;  /* 13px: cỡ nhỏ nhất, chỉ cho metadata như thời gian sửa */
   --text-table: 0.875rem; /* 14px: bảng, menu */
   --text-sm: 0.875rem;   /* 14px, cỡ nhỏ nhất được phép */
