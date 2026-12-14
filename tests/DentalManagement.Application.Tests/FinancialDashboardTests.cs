@@ -110,7 +110,7 @@ public class FinancialDashboardTests
                 new Payment(-200_000m, "Cash", todayLocal.AddHours(1), Id: Guid.NewGuid(), RefundedPaymentId: p1Id)
             ]);
 
-        // Invoice 2 (Clinic A, Cancelled WITH a historical payment — both invoice AND its payment must be excluded)
+        // Invoice 2 (Clinic A, Cancelled WITH a historical payment — excluded from InvoicedRevenue/OutstandingDebt, but payment remains in CollectedRevenue)
         var inv2 = Invoice.Rehydrate(
             Guid.NewGuid(), patientId, clinicA, "HD-002", null, InvoiceStatus.Cancelled, 0, 0, null,
             todayLocal, todayLocal, todayLocal,
@@ -154,19 +154,19 @@ public class FinancialDashboardTests
 
         Assert.True(result.IsSuccess);
         var dto = result.Value!;
-        Assert.Equal(1_000_000m, dto.InvoicedRevenue);
-        Assert.Equal(400_000m, dto.CollectedRevenue);
+        Assert.Equal(1_000_000m, dto.InvoicedRevenue); // inv2 (Cancelled) excluded
+        Assert.Equal(500_000m, dto.CollectedRevenue); // 600k - 200k (inv1) + 100k (inv2 Cancelled)
         Assert.Equal(150_000m, dto.TotalExpenses);
-        Assert.Equal(250_000m, dto.NetCashFlow);
-        Assert.Equal(900_000m, dto.OutstandingDebt); // 600,000 from inv1 + 300,000 from inv3
-        Assert.Equal(2, dto.TotalTransactionsCount); // payment + refund
+        Assert.Equal(350_000m, dto.NetCashFlow);
+        Assert.Equal(900_000m, dto.OutstandingDebt); // 600,000 from inv1 + 300,000 from inv3; inv2 (Cancelled) excluded
+        Assert.Equal(3, dto.TotalTransactionsCount); // inv1 payment + inv1 refund + inv2 payment
         Assert.Equal(1, dto.InvoicesCount);
         Assert.Equal(1, dto.ActiveExpensesCount);
 
-        // Comparison vs yesterday (collected: 200k -> 400k = +100%; expenses: 100k -> 150k = +50%; net: 100k -> 250k = +150%)
-        Assert.Equal(100.0m, dto.CollectedRevenueChangePercent);
+        // Comparison vs yesterday (collected: 200k -> 500k = +150%; expenses: 100k -> 150k = +50%; net: 100k -> 350k = +250%)
+        Assert.Equal(150.0m, dto.CollectedRevenueChangePercent);
         Assert.Equal(50.0m, dto.TotalExpensesChangePercent);
-        Assert.Equal(150.0m, dto.NetCashFlowChangePercent);
+        Assert.Equal(250.0m, dto.NetCashFlowChangePercent);
 
         var category = Assert.Single(dto.ExpenseBreakdown);
         Assert.Equal("Supplies", category.Category);
@@ -175,9 +175,9 @@ public class FinancialDashboardTests
 
         var point = Assert.Single(dto.ChartData);
         Assert.Equal("2026-12-14", point.DateKey);
-        Assert.Equal(400_000m, point.Revenue);
+        Assert.Equal(500_000m, point.Revenue);
         Assert.Equal(150_000m, point.Expenses);
-        Assert.Equal(250_000m, point.NetCashFlow);
+        Assert.Equal(350_000m, point.NetCashFlow);
     }
 
     [Fact]
@@ -336,5 +336,76 @@ public class FinancialDashboardTests
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value!.ChartData);
         Assert.Equal("2026-12-14", result.Value.ChartData[0].DateKey);
+    }
+
+    [Fact]
+    public async Task Handler_CancelledPartiallyPaidInvoice_WithoutRefund_KeepsCashInCollectedRevenue()
+    {
+        var clinicId = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var todayLocal = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.FromHours(7));
+
+        var inv = new Invoice(Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-C1");
+        inv.AddLine(new InvoiceLine("Điều trị tủy", 1, 1_000_000m));
+        inv.RegisterPayment(new Payment(400_000m, "Cash", todayLocal));
+        Assert.True(inv.Cancel().IsSuccess);
+
+        var handler = new GetFinancialDashboardHandler(
+            new FakeInvoiceRepository([inv]),
+            new FakeExpenseRepository([]),
+            new FakePatientRepository(),
+            new StubClock(utcNow),
+            new FinancialDashboardValidator());
+
+        var result = await handler.Handle(new GetFinancialDashboardQuery(clinicId, Preset: "today"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var dto = result.Value!;
+        Assert.Equal(0m, dto.InvoicedRevenue);
+        Assert.Equal(0, dto.InvoicesCount);
+        Assert.Equal(0m, dto.OutstandingDebt);
+        Assert.Equal(400_000m, dto.CollectedRevenue);
+        Assert.Equal(400_000m, dto.NetCashFlow);
+        Assert.Single(dto.Transactions);
+        Assert.Equal(400_000m, dto.ChartData[0].Revenue);
+    }
+
+    [Fact]
+    public async Task Handler_CancelledPartiallyPaidInvoice_ThenRefunded_RecordsBothOnActualDates()
+    {
+        var clinicId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var day1 = new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.FromHours(7));
+        var day2 = new DateTimeOffset(2026, 12, 14, 11, 0, 0, TimeSpan.FromHours(7));
+
+        var paymentId = Guid.NewGuid();
+        var inv = new Invoice(Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-C2");
+        inv.AddLine(new InvoiceLine("Nhổ răng khôn", 1, 1_500_000m));
+        inv.RegisterPayment(new Payment(500_000m, "Cash", day1, Id: paymentId));
+        Assert.True(inv.Cancel().IsSuccess);
+        Assert.True(inv.RecordRefund(Guid.NewGuid(), paymentId, 300_000m, "Hoàn một phần", null, actorId, day2).IsSuccess);
+
+        var handler = new GetFinancialDashboardHandler(
+            new FakeInvoiceRepository([inv]),
+            new FakeExpenseRepository([]),
+            new FakePatientRepository(),
+            new StubClock(utcNow),
+            new FinancialDashboardValidator());
+
+        var result = await handler.Handle(new GetFinancialDashboardQuery(clinicId, Preset: "thisMonth"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var dto = result.Value!;
+        Assert.Equal(0m, dto.InvoicedRevenue);
+        Assert.Equal(0m, dto.OutstandingDebt);
+        Assert.Equal(200_000m, dto.CollectedRevenue); // +500k on day1, -300k on day2
+        Assert.Equal(200_000m, dto.NetCashFlow);
+        Assert.Equal(2, dto.Transactions.Count);
+
+        var day1Point = dto.ChartData.Single(p => p.DateKey == "2026-12-13");
+        var day2Point = dto.ChartData.Single(p => p.DateKey == "2026-12-14");
+        Assert.Equal(500_000m, day1Point.Revenue);
+        Assert.Equal(-300_000m, day2Point.Revenue);
     }
 }
