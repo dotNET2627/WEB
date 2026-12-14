@@ -6,11 +6,7 @@ import { PatientShell } from "@/components/portal/patient-shell";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
 import { CalendarDays, Pill } from "lucide-react";
 import type { Profile, Visit, Prescription, PortalMedicalHistory, PortalTooth } from "@/features/portal/portal-types";
-
-const visitStatus: Record<string, string> = {
-  Pending: "Chờ xác nhận", Confirmed: "Đã xác nhận", CheckedIn: "Đã đến",
-  InProgress: "Đang khám", Completed: "Đã hoàn thành", Cancelled: "Đã hủy", NoShow: "Vắng mặt"
-};
+import { VisitList } from "@/features/portal/VisitList";
 
 export default function PortalRecordsPage() {
   const [revision, setRevision] = useState(0);
@@ -47,18 +43,7 @@ export default function PortalRecordsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Records<Visit> key={revision} title="Lịch hẹn của tôi" icon={<CalendarDays size={20} className="text-teal-700" aria-hidden="true" />}
           resource="appointments" empty="Bạn chưa có lịch hẹn tại phòng khám này." render={(items) => (
-            <ul className="mt-4 divide-y divide-slate-200 text-sm">
-              {items.map((visit) => (
-                <li key={visit.id} className="flex flex-wrap justify-between gap-2 py-3">
-                  <div className="min-w-0 break-words">
-                    <time dateTime={visit.startsAt} className="font-semibold">{new Date(visit.startsAt).toLocaleString("vi-VN")}</time>
-                    {visit.doctorName && <p className="mt-1 text-slate-700">{visit.doctorName}</p>}
-                    {visit.reason && <p className="mt-1 text-slate-600">{visit.reason}</p>}
-                  </div>
-                  <span className="self-start rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{visitStatus[visit.status] ?? visit.status}</span>
-                </li>
-              ))}
-            </ul>
+            <VisitList visits={items} />
           )} />
         <Records<Prescription> title="Toa thuốc của tôi" icon={<Pill size={20} className="text-teal-700" aria-hidden="true" />}
           resource="prescriptions" empty="Bạn chưa có toa thuốc được phát hành tại phòng khám này." render={(items) => (

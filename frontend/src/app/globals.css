@@ -14,7 +14,7 @@
     min-height: 100vh;
     background-color: var(--color-bg);
     color: var(--color-text);
-    font-family: var(--font-body, system-ui, sans-serif);
+    font-family: var(--font-body-next, var(--font-body, system-ui, sans-serif));
   }
 
   :focus-visible {

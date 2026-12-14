@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
 import { Receipt } from "lucide-react";
 import type { Invoice } from "@/features/portal/portal-types";
+import { EmptyState, ErrorState, ListSkeleton, Pagination } from "@/features/portal/PortalStates";
 
 export default function PortalInvoicesPage() {
   const [page, setPage] = useState(1);
@@ -11,7 +12,6 @@ export default function PortalInvoicesPage() {
   const result = usePortalData<{ items: Invoice[]; page: number; pageSize: number; totalCount: number }>(`invoices?page=${page}`, attempt);
   const data = result?.data;
   const pages = data ? Math.ceil(data.totalCount / data.pageSize) : 0;
-  const control = "min-h-11 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 disabled:opacity-50";
 
   return (
     <div className="space-y-6">
@@ -24,12 +24,9 @@ export default function PortalInvoicesPage() {
           <Receipt size={20} className="text-teal-700" aria-hidden="true" /> Danh sách hóa đơn
         </h2>
         {result?.error ? (
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-            <p role="alert" className="text-rose-800">{result.error}</p>
-            <button type="button" className="font-semibold text-teal-800 underline" onClick={() => setAttempt((count) => count + 1)}>Thử lại</button>
-          </div>
-        ) : !data ? <p role="status" className="mt-4 text-sm text-slate-600">Đang tải…</p>
-          : data.items.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Bạn chưa có hóa đơn tại phòng khám này.</p>
+          <ErrorState message={result.error} onRetry={() => setAttempt((count) => count + 1)} />
+        ) : !data ? <ListSkeleton />
+          : data.items.length === 0 ? <EmptyState message="Bạn chưa có hóa đơn tại phòng khám này." />
             : (
               <ul className="mt-4 divide-y divide-slate-200 text-sm">
                 {data.items.map((invoice) => (
@@ -47,13 +44,7 @@ export default function PortalInvoicesPage() {
                 ))}
               </ul>
             )}
-        {pages > 1 && (
-          <nav className="mt-4 flex items-center justify-between gap-2" aria-label="Phân trang hóa đơn">
-            <button className={control} disabled={page <= 1} onClick={() => setPage(page - 1)}>Trang trước</button>
-            <span className="text-sm text-slate-600">{page} / {pages}</span>
-            <button className={control} disabled={page >= pages} onClick={() => setPage(page + 1)}>Trang sau</button>
-          </nav>
-        )}
+        <Pagination page={page} pages={pages} onPage={setPage} label="hóa đơn" />
       </section>
     </div>
   );

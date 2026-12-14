@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { PortalError, requestPortal } from "@/lib/portal-client";
 import { dateTime, type Page } from "./portal-types";
+import { EmptyState, ErrorState, ListSkeleton, Pagination } from "./PortalStates";
 
 export function usePortalData<T>(resource: string, version = 0) {
   const key = `${resource}/${version}`;
@@ -42,26 +43,16 @@ export function Records<T>({ title, icon, resource, empty, render }: {
   const result = usePortalData<Page<T>>(`${resource}?page=${page}`, attempt);
   const data = result?.data;
   const pages = data ? Math.ceil(data.totalCount / data.pageSize) : 0;
-  const control = "min-h-11 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 disabled:opacity-50";
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">{icon}{title}</h2>
       {result?.error ? (
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-          <p role="alert" className="text-rose-800">{result.error}</p>
-          <button type="button" className="font-semibold text-teal-800 underline" onClick={() => setAttempt((count) => count + 1)}>Thử lại</button>
-        </div>
-      ) : !data ? <p role="status" className="mt-4 text-sm text-slate-600">Đang tải…</p>
-        : data.items.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">{empty}</p>
+        <ErrorState message={result.error} onRetry={() => setAttempt((count) => count + 1)} />
+      ) : !data ? <ListSkeleton />
+        : data.items.length === 0 ? <EmptyState message={empty} />
           : render(data.items)}
-      {pages > 1 && (
-        <nav className="mt-4 flex items-center justify-between gap-2" aria-label={`Phân trang ${title.toLowerCase()}`}>
-          <button className={control} disabled={page <= 1} onClick={() => setPage(page - 1)}>Trang trước</button>
-          <span className="text-sm text-slate-600">{page} / {pages}</span>
-          <button className={control} disabled={page >= pages} onClick={() => setPage(page + 1)}>Trang sau</button>
-        </nav>
-      )}
+      <Pagination page={page} pages={pages} onPage={setPage} label={title.toLowerCase()} />
     </section>
   );
 }

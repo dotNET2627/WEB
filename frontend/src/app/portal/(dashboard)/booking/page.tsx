@@ -8,11 +8,8 @@ import { AppointmentBooking } from "@/features/portal/AppointmentBooking";
 import { PortalOnboarding } from "@/features/portal/PortalOnboarding";
 import { CalendarDays } from "lucide-react";
 import type { Doctor, Visit } from "@/features/portal/portal-types";
-
-const visitStatus: Record<string, string> = {
-  Pending: "Chờ xác nhận", Confirmed: "Đã xác nhận", CheckedIn: "Đã đến",
-  InProgress: "Đang khám", Completed: "Đã hoàn thành", Cancelled: "Đã hủy", NoShow: "Vắng mặt"
-};
+import { VisitList } from "@/features/portal/VisitList";
+import { EmptyState, ErrorState, ListSkeleton } from "@/features/portal/PortalStates";
 
 const statusFilterOptions = [
   { value: "all", label: "Tất cả" },
@@ -77,27 +74,13 @@ export default function PortalBookingPage() {
           </label>
         </div>
         {appointments?.error ? (
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-            <p role="alert" className="text-rose-800">{appointments.error}</p>
-            <button type="button" className="font-semibold text-teal-800 underline" onClick={() => setRevision((n) => n + 1)}>Thử lại</button>
-          </div>
+          <ErrorState message={appointments.error} onRetry={() => setRevision((n) => n + 1)} />
         ) : !appointments?.data ? (
-          <p role="status" className="mt-4 text-sm text-slate-600">Đang tải lịch đã đặt…</p>
+          <ListSkeleton />
         ) : filtered.length === 0 ? (
-          <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Bạn chưa có lịch hẹn nào phù hợp.</p>
+          <EmptyState message="Bạn chưa có lịch hẹn nào phù hợp." />
         ) : (
-          <ul className="mt-4 divide-y divide-slate-200 text-sm">
-            {filtered.map((visit) => (
-              <li key={visit.id} className="flex flex-wrap justify-between gap-2 py-3">
-                <div className="min-w-0 break-words">
-                  <time dateTime={visit.startsAt} className="font-semibold">{new Date(visit.startsAt).toLocaleString("vi-VN")}</time>
-                  {visit.doctorName && <p className="mt-1 text-slate-700">{visit.doctorName}</p>}
-                  {visit.reason && <p className="mt-1 text-slate-600">{visit.reason}</p>}
-                </div>
-                <span className="self-start rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{visitStatus[visit.status] ?? visit.status}</span>
-              </li>
-            ))}
-          </ul>
+          <VisitList visits={filtered} />
         )}
       </section>
     </div>
