@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
 import { Receipt } from "lucide-react";
-import type { Invoice } from "@/features/portal/portal-types";
+import { dateTime, type Invoice } from "@/features/portal/portal-types";
+import { StatusBadge } from "@/features/portal/portal-status";
 import { EmptyState, ErrorState, ListSkeleton, Pagination } from "@/features/portal/PortalStates";
 
 export default function PortalInvoicesPage() {
@@ -28,17 +29,19 @@ export default function PortalInvoicesPage() {
         ) : !data ? <ListSkeleton />
           : data.items.length === 0 ? <EmptyState message="Bạn chưa có hóa đơn tại phòng khám này." />
             : (
-              <ul className="mt-4 divide-y divide-slate-200 text-sm">
+              <ul className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {data.items.map((invoice) => (
-                  <li key={invoice.invoiceNumber} className="flex flex-wrap justify-between gap-2 py-3">
-                    <div className="min-w-0 break-words">
-                      <p className="font-semibold">{invoice.invoiceNumber}</p>
-                      <p className="mt-1 text-slate-600">{new Date(invoice.issuedAt).toLocaleString("vi-VN")}</p>
-                      <p className="mt-1 text-xs text-slate-500">{invoice.status}</p>
+                  <li key={invoice.invoiceNumber} className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 break-words font-semibold">{invoice.invoiceNumber}</p>
+                      <StatusBadge kind="invoice" status={invoice.status} />
                     </div>
-                    <div className="text-right">
+                    <time dateTime={invoice.issuedAt} className="mt-1 block text-slate-600">
+                      {dateTime.format(new Date(invoice.issuedAt))}
+                    </time>
+                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
                       <p className="font-semibold">{invoice.totalAmount.toLocaleString("vi-VN")} đ</p>
-                      <p className="mt-1 text-xs text-slate-600">Còn nợ: {invoice.outstandingAmount.toLocaleString("vi-VN")} đ</p>
+                      <p className="text-xs text-slate-600">Còn nợ: {invoice.outstandingAmount.toLocaleString("vi-VN")} đ</p>
                     </div>
                   </li>
                 ))}

@@ -316,3 +316,29 @@ test("Toa thuốc 360px: dạng thẻ, không bảng cuộn ngang", async ({ pag
   expect(noHScroll).toBe(true);
   await expect(page.getByRole("button", { name: "Trang trước" })).toHaveCount(0);
 });
+
+test("Hoá đơn: thẻ với nhãn trạng thái đã map, mã lạ nguyên văn, hết mã Anh thô đã map", async ({ page, baseURL }) => {
+  await mockBookingBase(page, baseURL);
+  await page.route("**/api/portal/invoices?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { invoiceNumber: "HD-TEST-1", status: "Unpaid", totalAmount: 100_000, outstandingAmount: 100_000, issuedAt: "2026-12-01T09:00:00+07:00" },
+          { invoiceNumber: "HD-TEST-2", status: "Paid", totalAmount: 200_000, outstandingAmount: 0, issuedAt: "2026-12-02T09:00:00+07:00" },
+          { invoiceNumber: "HD-TEST-3", status: "MysteryStatus", totalAmount: 300_000, outstandingAmount: 150_000, issuedAt: "2026-12-03T09:00:00+07:00" },
+        ],
+        page: 1, pageSize: 20, totalCount: 3,
+      },
+    }));
+  await page.goto("/portal/invoices");
+
+  await expect(page.getByText("HD-TEST-1")).toBeVisible();
+  await expect(page.getByText("Chưa thanh toán")).toBeVisible();
+  await expect(page.getByText("Đã thanh toán")).toBeVisible();
+  await expect(page.getByText("MysteryStatus")).toBeVisible();
+  await expect(page.getByText("100.000 đ", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Còn nợ: 150\.000 đ/)).toBeVisible();
+  for (const raw of ["Unpaid", "PartiallyPaid", "Paid", "Cancelled"]) {
+    await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
+  }
+});
