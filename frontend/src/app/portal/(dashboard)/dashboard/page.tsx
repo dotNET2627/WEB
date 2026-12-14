@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CalendarDays, Pill, Receipt } from "lucide-react";
 import { PortalCodeForm } from "@/features/portal/PortalCodeForm";
 import { usePortalData } from "@/features/portal/PortalRecords";
+import type { Invoice, Page, Prescription, Profile, Visit } from "@/features/portal/portal-types";
+import { VisitList } from "@/features/portal/VisitList";
+import { PrescriptionCard } from "@/features/portal/PrescriptionCard";
+import { EmptyState, ErrorState, ListSkeleton } from "@/features/portal/PortalStates";
+import { StatusBadge } from "@/features/portal/portal-status";
+import { requestPortal } from "@/lib/portal-client";
+
+const upcomingStatuses = new Set(["Pending", "Confirmed", "CheckedIn", "InProgress"]);
+const cardClass = "rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8";
 
 export default function PortalDashboard() {
   const [attempt, setAttempt] = useState(0);
@@ -33,5 +42,118 @@ export default function PortalDashboard() {
     );
   }
 
-  redirect("/portal/records");
+  return <PortalHome attempt={attempt} onRetry={() => setAttempt((count) => count + 1)} />;
+}
+
+function PortalHome({ attempt, onRetry }: { attempt: number; onRetry: () => void }) {
+  const profile = usePortalData<Profile>("me", attempt);
+  const appointments = usePortalData<Page<Visit>>("appointments?page=1", attempt);
+  const prescriptions = usePortalData<Page<Prescription>>("prescriptions?page=1", attempt);
+
+  // ponytail: cộng dồn mọi trang hóa đơn (tối đa 10 trang) thay vì chỉ trang đầu; nợ chỉ hiện khi tổng > 0.
+  const [debt, setDebt] = useState<number>();
+  const [debtError, setDebtError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        let sum = 0;
+        let fetched = 0;
+        let total = Infinity;
+        for (let page = 1; page <= 10 && fetched < total; page++) {
+          const data = await requestPortal<Page<Invoice>>(`invoices?page=${page}`);
+          total = data.totalCount;
+          fetched += data.items.length;
+          sum += data.items.reduce((acc, invoice) => acc + invoice.outstandingAmount, 0);
+          if (data.items.length === 0) break;
+        }
+        if (!cancelled) { setDebt(sum); setDebtError(""); }
+      } catch (cause) {
+        if (!cancelled) setDebtError(cause instanceof Error ? cause.message : "Không thể tải dữ liệu. Hãy thử lại.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [attempt]);
+
+  if (!profile?.data) {
+    return profile?.error ? <ErrorState message={profile.error} onRetry={onRetry} /> : <ListSkeleton />;
+  }
+
+  const next = appointments?.data?.items
+    .filter((visit) => upcomingStatuses.has(visit.status))
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())[0];
+  const latestPrescription = prescriptions?.data?.items[0];
+
+  return (
+    <div className="space-y-6">
+      <section className={cardClass}>
+        <p className="text-sm font-medium text-teal-800">{profile.data.clinicName}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">Xin chào, {profile.data.fullName}</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          {profile.data.patientCode ? `Mã bệnh nhân ${profile.data.patientCode}` : "Chưa cấp mã"}
+        </p>
+        {profile.data.verificationStatus === "Pending" && (
+          <p className="mt-3">
+            <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+              Chưa xác minh · phòng khám sẽ xác minh khi bạn đến
+            </span>
+          </p>
+        )}
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className={cardClass}>
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <CalendarDays size={20} className="text-teal-700" aria-hidden="true" /> Lịch hẹn tiếp theo
+          </h2>
+          {appointments?.error ? <ErrorState message={appointments.error} onRetry={onRetry} />
+            : !appointments?.data ? <ListSkeleton />
+              : next ? <VisitList visits={[next]} />
+                : <EmptyState message="Bạn chưa có lịch hẹn sắp tới tại phòng khám này." />}
+          <Link href="/portal/booking"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800">
+            Đặt lịch
+          </Link>
+        </section>
+
+        <section className={cardClass}>
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <Pill size={20} className="text-teal-700" aria-hidden="true" /> Toa thuốc mới nhất
+          </h2>
+          {prescriptions?.error ? <ErrorState message={prescriptions.error} onRetry={onRetry} />
+            : !prescriptions?.data ? <ListSkeleton />
+              : latestPrescription ? (
+                <>
+                  <div className="mt-4"><PrescriptionCard order={latestPrescription} /></div>
+                  <Link href="/portal/prescriptions" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline">
+                    Xem tất cả toa thuốc
+                  </Link>
+                </>
+              ) : <EmptyState message="Bạn chưa có toa thuốc được phát hành tại phòng khám này." />}
+        </section>
+      </div>
+
+      {debtError ? (
+        <section className={cardClass}>
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <Receipt size={20} className="text-teal-700" aria-hidden="true" /> Công nợ
+          </h2>
+          <ErrorState message={debtError} onRetry={onRetry} />
+        </section>
+      ) : debt !== undefined && debt > 0 ? (
+        <section className={cardClass}>
+          <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <Receipt size={20} className="text-teal-700" aria-hidden="true" /> Công nợ còn lại
+          </h2>
+          <p className="mt-3 text-2xl font-semibold">{debt.toLocaleString("vi-VN")} đ</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+            <StatusBadge kind="invoice" status="Unpaid" />
+            <Link href="/portal/invoices" className="inline-flex min-h-11 items-center font-semibold text-teal-800 underline">
+              Xem hóa đơn
+            </Link>
+          </p>
+        </section>
+      ) : null}
+    </div>
+  );
 }

@@ -1,17 +1,27 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SITE } from "@/config/site";
 import { LogOut, CalendarDays, ClipboardList, UserRound, Receipt, Pill } from "lucide-react";
 import { requestPortal } from "@/lib/portal-client";
+import type { Profile } from "@/features/portal/portal-types";
+import { BottomNav } from "./BottomNav";
 
 export function PatientShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void requestPortal<Profile>("me", { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setProfileName(data.fullName); })
+      .catch(() => { /* header ẩn tên khi lỗi, không chặn trang */ });
+    return () => controller.abort();
+  }, []);
 
   const logout = async () => {
     setError("");
@@ -30,6 +40,7 @@ export function PatientShell({ children }: { children: ReactNode }) {
     { href: "/portal/booking", label: "Đặt lịch", icon: CalendarDays },
     { href: "/portal/invoices", label: "Hóa đơn", icon: Receipt },
     { href: "/portal/prescriptions", label: "Toa thuốc", icon: Pill },
+    { href: "/portal/profile", label: "Tài khoản", icon: UserRound },
   ];
 
   return (
@@ -54,7 +65,9 @@ export function PatientShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-500 sm:block">Cổng bệnh nhân</span>
+            {profileName && (
+              <span className="hidden max-w-40 truncate text-sm font-medium text-slate-700 sm:block">{profileName}</span>
+            )}
             <button type="button" onClick={logout} disabled={loggingOut}
               className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">
               <LogOut size={16} aria-hidden="true" />
@@ -62,17 +75,10 @@ export function PatientShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-7xl gap-1 px-5 pb-2 sm:px-8 md:hidden">
-          {navItems.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
-              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${pathname === href ? "bg-brand-soft text-brand" : "text-slate-600"}`}>
-              <Icon size={16} aria-hidden="true" /> {label}
-            </Link>
-          ))}
-        </nav>
         {error && <p className="mx-auto max-w-7xl px-5 pb-3 text-sm text-rose-600 sm:px-8" role="alert">{error}</p>}
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-5 pb-28 pt-8 sm:px-8 sm:pt-10 md:pb-10">{children}</main>
+      <BottomNav />
     </div>
   );
 }
