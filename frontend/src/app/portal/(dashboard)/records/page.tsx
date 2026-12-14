@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
 import { CalendarDays, ClipboardList, Layers, Pill } from "lucide-react";
-import type { Profile, Visit, Prescription, PortalMedicalHistory, PortalTooth } from "@/features/portal/portal-types";
+import { dateTime, type Profile, type Visit, type Prescription, type PortalMedicalHistory, type PortalTooth } from "@/features/portal/portal-types";
 import { VisitList } from "@/features/portal/VisitList";
 import { PrescriptionCard } from "@/features/portal/PrescriptionCard";
 import { EmptyState, ErrorState, ListSkeleton } from "@/features/portal/PortalStates";
@@ -70,7 +70,7 @@ export default function PortalRecordsPage() {
                     <p className="font-medium">{item.name}</p>
                     <p className="mt-1 text-slate-600">{item.type}{item.severity ? ` · Mức độ: ${item.severity}` : ""}</p>
                     {item.note && <p className="mt-1 text-slate-700">{item.note}</p>}
-                    <time dateTime={item.updatedAt} className="mt-1 block text-slate-500">Cập nhật {new Date(item.updatedAt).toLocaleString("vi-VN")}</time>
+                    <time dateTime={item.updatedAt} className="mt-1 block text-slate-500">Cập nhật {dateTime.format(new Date(item.updatedAt))}</time>
                   </li>
                 ))}
               </ul>

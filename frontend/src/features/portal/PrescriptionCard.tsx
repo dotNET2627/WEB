@@ -1,4 +1,4 @@
-import type { Prescription } from "./portal-types";
+import { dateTime, type Prescription } from "./portal-types";
 import { StatusBadge } from "./portal-status";
 
 export function PrescriptionCard({ order }: { order: Prescription }) {
@@ -10,7 +10,7 @@ export function PrescriptionCard({ order }: { order: Prescription }) {
       </div>
       {order.issuedAt && (
         <time dateTime={order.issuedAt} className="mt-1 block text-slate-600">
-          {new Date(order.issuedAt).toLocaleString("vi-VN")}
+          {dateTime.format(new Date(order.issuedAt))}
         </time>
       )}
       <ul className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">

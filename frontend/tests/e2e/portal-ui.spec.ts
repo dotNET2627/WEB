@@ -1,5 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { mkdirSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { AddressInfo } from "node:net";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 async function mockEmptyPortal(page: Page, baseURL: string | undefined) {
@@ -173,7 +177,9 @@ test("Lịch đã đặt: tải đủ trang rồi lọc tab Sắp tới/Đã qua
   await expect(page.getByText("Lịch sắp tới trang hai")).toBeVisible();
   expect(await page.getByText("Lịch đã hoàn thành trang một").count()).toBe(0);
 
-  await page.getByRole("tab", { name: "Đã qua" }).click();
+  await expect(page.getByRole("button", { name: "Sắp tới" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Đã qua" }).click();
+  await expect(page.getByRole("button", { name: "Đã qua" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Lịch đã hoàn thành trang một")).toBeVisible();
   expect(await page.getByText("Lịch sắp tới trang hai").count()).toBe(0);
 });
@@ -205,11 +211,13 @@ test("Đặt lịch wizard 2 bước: bước 1 chưa gửi, bước 2 xem lại
 
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await expect(page.getByRole("heading", { name: /Xem lại/ })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toContain("Xem lại yêu cầu đặt lịch");
   await expect(page.getByText(/BS Nguyễn An/).first()).toBeVisible();
   expect(posts).toHaveLength(0);
 
   await page.getByRole("button", { name: "Quay lại" }).click();
   await expect(page.getByLabel(/Ngày khám/)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toContain("Đặt lịch khám");
   expect(posts).toHaveLength(0);
 
   await page.getByRole("button", { name: "Tiếp tục" }).click();
@@ -386,13 +394,108 @@ test("Tài khoản: 2 hồ sơ, bấm Chuyển gửi POST select đúng id rồi
   await expect(page.getByText("Nguyễn Văn An").first()).toBeVisible();
   await expect(page.getByText("Trần Thị Bình")).toBeVisible();
   await expect(page.getByText("Đang dùng")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Liên kết thêm hồ sơ bằng mã/ })).toHaveAttribute("href", "/portal/account");
+  await expect(page.getByRole("link", { name: /Liên kết thêm hồ sơ bằng mã/ })).toHaveAttribute("href", "/portal/account?addProfile=1");
   await expect(page.getByRole("button", { name: "Đăng xuất" }).last()).toBeVisible();
 
   await page.getByRole("button", { name: /Chuyển.*Trần Thị Bình/ }).click();
 
   await expect(page).toHaveURL(/\/portal\/dashboard$/);
   expect(selects).toEqual([`POST /api/portal/profiles/${secondId}/select`]);
+});
+
+test("Dashboard profileRequired: hiện link chọn hồ sơ thay vì retry vô ích", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dental_patient_session", value: "a".repeat(64), url: baseURL! }]);
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: true, profiles: [], fullName: "Bệnh nhân thử nghiệm" } }));
+  await page.route("**/api/portal/me", (route) => route.fulfill({ status: 409, json: { detail: "profile_required" } }));
+  await page.goto("/portal/dashboard");
+  await expect(page.getByRole("heading", { name: /Chọn hồ sơ/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Chọn hồ sơ/ })).toHaveAttribute("href", "/portal/profile");
+  await expect(page.getByRole("button", { name: "Thử lại" })).toHaveCount(0);
+});
+
+test("Thẻ nợ chỉ PartiallyPaid: nhãn Thanh toán một phần, không ghi Chưa thanh toán", async ({ page, baseURL }) => {
+  await mockBookingBase(page, baseURL);
+  await page.route("**/api/portal/appointments?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+  await page.route("**/api/portal/prescriptions?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+  await page.route("**/api/portal/invoices?*", (route) =>
+    route.fulfill({ json: { items: [{ invoiceNumber: "HD-P", status: "PartiallyPaid", totalAmount: 200_000, outstandingAmount: 50_000, issuedAt: "2026-12-02T09:00:00+07:00" }], page: 1, pageSize: 20, totalCount: 1 } }));
+  await page.goto("/portal/dashboard");
+  await expect(page.getByText("Thanh toán một phần")).toBeVisible();
+  await expect(page.getByText("Chưa thanh toán", { exact: true })).toHaveCount(0);
+});
+
+test("Proxy thật (Next+stub backend): select set portal_profile, forward X-Patient-Id, 401 xoá cookie, account ?addProfile=1 không redirect", async () => {
+  test.setTimeout(240_000);
+  const frontendDir = path.resolve(__dirname, "../..");
+  const patientId = "22222222-2222-2222-2222-222222222222";
+  const seen: Array<{ method: string; path: string; patientIdHeader: string | undefined }> = [];
+  const stub: Server = createServer((req, res) => {
+    seen.push({ method: req.method ?? "", path: req.url ?? "", patientIdHeader: req.headers["x-patient-id"] as string | undefined });
+    const json = (status: number, body: unknown) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+    const expired = (req.headers.authorization ?? "").includes("b".repeat(64));
+    if (req.method === "POST" && /^\/api\/v1\/portal\/profiles\/[^/]+\/select$/.test(req.url ?? "")) return json(200, { patientId });
+    if (req.url?.startsWith("/api/v1/portal/auth/account")) return expired ? json(401, { detail: "expired" }) : json(200, { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Bệnh nhân thử nghiệm" });
+    if (req.url?.startsWith("/api/v1/portal/me")) return expired ? json(401, { detail: "expired" }) : json(200, { fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" });
+    return json(404, {});
+  });
+  await new Promise<void>((r) => stub.listen(0, "127.0.0.1", r));
+  const stubPort = (stub.address() as AddressInfo).port;
+  const probe = createServer();
+  await new Promise<void>((r) => probe.listen(0, "127.0.0.1", r));
+  const nextPort = (probe.address() as AddressInfo).port;
+  await new Promise<void>((r) => probe.close(() => r()));
+  const origin = `http://127.0.0.1:${nextPort}`;
+  mkdirSync(path.join(frontendDir, ".next-dev"), { recursive: true });
+  writeFileSync(path.join(frontendDir, ".next-dev", `tsconfig.dev-${nextPort}.json`), JSON.stringify({
+    extends: "../tsconfig.json", compilerOptions: { baseUrl: ".." }, exclude: ["../node_modules"],
+    include: ["../next-env.d.ts", "../src/**/*.ts", "../src/**/*.tsx", `./dev-${nextPort}/types/**/*.ts`, `./dev-${nextPort}/dev/types/**/*.ts`],
+  }, null, 2));
+  const nextBin = path.join(frontendDir, "node_modules", "next", "dist", "bin", "next");
+  const child: ChildProcess = spawn(process.execPath, [nextBin, "dev", "--port", String(nextPort)], {
+    cwd: frontendDir, stdio: "ignore",
+    env: { ...process.env, PORTAL_API_BASE_URL: `http://127.0.0.1:${stubPort}`, PORTAL_ORIGIN: origin, DENTAL_DEV_PORT: String(nextPort), NEXT_TELEMETRY_DISABLED: "1" },
+  });
+  const cookiesOf = (res: Response) => ((res.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.() ?? [res.headers.get("set-cookie") ?? ""]).join("\n");
+  const session = `dental_patient_session=${"a".repeat(64)}`;
+  try {
+    let ready = false;
+    for (let i = 0; i < 120 && !ready; i++) {
+      try { const r = await fetch(`${origin}/portal/login`, { redirect: "manual" }); ready = r.status < 500; } catch { /* chưa lên */ }
+      if (!ready) await new Promise((r) => setTimeout(r, 1000));
+    }
+    expect(ready, "spawned Next dev server không lên").toBe(true);
+
+    // (a) POST select qua proxy thật → Set-Cookie portal_profile.
+    const selectRes = await fetch(`${origin}/api/portal/profiles/${patientId}/select`, { method: "POST", headers: { Origin: origin, Cookie: session } });
+    expect(selectRes.status).toBe(200);
+    expect(cookiesOf(selectRes)).toContain(`portal_profile=${patientId}`);
+
+    // (b) GET resource sau đó forward X-Patient-Id tới stub backend.
+    const meRes = await fetch(`${origin}/api/portal/me`, { headers: { Cookie: `${session}; portal_profile=${patientId}` } });
+    expect(meRes.status).toBe(200);
+    expect(seen.some((s) => s.path.startsWith("/api/v1/portal/me") && s.patientIdHeader === patientId)).toBe(true);
+
+    // (c) Backend 401 ở [resource] → xoá cả session lẫn portal_profile.
+    const expiredRes = await fetch(`${origin}/api/portal/me`, { headers: { Cookie: `dental_patient_session=${"b".repeat(64)}; portal_profile=${patientId}` } });
+    expect(expiredRes.status).toBe(401);
+    const cleared = cookiesOf(expiredRes);
+    expect(cleared).toContain("portal_profile=;");
+    expect(cleared).toContain("dental_patient_session=;");
+
+    // (d) account: linked + không flag → redirect; linked + ?addProfile=1 → form, không redirect.
+    const noFlag = await fetch(`${origin}/portal/account`, { headers: { Cookie: session }, redirect: "manual" });
+    expect([307, 308]).toContain(noFlag.status);
+    expect(noFlag.headers.get("location") ?? "").toContain("/portal/dashboard");
+    const flagged = await fetch(`${origin}/portal/account?addProfile=1`, { headers: { Cookie: session }, redirect: "manual" });
+    expect(flagged.status).toBe(200);
+    expect(await flagged.text()).toContain("Mã kích hoạt");
+  } finally {
+    child.kill();
+    await new Promise<void>((r) => stub.close(() => r()));
+  }
 });
 
 // --- Task 7: ma trận responsive + axe toàn portal ---

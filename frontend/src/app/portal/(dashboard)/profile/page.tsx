@@ -114,7 +114,7 @@ export default function PortalProfilePage() {
       <section className={cardClass}>
         <h2 className="text-xl font-semibold tracking-tight text-slate-900">Liên kết thêm hồ sơ</h2>
         <p className="mt-2 text-sm text-slate-600">Đã có mã liên kết từ phòng khám cho hồ sơ khác? Nhập mã để thêm hồ sơ vào tài khoản.</p>
-        <Link href="/portal/account" className="mt-3 inline-flex min-h-11 items-center font-semibold text-teal-800 underline">
+        <Link href="/portal/account?addProfile=1" className="mt-3 inline-flex min-h-11 items-center font-semibold text-teal-800 underline">
           Liên kết thêm hồ sơ bằng mã
         </Link>
         <div className="mt-5 border-t border-slate-200 pt-5">

@@ -17,7 +17,7 @@ const cardClass = "rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm
 
 export default function PortalDashboard() {
   const [attempt, setAttempt] = useState(0);
-  const account = usePortalData<{ hasLinkedRecord: boolean }>("account", attempt);
+  const account = usePortalData<{ hasLinkedRecord: boolean; profileRequired?: boolean }>("account", attempt);
 
   if (!account?.data) {
     return account?.error ? (
@@ -42,6 +42,17 @@ export default function PortalDashboard() {
     );
   }
 
+  if (account.data.profileRequired) {
+    return (
+      <section className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <p className="text-sm font-medium text-teal-800">Cổng bệnh nhân</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Chọn hồ sơ để tiếp tục</h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-700">Tài khoản đang quản lý nhiều hồ sơ. Hãy chọn hồ sơ trước khi tiếp tục.</p>
+        <Link href="/portal/profile" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline">Chọn hồ sơ</Link>
+      </section>
+    );
+  }
+
   return <PortalHome attempt={attempt} onRetry={() => setAttempt((count) => count + 1)} />;
 }
 
@@ -52,12 +63,15 @@ function PortalHome({ attempt, onRetry }: { attempt: number; onRetry: () => void
 
   // ponytail: cộng dồn mọi trang hóa đơn (tối đa 10 trang) thay vì chỉ trang đầu; nợ chỉ hiện khi tổng > 0.
   const [debt, setDebt] = useState<number>();
+  const [debtStatus, setDebtStatus] = useState<"Unpaid" | "PartiallyPaid" | null>(null);
   const [debtError, setDebtError] = useState("");
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
         let sum = 0;
+        let hasUnpaid = false;
+        let hasPartial = false;
         let fetched = 0;
         let total = Infinity;
         for (let page = 1; page <= 10 && fetched < total; page++) {
@@ -65,9 +79,11 @@ function PortalHome({ attempt, onRetry }: { attempt: number; onRetry: () => void
           total = data.totalCount;
           fetched += data.items.length;
           sum += data.items.reduce((acc, invoice) => acc + invoice.outstandingAmount, 0);
+          hasUnpaid ||= data.items.some((i) => i.status === "Unpaid" && i.outstandingAmount > 0);
+          hasPartial ||= data.items.some((i) => i.status === "PartiallyPaid" && i.outstandingAmount > 0);
           if (data.items.length === 0) break;
         }
-        if (!cancelled) { setDebt(sum); setDebtError(""); }
+        if (!cancelled) { setDebt(sum); setDebtStatus(hasUnpaid ? "Unpaid" : hasPartial ? "PartiallyPaid" : null); setDebtError(""); }
       } catch (cause) {
         if (!cancelled) setDebtError(cause instanceof Error ? cause.message : "Không thể tải dữ liệu. Hãy thử lại.");
       }
@@ -147,7 +163,7 @@ function PortalHome({ attempt, onRetry }: { attempt: number; onRetry: () => void
           </h2>
           <p className="mt-3 text-2xl font-semibold">{debt.toLocaleString("vi-VN")} đ</p>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-            <StatusBadge kind="invoice" status="Unpaid" />
+            {debtStatus && <StatusBadge kind="invoice" status={debtStatus} />}
             <Link href="/portal/invoices" className="inline-flex min-h-11 items-center font-semibold text-teal-800 underline">
               Xem hóa đơn
             </Link>

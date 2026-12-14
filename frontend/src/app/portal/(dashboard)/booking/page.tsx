@@ -81,12 +81,12 @@ export default function PortalBookingPage() {
           <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
             <CalendarDays size={20} className="text-teal-700" aria-hidden="true" /> Lịch đã đặt của tôi
           </h2>
-          <div role="tablist" aria-label="Lọc lịch hẹn" className="flex gap-2">
+          <div role="group" aria-label="Lọc lịch hẹn" className="flex gap-2">
             {([
               { value: "upcoming", label: "Sắp tới" },
               { value: "past", label: "Đã qua" },
             ] as const).map((o) => (
-              <button key={o.value} type="button" role="tab" aria-selected={tab === o.value}
+              <button key={o.value} type="button" aria-pressed={tab === o.value}
                 onClick={() => setTab(o.value)}
                 className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${tab === o.value ? "bg-teal-700 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-50"}`}>
                 {o.label}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PortalError, requestPortal } from "@/lib/portal-client";
 import { clinicTime, dateTime, type Doctor, type Slot } from "./portal-types";
 
@@ -28,6 +28,13 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
   const selection = current?.slots?.find((slot) => slot.startsAt === startsAt);
   const selectedDoctor = doctors.find((d) => d.id === doctorId);
   const today = new Date();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const reviewRef = useRef<HTMLHeadingElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) { mounted.current = true; return; }
+    (step === 2 ? reviewRef : titleRef).current?.focus();
+  }, [step]);
 
   useEffect(() => {
     if (!doctorId || !date) return;
@@ -50,7 +57,7 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
 
   return (
     <section id="booking" className="scroll-mt-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
-      <h2 className="text-xl font-semibold tracking-tight">Đặt lịch khám</h2>
+      <h2 ref={titleRef} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">Đặt lịch khám</h2>
       <p className="mt-1 text-sm text-slate-600">Bạn có thể chọn lịch trong 60 ngày tới. Phòng khám sẽ xác nhận yêu cầu.</p>
       {doctors.length === 0 ? (
         <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Phòng khám chưa mở lịch trực tuyến. Hãy liên hệ nơi bạn đăng ký khám để đặt lịch.</p>
@@ -130,7 +137,7 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
             )}
             </>) : (<>
               <div className="rounded-xl bg-slate-50 p-4 text-sm">
-                <h3 className="font-semibold">Xem lại yêu cầu đặt lịch</h3>
+                <h3 ref={reviewRef} tabIndex={-1} className="font-semibold outline-none">Xem lại yêu cầu đặt lịch</h3>
                 <dl className="mt-2 space-y-1 text-slate-700">
                   <div className="flex flex-wrap gap-x-2"><dt className="font-medium">Bác sĩ:</dt><dd>{selectedDoctor ? `${selectedDoctor.name}${selectedDoctor.specialty ? ` · ${selectedDoctor.specialty}` : ""}` : ""}</dd></div>
                   <div className="flex flex-wrap gap-x-2"><dt className="font-medium">Giờ khám:</dt><dd>{selection ? dateTime.format(new Date(selection.startsAt)) : ""}</dd></div>

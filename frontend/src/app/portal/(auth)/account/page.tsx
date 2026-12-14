@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PatientAccountPage({ searchParams }: PageProps<"/portal/account">) {
-  const returnUrl = portalDestination((await searchParams).returnUrl);
+  const params = await searchParams;
+  const returnUrl = portalDestination(params.returnUrl);
+  const addProfile = params.addProfile === "1";
   const login = portalAuthPath("login", returnUrl);
   const token = (await cookies()).get(PORTAL_COOKIE)?.value;
   if (!token) redirect(login);
@@ -20,13 +22,13 @@ export default async function PatientAccountPage({ searchParams }: PageProps<"/p
   const upstream = await portalBackend("auth/account", { headers: { Authorization: "Portal " + token } }).catch(() => null);
   if (upstream?.status === 401) redirect(login);
   const account = upstream?.ok ? await upstream.json().catch(() => null) : null;
-  if (account?.hasLinkedRecord === true) redirect(returnUrl);
+  if (account?.hasLinkedRecord === true && !addProfile) redirect(returnUrl);
 
   return (
     <AccessPage label="Cổng bệnh nhân" title="Liên kết hồ sơ bệnh nhân"
       description="Nhận mã qua email hoặc nhập mã từ phòng khám để xem lịch hẹn và toa thuốc."
       backLabel="Về cổng bệnh nhân">
-      {account?.hasLinkedRecord === false ? (
+      {account && (account.hasLinkedRecord === false || addProfile) ? (
         <PortalCodeForm linkAccount returnUrl={returnUrl} />
       ) : (
         <div className="space-y-3">
