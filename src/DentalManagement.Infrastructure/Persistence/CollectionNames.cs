@@ -34,4 +34,6 @@ public static class CollectionNames
     public const string AuditLogs = "auditLogs";
     public const string RefreshTokens = "refresh_tokens";
     public const string ServiceCategories = "serviceCategories";
+    public const string Expenses = "expenses";
 }
+

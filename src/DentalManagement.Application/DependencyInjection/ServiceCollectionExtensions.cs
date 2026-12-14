@@ -9,6 +9,11 @@ using DentalManagement.Application.Catalog.Queries.GetDentalServiceById;
 using DentalManagement.Application.Catalog.Queries.GetDentalServicesPaged;
 using DentalManagement.Application.Catalog.Queries.GetServiceCategories;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Expenses;
+using DentalManagement.Application.Expenses.CancelExpense;
+using DentalManagement.Application.Expenses.CreateExpense;
+using DentalManagement.Application.Expenses.ListExpenses;
+using DentalManagement.Application.Expenses.UpdateExpense;
 using DentalManagement.Application.Identity.Commands.Login;
 using DentalManagement.Application.Identity.Commands.RefreshToken;
 using DentalManagement.Application.Identity.Commands.RevokeToken;
@@ -176,6 +181,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQueryHandler<DentalManagement.Application.Billing.Shifts.GetCurrentShift.GetCurrentCashierShiftQuery, Result<DentalManagement.Application.Billing.Shifts.CashierShiftDto?>>, DentalManagement.Application.Billing.Shifts.GetCurrentShift.GetCurrentCashierShiftHandler>();
         services.AddScoped<ICommandHandler<DentalManagement.Application.Billing.Shifts.CloseShift.CloseCashierShiftCommand, Result>, DentalManagement.Application.Billing.Shifts.CloseShift.CloseCashierShiftHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Billing.Shifts.ListShifts.ListCashierShiftsQuery, Result<IReadOnlyList<DentalManagement.Application.Billing.Shifts.CashierShiftSummaryDto>>>, DentalManagement.Application.Billing.Shifts.ListShifts.ListCashierShiftsHandler>();
+
+        // Expense handlers
+        services.AddScoped<ICommandHandler<CreateExpenseCommand, Result<Guid>>, CreateExpenseHandler>();
+        services.AddScoped<IQueryHandler<ListExpensesQuery, Result<IReadOnlyList<ExpenseSummaryDto>>>, ListExpensesHandler>();
+        services.AddScoped<ICommandHandler<UpdateExpenseCommand, Result>, UpdateExpenseHandler>();
+        services.AddScoped<ICommandHandler<CancelExpenseCommand, Result>, CancelExpenseHandler>();
 
         // Check-in workflow handlers
         services.AddScoped<ICommandHandler<DentalManagement.Application.Appointments.CheckInAppointment.CheckInAppointmentCommand, Result>, DentalManagement.Application.Appointments.CheckInAppointment.CheckInAppointmentHandler>();
