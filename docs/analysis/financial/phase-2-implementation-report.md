@@ -89,18 +89,25 @@ Hệ thống tách bạch rõ ràng giữa **chỉ số theo hóa đơn (Invoice
 
 ## 8. Kết quả build và test thực tế
 
-- **Backend (`dotnet test DentalManagement.sln --no-restore`)**:
+- **Backend Unit & API Tests (`dotnet test DentalManagement.sln --no-restore`)**:
   - `DentalManagement.Domain.Tests`: 151 passed, 0 failed.
-  - `DentalManagement.Application.Tests`: 151 passed, 0 failed (bao gồm 18 test cases trong `FinancialDashboardTests` kiểm tra Cancelled Invoice có payment không refund, Cancelled Invoice sau đó refund, Refund khác kỳ, Comparison zero/âm, Preset cuối tháng/chuyển năm/khoảng dài, Custom `From == To` / `From > To`, Clinic isolation và múi giờ UTC+7).
-  - `DentalManagement.Infrastructure.Tests`: 7 passed, 3 skipped (các test MongoDB integration có sẵn), 0 failed.
+  - `DentalManagement.Application.Tests`: 151 passed, 0 failed (bao gồm 18 test cases trong `FinancialDashboardTests`).
+  - `DentalManagement.Infrastructure.Tests` (không có replica set): 7 passed, 3 skipped (`PatientFinanceTests`, `TreatmentProgressTests`, `MedicineCatalogTests` yêu cầu replica set / `FINANCE_TEST_MONGO`), 0 failed (và `FinancialDashboardRepositoryTests` skip khi chưa đặt `FINANCE_TEST_MONGO`).
   - `DentalManagement.Api.Tests`: 28 passed, 0 failed.
-- **Frontend (`npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`)**:
-  - `npm ci` thất bại với lỗi `EUSAGE` do `frontend/package.json` và `frontend/package-lock.json` đang lệch phiên bản nhiều package (ví dụ `lucide-react`, `recharts`, `@playwright/test`, `eslint-plugin-react-hooks`, ...).
-  - Do đó `npm run lint`, `npm run typecheck`, và `npm run build` chưa thể pass trên môi trường hiện tại (`Could not find "set-state-in-effect" in plugin "react-hooks"` / thiếu module `lucide-react`, `recharts`).
+- **MongoDB Integration Tests (`FINANCE_TEST_MONGO="mongodb://localhost:27017/?retryWrites=false" dotnet test ... --filter FinancialDashboardRepositoryTests`)**:
+  - `FinancialDashboardRepositoryTests.GetForFinancialReportAsync_And_DashboardHandler_VerifyLedgerAndClinicIsolation`: **1 passed, 0 failed** trên MongoDB thật (`localhost:27017`, standalone với `retryWrites=false`). Xác minh `GetForFinancialReportAsync` lấy đủ thanh toán kỳ hiện tại, thanh toán kỳ trước, hóa đơn `Cancelled` có payment + refund sau hủy, công nợ cũ, cô lập `ClinicId`, và đối chiếu khớp 100% số liệu tính tay (`InvoicedRevenue = 1,000,000`, `CollectedRevenue = 500,000`, `TotalExpenses = 150,000`, `NetCashFlow = 350,000`, `OutstandingDebt = 900,000`, `+66.7%` / `+50.0%` / `+75.0%`).
+  - *Giới hạn môi trường MongoDB*: Instance MongoDB local tại `localhost:27017` chạy ở chế độ standalone (không phải replica set), nên `PatientFinanceTests` (sử dụng `session.StartTransaction()`) thất bại với lỗi `Transaction numbers are only allowed on a replica set member or mongos`.
+- **Frontend Dependencies & Build**:
+  - Đã xác định nguyên nhân lệch lockfile: `frontend/package.json` sử dụng `next@^16.4.6` & `eslint-config-next@^16.4.6` (phù hợp với `eslint.config.mjs` có rule `react-hooks/set-state-in-effect`), trong khi `frontend/package-lock.json` cũ đang giữ `next@^16.3.5` & `eslint-config-next@^15.2.0`. Đã đồng bộ `package-lock.json` bằng `npm install --package-lock-only` và chạy:
+  - `npm ci`: **PASS** (cài đặt 538 packages, exit code 0).
+  - `npm run typecheck` (`tsc --noEmit`): **PASS** (0 lỗi).
+  - `npm run build` (`next build`): **PASS** (compile thành công Next.js 16.4.6 Turbopack, static generation 61/61 routes bao gồm `/reports/financial`).
+  - `npm run lint` (`eslint .`): **FAIL** với lỗi `TypeError: Converting circular structure to JSON ... @eslint/eslintrc` do `frontend/eslint.config.mjs` vẫn dùng `FlatCompat.extends("next/core-web-vitals", "next/typescript")` thay vì cấu hình flat config trực tiếp của `eslint-config-next@16.4.6`.
 
 ## 9. Những vấn đề còn tồn tại & Phần chưa triển khai
 
-- **Frontend runtime/E2E**: Cần cài đặt đầy đủ `frontend/node_modules` (`npm ci`) và chạy lại `npm run lint`, `npm run typecheck`, `npm run build` cũng như kiểm thử trực tiếp trên trình duyệt với MongoDB live.
+- **Browser E2E Runtime**: Chưa chạy phiên trình duyệt live (Playwright) tương tác trực tiếp với API + MongoDB; mới xác minh code-level (`AbortController`, loading/error/empty states, TypeScript & Next.js production build).
+- **ESLint config**: `frontend/eslint.config.mjs` cần được nâng cấp bỏ `FlatCompat` để tương thích với `eslint-config-next@16.4.6` (ngoài phạm vi Phase 2).
 - **Phạm vi ngoài Phase 2 (chưa triển khai theo đúng giới hạn)**:
   - Phase 3 – Doctor Revenue Statistics.
   - Phase 4 – Patient Debt Management (trang riêng).
