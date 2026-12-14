@@ -90,24 +90,26 @@ Hệ thống tách bạch rõ ràng giữa **chỉ số theo hóa đơn (Invoice
 ## 8. Kết quả build và test thực tế
 
 - **Backend Unit & API Tests (`dotnet test DentalManagement.sln --no-restore`)**:
-  - `DentalManagement.Domain.Tests`: 151 passed, 0 failed.
-  - `DentalManagement.Application.Tests`: 151 passed, 0 failed (bao gồm 18 test cases trong `FinancialDashboardTests`).
-  - `DentalManagement.Infrastructure.Tests` (không có replica set): 7 passed, 3 skipped (`PatientFinanceTests`, `TreatmentProgressTests`, `MedicineCatalogTests` yêu cầu replica set / `FINANCE_TEST_MONGO`), 0 failed (và `FinancialDashboardRepositoryTests` skip khi chưa đặt `FINANCE_TEST_MONGO`).
-  - `DentalManagement.Api.Tests`: 28 passed, 0 failed.
-- **MongoDB Integration Tests (`FINANCE_TEST_MONGO="mongodb://localhost:27017/?retryWrites=false" dotnet test ... --filter FinancialDashboardRepositoryTests`)**:
-  - `FinancialDashboardRepositoryTests.GetForFinancialReportAsync_And_DashboardHandler_VerifyLedgerAndClinicIsolation`: **1 passed, 0 failed** trên MongoDB thật (`localhost:27017`, standalone với `retryWrites=false`). Xác minh `GetForFinancialReportAsync` lấy đủ thanh toán kỳ hiện tại, thanh toán kỳ trước, hóa đơn `Cancelled` có payment + refund sau hủy, công nợ cũ, cô lập `ClinicId`, và đối chiếu khớp 100% số liệu tính tay (`InvoicedRevenue = 1,000,000`, `CollectedRevenue = 500,000`, `TotalExpenses = 150,000`, `NetCashFlow = 350,000`, `OutstandingDebt = 900,000`, `+66.7%` / `+50.0%` / `+75.0%`).
-  - *Giới hạn môi trường MongoDB*: Instance MongoDB local tại `localhost:27017` chạy ở chế độ standalone (không phải replica set), nên `PatientFinanceTests` (sử dụng `session.StartTransaction()`) thất bại với lỗi `Transaction numbers are only allowed on a replica set member or mongos`.
-- **Frontend Dependencies & Build**:
-  - Đã xác định nguyên nhân lệch lockfile: `frontend/package.json` sử dụng `next@^16.4.6` & `eslint-config-next@^16.4.6` (phù hợp với `eslint.config.mjs` có rule `react-hooks/set-state-in-effect`), trong khi `frontend/package-lock.json` cũ đang giữ `next@^16.3.5` & `eslint-config-next@^15.2.0`. Đã đồng bộ `package-lock.json` bằng `npm install --package-lock-only` và chạy:
-  - `npm ci`: **PASS** (cài đặt 538 packages, exit code 0).
-  - `npm run typecheck` (`tsc --noEmit`): **PASS** (0 lỗi).
-  - `npm run build` (`next build`): **PASS** (compile thành công Next.js 16.4.6 Turbopack, static generation 61/61 routes bao gồm `/reports/financial`).
-  - `npm run lint` (`eslint .`): **FAIL** với lỗi `TypeError: Converting circular structure to JSON ... @eslint/eslintrc` do `frontend/eslint.config.mjs` vẫn dùng `FlatCompat.extends("next/core-web-vitals", "next/typescript")` thay vì cấu hình flat config trực tiếp của `eslint-config-next@16.4.6`.
+  - `DentalManagement.Domain.Tests`: **151 passed**, 0 failed.
+  - `DentalManagement.Application.Tests`: **151 passed**, 0 failed (bao gồm 18 test cases trong `FinancialDashboardTests`).
+  - `DentalManagement.Infrastructure.Tests` (khi không set `FINANCE_TEST_MONGO`): **7 passed**, 4 skipped (`PatientFinanceTests`, `TreatmentProgressTests`, `MedicineCatalogTests`, `FinancialDashboardRepositoryTests`), 0 failed.
+  - `DentalManagement.Api.Tests`: **28 passed**, 0 failed.
+- **MongoDB Integration Tests (`FINANCE_TEST_MONGO="mongodb://localhost:27017/?retryWrites=false"`)**:
+  - `FinancialDashboardRepositoryTests.GetForFinancialReportAsync_And_DashboardHandler_VerifyLedgerAndClinicIsolation`: **1 passed, 0 failed** trên MongoDB thật (`localhost:27017`, standalone với `retryWrites=false`).
+  - *Giới hạn môi trường*: `PatientFinanceTests`, `TreatmentProgressTests`, `MedicineCatalogTests` yêu cầu MongoDB replica set (`session.StartTransaction()`), không thể chạy trên MongoDB standalone (`Transaction numbers are only allowed on a replica set member or mongos`).
+- **Frontend Quality Gate (`frontend/`)**:
+  - Đã sửa `frontend/eslint.config.mjs` từ legacy `FlatCompat` sang native flat config của `eslint-config-next@16.5.1` (`eslint-config-next/core-web-vitals` và `eslint-config-next/typescript`), và đổi tên biến cục bộ `module` -> `moduleName` trong `frontend/src/features/staff-admin/permission-catalog.ts` (`@next/next/no-assign-module-variable`).
+  - `npm ci`: **PASS** (exit code `0`, 538 packages).
+  - `npm run lint` (`eslint .`): **PASS** (exit code `0`, 0 errors, 83 warnings).
+  - `npm run typecheck` (`tsc --noEmit`): **PASS** (exit code `0`, 0 errors).
+  - `npm run build` (`next build`): **PASS** (exit code `0`, Next.js 16.4.6 Turbopack, 61/61 routes bao gồm `/reports/financial`).
+- **Browser E2E Verification (`frontend/tests/e2e/financial-dashboard.spec.ts`)**:
+  - Chạy Playwright trên Microsoft Edge thật (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`) kết nối ASP.NET Core API thật (`http://localhost:5260`) + MongoDB thật (`dental_e2e_test`), **không mock API**: **1 passed (12.8s), exit code 0**.
+  - Đã kiểm chứng: đăng nhập thật (`/login`), preset mặc định `Tháng này`, tất cả presets (`Hôm nay`, `7 ngày qua`, `Tháng trước`, `Năm nay`, `Tháng này`), chuyển bộ lọc nhanh (rapid filter changes), lỗi validation `From > To`, custom range `From = To`, `Cancelled` invoice giữ lại payment trong `CollectedRevenue`, `Refund` sau khi hủy làm giảm `CollectedRevenue` & `NetCashFlow`, cơ cấu chi phí (`Vật tư nha khoa`), biểu đồ Recharts, bảng chi tiết hiện có, và HTTP `400` khi `preset=invalid`.
 
 ## 9. Những vấn đề còn tồn tại & Phần chưa triển khai
 
-- **Browser E2E Runtime**: Chưa chạy phiên trình duyệt live (Playwright) tương tác trực tiếp với API + MongoDB; mới xác minh code-level (`AbortController`, loading/error/empty states, TypeScript & Next.js production build).
-- **ESLint config**: `frontend/eslint.config.mjs` cần được nâng cấp bỏ `FlatCompat` để tương thích với `eslint-config-next@16.4.6` (ngoài phạm vi Phase 2).
+- **Giới hạn môi trường MongoDB**: Local MongoDB (`localhost:27017`) chạy standalone nên các test/endpoint dùng multi-document transaction (`MongoTransactionRunner`) cần replica set để chạy trực tiếp qua HTTP write endpoints; việc seed hóa đơn cho E2E trên máy local thực hiện qua `mongosh` (với cấu trúc BSON `DateTimeOffset` `{ DateTime, Ticks, Offset }`).
 - **Phạm vi ngoài Phase 2 (chưa triển khai theo đúng giới hạn)**:
   - Phase 3 – Doctor Revenue Statistics.
   - Phase 4 – Patient Debt Management (trang riêng).

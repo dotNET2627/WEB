@@ -68,8 +68,8 @@ const catalog: Record<string, PermissionInfo> = {
 export function describePermission(key: string): PermissionInfo {
   const known = catalog[key];
   if (known) return known;
-  const module = key.split(".")[0] ?? "other";
-  return { module, label: key };
+  const moduleName = key.split(".")[0] ?? "other";
+  return { module: moduleName, label: key };
 }
 
 export function groupPermissions(keys: string[]) {
