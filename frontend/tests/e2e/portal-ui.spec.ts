@@ -140,3 +140,80 @@ test("Chưa liên kết hồ sơ: onboarding hiện và nút gửi không bị b
     && submitBox!.x < navBox!.x + navBox!.width && submitBox!.x + submitBox!.width > navBox!.x;
   expect(overlap).toBe(false);
 });
+
+async function mockBookingBase(page: Page, baseURL: string | undefined) {
+  await page.context().addCookies([
+    { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
+  ]);
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Bệnh nhân thử nghiệm" } }));
+  await page.route("**/api/portal/me", (route) =>
+    route.fulfill({ json: { fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" } }));
+}
+
+const atVN = (offsetDays: number, hour: number) => {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return `${d.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00:00+07:00`;
+};
+
+test("Lịch đã đặt: tải đủ trang rồi lọc tab Sắp tới/Đã qua", async ({ page, baseURL }) => {
+  await mockBookingBase(page, baseURL);
+  await page.route("**/api/portal/doctors", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/portal/appointments?*", (route) => {
+    const pageNo = Number(new URL(route.request().url()).searchParams.get("page") ?? "1");
+    const items = pageNo === 1
+      ? [{ id: "done", status: "Completed", doctorName: "BS cũ", startsAt: atVN(-1, 9), reason: "Lịch đã hoàn thành trang một" }]
+      : [{ id: "next", status: "Confirmed", doctorName: "BS sau", startsAt: atVN(3, 9), reason: "Lịch sắp tới trang hai" }];
+    return route.fulfill({ json: { items, page: pageNo, pageSize: 1, totalCount: 2 } });
+  });
+  await page.goto("/portal/booking");
+
+  await expect(page.getByText("Lịch sắp tới trang hai")).toBeVisible();
+  expect(await page.getByText("Lịch đã hoàn thành trang một").count()).toBe(0);
+
+  await page.getByRole("tab", { name: "Đã qua" }).click();
+  await expect(page.getByText("Lịch đã hoàn thành trang một")).toBeVisible();
+  expect(await page.getByText("Lịch sắp tới trang hai").count()).toBe(0);
+});
+
+test("Đặt lịch wizard 2 bước: bước 1 chưa gửi, bước 2 xem lại rồi gửi đúng 1 POST", async ({ page, baseURL }) => {
+  await mockBookingBase(page, baseURL);
+  await page.route("**/api/portal/doctors", (route) =>
+    route.fulfill({ json: [{ id: "d1", name: "BS Nguyễn An", specialty: "Nha tổng quát" }] }));
+  await page.route("**/api/portal/appointments?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+
+  const slotDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const slotAt = `${slotDay}T14:00:00+07:00`;
+  await page.route("**/api/portal/availability?*", (route) =>
+    route.fulfill({ json: [{ startsAt: slotAt, endsAt: slotAt }] }));
+
+  const posts: Array<{ doctorId?: string; startsAt?: string; reason?: string }> = [];
+  await page.route("**/api/portal/appointments", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto("/portal/booking");
+  await page.getByLabel(/Bác sĩ/).selectOption("d1");
+  await page.getByLabel(/Ngày khám/).fill(slotDay);
+  await page.getByText("14:00", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "14:00" })).toBeChecked();
+
+  await page.getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(page.getByRole("heading", { name: /Xem lại/ })).toBeVisible();
+  await expect(page.getByText(/BS Nguyễn An/).first()).toBeVisible();
+  expect(posts).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Quay lại" }).click();
+  await expect(page.getByLabel(/Ngày khám/)).toBeVisible();
+  expect(posts).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Tiếp tục" }).click();
+  await page.getByLabel(/Lý do khám/).fill("Đau răng hàm dưới");
+  await page.getByRole("button", { name: "Gửi yêu cầu đặt lịch" }).click();
+
+  await expect(page.getByText(/Đã gửi yêu cầu đặt lịch/)).toBeVisible();
+  expect(posts).toEqual([{ doctorId: "d1", startsAt: slotAt, reason: "Đau răng hàm dưới" }]);
+});

@@ -13,6 +13,7 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
   onBooked: () => void;
   onExpired: () => void;
 }) {
+  const [step, setStep] = useState<1 | 2>(1);
   const [doctorId, setDoctorId] = useState("");
   const [date, setDate] = useState("");
   const [startsAt, setStartsAt] = useState("");
@@ -25,6 +26,7 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
   const key = `${doctorId}/${date}/${attempt}`;
   const current = availability?.key === key ? availability : undefined;
   const selection = current?.slots?.find((slot) => slot.startsAt === startsAt);
+  const selectedDoctor = doctors.find((d) => d.id === doctorId);
   const today = new Date();
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
       ) : (
         <form className="mt-5 space-y-4" onSubmit={async (event) => {
           event.preventDefault();
-          if (!selection || pending) return;
+          if (step !== 2 || !selection || pending) return;
           setPending(true);
           setNotice("");
           setError("");
@@ -67,17 +69,19 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
             });
             setNotice(`Đã gửi yêu cầu đặt lịch lúc ${dateTime.format(new Date(selection.startsAt))}. Vui lòng chờ phòng khám xác nhận.`);
             setReason("");
+            setStep(1);
             refresh();
             onBooked();
           } catch (error) {
             if (error instanceof PortalError && error.status === 401) return onExpired();
-            if (error instanceof PortalError && error.status === 409) refresh();
+            if (error instanceof PortalError && error.status === 409) { refresh(); setStep(1); }
             setError(error instanceof PortalError ? error.message : "Không thể gửi yêu cầu. Hãy kiểm tra danh sách lịch hẹn trước khi thử lại.");
           } finally {
             setPending(false);
           }
         }}>
           <fieldset disabled={pending} className="space-y-4">
+            {step === 1 ? (<>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium">Bác sĩ
                 <select value={doctorId} required className={fieldClass} onChange={(event) => {
@@ -124,13 +128,33 @@ export function AppointmentBooking({ doctors, onBooked, onExpired }: {
                     </fieldset>
                   )
             )}
-            <label className="block text-sm font-medium">Lý do khám <span className="font-normal text-slate-600">(tùy chọn)</span>
-              <textarea value={reason} maxLength={500} rows={2} className={fieldClass} onChange={(event) => setReason(event.target.value)} />
-            </label>
+            </>) : (<>
+              <div className="rounded-xl bg-slate-50 p-4 text-sm">
+                <h3 className="font-semibold">Xem lại yêu cầu đặt lịch</h3>
+                <dl className="mt-2 space-y-1 text-slate-700">
+                  <div className="flex flex-wrap gap-x-2"><dt className="font-medium">Bác sĩ:</dt><dd>{selectedDoctor ? `${selectedDoctor.name}${selectedDoctor.specialty ? ` · ${selectedDoctor.specialty}` : ""}` : ""}</dd></div>
+                  <div className="flex flex-wrap gap-x-2"><dt className="font-medium">Giờ khám:</dt><dd>{selection ? dateTime.format(new Date(selection.startsAt)) : ""}</dd></div>
+                </dl>
+              </div>
+              <label className="block text-sm font-medium">Lý do khám <span className="font-normal text-slate-600">(tùy chọn)</span>
+                <textarea value={reason} maxLength={500} rows={2} className={fieldClass} onChange={(event) => setReason(event.target.value)} />
+              </label>
+            </>)}
           </fieldset>
-          <button disabled={!selection || pending} className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
-            {pending ? "Đang gửi…" : "Gửi yêu cầu đặt lịch"}
-          </button>
+          {step === 1 ? (
+            <button type="button" disabled={!selection || pending} onClick={() => setStep(2)} className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
+              Tiếp tục
+            </button>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              <button type="button" disabled={pending} onClick={() => setStep(1)} className="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-semibold disabled:opacity-60">
+                Quay lại
+              </button>
+              <button disabled={!selection || pending} className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60">
+                {pending ? "Đang gửi…" : "Gửi yêu cầu đặt lịch"}
+              </button>
+            </div>
+          )}
           {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
           {notice && <p role="status" className="rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
         </form>

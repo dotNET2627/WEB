@@ -1,23 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { PatientShell } from "@/components/portal/patient-shell";
 import { usePortalData } from "@/features/portal/PortalRecords";
 import { AppointmentBooking } from "@/features/portal/AppointmentBooking";
 import { PortalOnboarding } from "@/features/portal/PortalOnboarding";
 import { CalendarDays } from "lucide-react";
-import type { Doctor, Visit } from "@/features/portal/portal-types";
+import type { Doctor, Page, Visit } from "@/features/portal/portal-types";
 import { VisitList } from "@/features/portal/VisitList";
 import { EmptyState, ErrorState, ListSkeleton } from "@/features/portal/PortalStates";
-
-const statusFilterOptions = [
-  { value: "all", label: "Tất cả" },
-  { value: "upcoming", label: "Sắp tới" },
-  { value: "Completed", label: "Hoàn thành" },
-  { value: "Cancelled", label: "Đã hủy" },
-  { value: "NoShow", label: "Vắng mặt" },
-];
+import { PortalError, requestPortal } from "@/lib/portal-client";
 
 function isUpcoming(status: string) {
   return status === "Pending" || status === "Confirmed" || status === "CheckedIn" || status === "InProgress";
@@ -25,10 +18,35 @@ function isUpcoming(status: string) {
 
 export default function PortalBookingPage() {
   const [revision, setRevision] = useState(0);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const account = usePortalData<{ hasLinkedRecord: boolean; fullName: string | null }>("account");
   const doctors = usePortalData<Doctor[]>("doctors");
-  const appointments = usePortalData<{ items: Visit[]; page: number; pageSize: number; totalCount: number }>(`appointments?page=1`, revision);
+
+  // ponytail: tải đủ mọi trang lịch hẹn (tối đa 10 trang) rồi mới lọc tab client-side; lọc mỗi trang 1 là mất lịch trang sau.
+  const [visits, setVisits] = useState<Visit[]>();
+  const [appointmentsError, setAppointmentsError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const all: Visit[] = [];
+        let fetched = 0;
+        let total = Infinity;
+        for (let page = 1; page <= 10 && fetched < total; page++) {
+          const data = await requestPortal<Page<Visit>>(`appointments?page=${page}`);
+          total = data.totalCount;
+          fetched += data.items.length;
+          all.push(...data.items);
+          if (data.items.length === 0) break;
+        }
+        if (!cancelled) { setVisits(all); setAppointmentsError(""); }
+      } catch (cause) {
+        if (cause instanceof PortalError && cause.status === 401) { window.location.replace("/portal/login"); return; }
+        if (!cancelled) setAppointmentsError(cause instanceof Error ? cause.message : "Không thể tải danh sách lịch hẹn. Hãy thử lại.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [revision]);
 
   if (!account?.data) {
     return (
@@ -43,9 +61,7 @@ export default function PortalBookingPage() {
     return <PortalOnboarding fullName={account.data.fullName} onCreated={() => window.location.reload()} />;
   }
 
-  const filtered = (appointments?.data?.items ?? []).filter((visit) =>
-    statusFilter === "all" ? true : statusFilter === "upcoming" ? isUpcoming(visit.status) : visit.status === statusFilter
-  );
+  const filtered = (visits ?? []).filter((visit) => (tab === "upcoming" ? isUpcoming(visit.status) : !isUpcoming(visit.status)));
 
   return (
     <div className="space-y-6">
@@ -65,17 +81,22 @@ export default function PortalBookingPage() {
           <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">
             <CalendarDays size={20} className="text-teal-700" aria-hidden="true" /> Lịch đã đặt của tôi
           </h2>
-          <label className="text-sm font-medium text-slate-600">
-            Lọc:
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-              className="ml-2 min-h-10 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50">
-              {statusFilterOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </label>
+          <div role="tablist" aria-label="Lọc lịch hẹn" className="flex gap-2">
+            {([
+              { value: "upcoming", label: "Sắp tới" },
+              { value: "past", label: "Đã qua" },
+            ] as const).map((o) => (
+              <button key={o.value} type="button" role="tab" aria-selected={tab === o.value}
+                onClick={() => setTab(o.value)}
+                className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${tab === o.value ? "bg-teal-700 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-50"}`}>
+                {o.label}
+              </button>
+            ))}
+          </div>
         </div>
-        {appointments?.error ? (
-          <ErrorState message={appointments.error} onRetry={() => setRevision((n) => n + 1)} />
-        ) : !appointments?.data ? (
+        {appointmentsError ? (
+          <ErrorState message={appointmentsError} onRetry={() => setRevision((n) => n + 1)} />
+        ) : !visits ? (
           <ListSkeleton />
         ) : filtered.length === 0 ? (
           <EmptyState message="Bạn chưa có lịch hẹn nào phù hợp." />
