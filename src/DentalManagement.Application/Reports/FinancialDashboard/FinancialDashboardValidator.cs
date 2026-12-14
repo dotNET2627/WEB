@@ -17,6 +17,8 @@ public sealed class FinancialDashboardValidator : AbstractValidator<GetFinancial
             {
                 if (query.Preset == "custom" && (!query.From.HasValue || !query.To.HasValue))
                     context.AddFailure("From and To are required when preset is 'custom'.");
+                if (query.From.HasValue && query.To.HasValue && query.From > query.To)
+                    context.AddFailure("From must be less than or equal to To.");
             });
     }
     

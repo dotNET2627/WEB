@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Invoices.Reports.GetFinancialReport;
 using DentalManagement.Application.Reports;
+using DentalManagement.Application.Reports.FinancialDashboard;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
 
@@ -32,6 +33,28 @@ public static class ReportEndpoints
                 : Results.Problem(statusCode: 500, detail: result.Error!.Message);
         })
         .WithName("GetFinancialReport")
+        .RequireAuthorization(DefaultPermissions.System.ViewReports);
+
+        // GET /financial-dashboard — Bảng điều khiển tài chính (doanh thu, chi phí, dòng tiền ròng, công nợ, biểu đồ)
+        group.MapGet("/financial-dashboard", async (
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            string? preset,
+            [FromServices] ICurrentUser user,
+            IQueryHandler<GetFinancialDashboardQuery, Result<FinancialDashboardDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.Handle(
+                new GetFinancialDashboardQuery(user.ClinicId!.Value, from, to, preset ?? "thisMonth"),
+                ct);
+
+            if (result.IsSuccess)
+                return Results.Ok(result.Value);
+
+            var statusCode = result.Error!.Code == "financial_dashboard.invalid_query" ? 400 : 500;
+            return Results.Problem(statusCode: statusCode, detail: result.Error.Message);
+        })
+        .WithName("GetFinancialDashboard")
         .RequireAuthorization(DefaultPermissions.System.ViewReports);
 
         group.MapGet("/dashboard", async (DateOnly from, DateOnly to, string unit,

@@ -23,7 +23,6 @@ public sealed record FinancialDashboardDto(
     decimal TotalExpenses,
     decimal NetCashFlow,
     decimal OutstandingDebt,
-    decimal CollectionRate,
     int TotalTransactionsCount,
     int InvoicesCount,
     int PaidInFullCount,
