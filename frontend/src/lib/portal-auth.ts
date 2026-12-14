@@ -1,4 +1,6 @@
 ﻿export const PORTAL_COOKIE = "dental_patient_session";
+export const PORTAL_PROFILE_COOKIE = "portal_profile";
+export const PORTAL_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type PortalAuthMode = "login" | "register";
 

@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
 import { PORTAL_COOKIE } from "@/lib/portal-auth";
-import { portalBackend, portalProblem, portalResponse, sameOrigin, writePortalCookie } from "@/lib/portal-server";
+import { portalBackend, portalProblem, portalResponse, profileIdFrom, sameOrigin, writePortalCookie, writeProfileCookie } from "@/lib/portal-server";
 
 const queryParams = new Map([
   ["me", []],
+  ["profiles", []],
   ["clinics", []],
   ["doctors", []],
   ["availability", ["doctorId", "date"]],
@@ -25,17 +26,22 @@ async function forward(request: NextRequest, resource: string, body?: string) {
     const value = request.nextUrl.searchParams.get(name);
     if (value !== null) params.set(name, value);
   }
+  const patientId = profileIdFrom(request);
   try {
     const upstream = await portalBackend(`${resource}?${params}`, {
       method: request.method,
       headers: {
         Authorization: `Portal ${token}`,
+        ...(patientId ? { "X-Patient-Id": patientId } : {}),
         ...(body === undefined ? {} : { "Content-Type": "application/json" })
       },
       body
     });
     const response = portalResponse(upstream);
-    if (upstream.status === 401) writePortalCookie(response, "", new Date(0));
+    if (upstream.status === 401) {
+      writePortalCookie(response, "", new Date(0));
+      writeProfileCookie(response, null);
+    }
     return response;
   } catch {
     return portalProblem(503, "Không thể kết nối phòng khám. Hãy thử lại.");

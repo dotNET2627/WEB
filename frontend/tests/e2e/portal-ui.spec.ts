@@ -342,3 +342,53 @@ test("Hoá đơn: thẻ với nhãn trạng thái đã map, mã lạ nguyên vă
     await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
   }
 });
+
+test("Tài khoản: 2 hồ sơ, bấm Chuyển gửi POST select đúng id rồi về dashboard", async ({ page, baseURL }) => {
+  await page.context().addCookies([
+    { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
+  ]);
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Nguyễn Văn An" } }));
+  await page.route("**/api/portal/me", (route) =>
+    route.fulfill({
+      json: { fullName: "Nguyễn Văn An", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" },
+    }));
+  const firstId = "11111111-1111-1111-1111-111111111111";
+  const secondId = "22222222-2222-2222-2222-222222222222";
+  await page.route("**/api/portal/profiles", (route) =>
+    route.fulfill({
+      json: {
+        activePatientId: firstId,
+        profiles: [
+          { patientId: firstId, clinicId: "c1", fullName: "Nguyễn Văn An", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", relationship: "Self", verifiedAt: "2026-01-01T00:00:00Z", lastUsedAt: null },
+          { patientId: secondId, clinicId: "c2", fullName: "Trần Thị Bình", patientCode: null, clinicName: "Nha khoa DentalCare - Chi nhánh 2", relationship: "Child", verifiedAt: null, lastUsedAt: null },
+        ],
+      },
+    }));
+  const selects: string[] = [];
+  await page.route("**/api/portal/profiles/*/select", async (route) => {
+    selects.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.fulfill({
+      json: { patientId: secondId, clinicId: "c2", fullName: "Trần Thị Bình", patientCode: null, clinicName: "Nha khoa DentalCare - Chi nhánh 2", relationship: "Child", verifiedAt: null, lastUsedAt: null },
+    });
+  });
+  await page.route("**/api/portal/appointments?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+  await page.route("**/api/portal/prescriptions?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+  await page.route("**/api/portal/invoices?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 1, totalCount: 0 } }));
+
+  await page.goto("/portal/profile");
+
+  await expect(page.getByText("Nguyễn Văn An").first()).toBeVisible();
+  await expect(page.getByText("Trần Thị Bình")).toBeVisible();
+  await expect(page.getByText("Đang dùng")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Liên kết thêm hồ sơ bằng mã/ })).toHaveAttribute("href", "/portal/account");
+  await expect(page.getByRole("button", { name: "Đăng xuất" }).last()).toBeVisible();
+
+  await page.getByRole("button", { name: /Chuyển.*Trần Thị Bình/ }).click();
+
+  await expect(page).toHaveURL(/\/portal\/dashboard$/);
+  expect(selects).toEqual([`POST /api/portal/profiles/${secondId}/select`]);
+});

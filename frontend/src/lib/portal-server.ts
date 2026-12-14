@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
-import { PORTAL_COOKIE } from "@/lib/portal-auth";
+import { PORTAL_COOKIE, PORTAL_GUID, PORTAL_PROFILE_COOKIE } from "@/lib/portal-auth";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -41,6 +41,22 @@ export function writePortalCookie(response: NextResponse, token: string, expires
   });
 }
 
+// Hồ sơ đang chọn: backend chỉ đọc gợi ý qua header X-Patient-Id, proxy lưu lựa chọn ở cookie này.
+export function profileIdFrom(request: NextRequest) {
+  const value = request.cookies.get(PORTAL_PROFILE_COOKIE)?.value;
+  return value && PORTAL_GUID.test(value) ? value : undefined;
+}
+
+export function writeProfileCookie(response: NextResponse, patientId: string | null) {
+  response.cookies.set(PORTAL_PROFILE_COOKIE, patientId ?? "", {
+    httpOnly: true,
+    path: "/",
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    ...(patientId ? { maxAge: 7 * 24 * 60 * 60 } : { expires: new Date(0) })
+  });
+}
+
 export async function portalSessionResponse(upstream: Response) {
   if (!upstream.ok) return portalResponse(upstream);
   const { token, expiresAt } = await upstream.json();
@@ -50,5 +66,6 @@ export async function portalSessionResponse(upstream: Response) {
   }
   const response = portalResponse(new Response(null, { status: 204 }));
   writePortalCookie(response, token, expires);
+  writeProfileCookie(response, null);
   return response;
 }

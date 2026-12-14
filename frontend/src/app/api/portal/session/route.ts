@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { PORTAL_COOKIE } from "@/lib/portal-auth";
-import { portalBackend, portalProblem, portalResponse, portalSessionResponse, sameOrigin, writePortalCookie } from "@/lib/portal-server";
+import { portalBackend, portalProblem, portalResponse, portalSessionResponse, sameOrigin, writePortalCookie, writeProfileCookie } from "@/lib/portal-server";
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return portalProblem(403, "Yêu cầu không hợp lệ.");
@@ -36,6 +36,7 @@ export async function DELETE(request: NextRequest) {
     }
     const response = portalResponse(new Response(null, { status: 204 }));
     writePortalCookie(response, "", new Date(0));
+    writeProfileCookie(response, null);
     return response;
   } catch {
     return portalProblem(503, "Chưa thể đăng xuất. Hãy thử lại.");
