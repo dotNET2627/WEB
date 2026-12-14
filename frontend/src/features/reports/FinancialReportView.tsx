@@ -82,7 +82,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
     }
   };
 
-  const fetchReport = useCallback(async () => {
+  const fetchReport = useCallback(async (signal?: AbortSignal) => {
     if (!clinicId) return;
     if (fromDate > toDate) {
       setError("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.");
@@ -98,28 +98,40 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
 
     try {
       const [reportRes, dashboardRes] = await Promise.all([
-        reportService.getFinancialReport({
-          clinicId,
-          from: fromIso,
-          to: toIso,
-        }),
-        reportService.getFinancialDashboard({
-          preset: dateFilter,
-          ...(dateFilter === "custom" ? { from: fromIso, to: toIso } : {}),
-        }),
+        reportService.getFinancialReport(
+          {
+            clinicId,
+            from: fromIso,
+            to: toIso,
+          },
+          signal
+        ),
+        reportService.getFinancialDashboard(
+          {
+            preset: dateFilter,
+            ...(dateFilter === "custom" ? { from: fromIso, to: toIso } : {}),
+          },
+          signal
+        ),
       ]);
+      if (signal?.aborted) return;
       setData(reportRes);
       setDashboard(dashboardRes);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error(err);
       setError("Không thể tải báo cáo tài chính. Vui lòng kiểm tra lại kết nối.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [clinicId, dateFilter, fromDate, toDate]);
 
   useEffect(() => {
-    fetchReport();
+    const controller = new AbortController();
+    fetchReport(controller.signal);
+    return () => controller.abort();
   }, [fetchReport]);
 
   // Filter transactions by payment method

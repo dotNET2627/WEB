@@ -13,17 +13,20 @@ export const reportService = {
   getDashboard: (range: DashboardRange, signal: AbortSignal) =>
     apiClient.get<ClinicReport>(`${BASE}/dashboard?${new URLSearchParams(range)}`, { signal, cache: "no-store" }),
 
-  getFinancialReport: (params: {
-    clinicId: string;
-    from?: string;
-    to?: string;
-    patientId?: string;
-  }): Promise<FinancialReportDto> => {
+  getFinancialReport: (
+    params: {
+      clinicId: string;
+      from?: string;
+      to?: string;
+      patientId?: string;
+    },
+    signal?: AbortSignal
+  ): Promise<FinancialReportDto> => {
     const q = new URLSearchParams({ clinicId: params.clinicId });
     if (params.from) q.set("from", params.from);
     if (params.to) q.set("to", params.to);
     if (params.patientId) q.set("patientId", params.patientId);
-    return apiClient.get(`${BASE}/financial?${q.toString()}`);
+    return apiClient.get(`${BASE}/financial?${q.toString()}`, { signal });
   },
 
   getFinancialDashboard: (

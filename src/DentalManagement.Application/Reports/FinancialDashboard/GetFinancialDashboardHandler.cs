@@ -75,6 +75,10 @@ public sealed class GetFinancialDashboardHandler
 
         foreach (var inv in allInvoices)
         {
+            // Exclude Cancelled invoices completely (including their historical payments)
+            if (inv.Status == InvoiceStatus.Cancelled)
+                continue;
+
             patientMap.TryGetValue(inv.PatientId, out var patient);
             var patientName = patient?.FullName ?? "–";
             var patientCode = patient?.PatientCode;

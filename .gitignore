@@ -59,4 +59,3 @@ playwright-report/
 
 # Playwright CLI artifacts
 .playwright-cli/
-docs/analysis

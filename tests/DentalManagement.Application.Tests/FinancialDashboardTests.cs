@@ -110,12 +110,12 @@ public class FinancialDashboardTests
                 new Payment(-200_000m, "Cash", todayLocal.AddHours(1), Id: Guid.NewGuid(), RefundedPaymentId: p1Id)
             ]);
 
-        // Invoice 2 (Clinic A, Cancelled, should not count in InvoicedRevenue or OutstandingDebt)
+        // Invoice 2 (Clinic A, Cancelled WITH a historical payment — both invoice AND its payment must be excluded)
         var inv2 = Invoice.Rehydrate(
             Guid.NewGuid(), patientId, clinicA, "HD-002", null, InvoiceStatus.Cancelled, 0, 0, null,
             todayLocal, todayLocal, todayLocal,
             [new InvoiceLine("Nhổ răng", 1, 500_000m)],
-            []);
+            [new Payment(100_000m, "Cash", todayLocal, Id: Guid.NewGuid())]);
 
         // Invoice 3 (Clinic A, issued in previous period, still has 300,000 debt, paid 200,000 yesterday)
         var inv3 = Invoice.Rehydrate(
@@ -210,5 +210,131 @@ public class FinancialDashboardTests
         var point = Assert.Single(result.Value.ChartData);
         Assert.Equal("2026-12-14", point.DateKey);
         Assert.Equal(200_000m, point.Revenue);
+    }
+
+    [Fact]
+    public async Task Handler_HandlesRefundInDifferentPeriod_AndNegativeComparison()
+    {
+        var clinicId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        // Current period: 2026-12-14 (+07:00); Previous period: 2026-12-13 (+07:00)
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var prevDay = new DateTimeOffset(2026, 12, 13, 10, 0, 0, TimeSpan.FromHours(7));
+        var currDay = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.FromHours(7));
+
+        var p1Id = Guid.NewGuid();
+        var inv = Invoice.Rehydrate(
+            Guid.NewGuid(), patientId, clinicId, "HD-REF", null, InvoiceStatus.PartiallyPaid, 0, 0, null,
+            prevDay, prevDay, currDay,
+            [new InvoiceLine("Bọc răng", 1, 1_000_000m)],
+            [
+                new Payment(500_000m, "Cash", prevDay, Id: p1Id),
+                new Payment(-200_000m, "Cash", currDay, Id: Guid.NewGuid(), RefundedPaymentId: p1Id)
+            ]);
+
+        // Prev NetCashFlow = 500k - 700k = -200k; Curr NetCashFlow = -200k - 0 = -200k => 0%
+        // Actually test Prev NetCashFlow = -200k, Curr NetCashFlow = -100k? Let's add 100k payment today => Curr Collected = -100k, Exp = 0 => Net = -100k
+        var inv2 = Invoice.Rehydrate(
+            Guid.NewGuid(), patientId, clinicId, "HD-NEW", null, InvoiceStatus.Paid, 0, 0, null,
+            currDay, currDay, currDay,
+            [new InvoiceLine("Khám", 1, 100_000m)],
+            [new Payment(100_000m, "Cash", currDay, Id: Guid.NewGuid())]);
+
+        var expPrev = new Expense(Guid.NewGuid(), clinicId, ExpenseCategory.Supplies, 700_000m, prevDay, "Vật tư");
+
+        var handler = new GetFinancialDashboardHandler(
+            new FakeInvoiceRepository([inv, inv2]),
+            new FakeExpenseRepository([expPrev]),
+            new FakePatientRepository(),
+            new StubClock(utcNow),
+            new FinancialDashboardValidator());
+
+        var result = await handler.Handle(new GetFinancialDashboardQuery(clinicId, Preset: "today"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var dto = result.Value!;
+        Assert.Equal(-100_000m, dto.CollectedRevenue); // +100k - 200k refund
+        Assert.Equal(0m, dto.TotalExpenses);
+        Assert.Equal(-100_000m, dto.NetCashFlow);
+        // Prev NetCashFlow = 500k - 700k = -200k -> Curr -100k = +50.0% improvement
+        Assert.Equal(50.0m, dto.NetCashFlowChangePercent);
+        // Prev Expenses = 700k -> Curr 0 = -100.0%
+        Assert.Equal(-100.0m, dto.TotalExpensesChangePercent);
+    }
+
+    [Fact]
+    public async Task Handler_ComparisonZeroCases_AvoidsDivisionByZero()
+    {
+        var clinicId = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var currDay = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.FromHours(7));
+
+        var inv = Invoice.Rehydrate(
+            Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-Z", null, InvoiceStatus.Paid, 0, 0, null,
+            currDay, currDay, currDay,
+            [new InvoiceLine("Khám", 1, 300_000m)],
+            [new Payment(300_000m, "Cash", currDay, Id: Guid.NewGuid())]);
+
+        var handler = new GetFinancialDashboardHandler(
+            new FakeInvoiceRepository([inv]),
+            new FakeExpenseRepository([]),
+            new FakePatientRepository(),
+            new StubClock(utcNow),
+            new FinancialDashboardValidator());
+
+        var result = await handler.Handle(new GetFinancialDashboardQuery(clinicId, Preset: "today"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        // Previous = 0, Current > 0 => null
+        Assert.Null(result.Value!.CollectedRevenueChangePercent);
+        Assert.Null(result.Value.NetCashFlowChangePercent);
+        // Previous = 0, Current = 0 => 0
+        Assert.Equal(0m, result.Value.TotalExpensesChangePercent);
+    }
+
+    [Theory]
+    [InlineData("2026-01-15T03:00:00Z", "lastMonth", "2025-12-01", "2025-12-31", 31)]
+    [InlineData("2026-03-31T03:00:00Z", "lastMonth", "2026-02-01", "2026-02-28", 28)]
+    [InlineData("2026-12-14T03:00:00Z", "last7days", "2026-12-08", "2026-12-14", 7)]
+    [InlineData("2026-12-14T03:00:00Z", "thisMonth", "2026-12-01", "2026-12-14", 14)]
+    [InlineData("2026-12-14T03:00:00Z", "thisYear", "2026-01", "2026-12", 12)]
+    public async Task Handler_ResolvesPresetsAndChartBuckets_Accurately(
+        string utcNowIso, string preset, string expectedFirstKey, string expectedLastKey, int expectedBuckets)
+    {
+        var utcNow = DateTimeOffset.Parse(utcNowIso);
+        var handler = new GetFinancialDashboardHandler(
+            new FakeInvoiceRepository([]),
+            new FakeExpenseRepository([]),
+            new FakePatientRepository(),
+            new StubClock(utcNow),
+            new FinancialDashboardValidator());
+
+        var result = await handler.Handle(new GetFinancialDashboardQuery(Guid.NewGuid(), Preset: preset), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var chart = result.Value!.ChartData;
+        Assert.Equal(expectedBuckets, chart.Count);
+        Assert.Equal(expectedFirstKey, chart[0].DateKey);
+        Assert.Equal(expectedLastKey, chart[^1].DateKey);
+    }
+
+    [Fact]
+    public async Task Handler_AcceptsCustomEqualFromAndTo()
+    {
+        var day = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(7));
+        var handler = new GetFinancialDashboardHandler(
+            new FakeInvoiceRepository([]),
+            new FakeExpenseRepository([]),
+            new FakePatientRepository(),
+            new StubClock(DateTimeOffset.UtcNow),
+            new FinancialDashboardValidator());
+
+        var result = await handler.Handle(
+            new GetFinancialDashboardQuery(Guid.NewGuid(), From: day, To: day, Preset: "custom"),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value!.ChartData);
+        Assert.Equal("2026-12-14", result.Value.ChartData[0].DateKey);
     }
 }
