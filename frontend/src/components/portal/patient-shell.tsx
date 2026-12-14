@@ -56,7 +56,7 @@ export function PatientShell({ children }: { children: ReactNode }) {
             </span>
             {SITE.name}
           </Link>
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
             {navItems.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
                 className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${pathname === href ? "bg-brand-soft text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
@@ -77,7 +77,7 @@ export function PatientShell({ children }: { children: ReactNode }) {
         </div>
         {error && <p className="mx-auto max-w-7xl px-5 pb-3 text-sm text-rose-600 sm:px-8" role="alert">{error}</p>}
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-5 pb-28 pt-8 sm:px-8 sm:pt-10 md:pb-10">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-5 pb-28 pt-8 sm:px-8 sm:pt-10 lg:pb-10">{children}</main>
       <BottomNav />
     </div>
   );

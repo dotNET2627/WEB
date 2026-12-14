@@ -1,3 +1,5 @@
+import AxeBuilder from "@axe-core/playwright";
+import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 async function mockEmptyPortal(page: Page, baseURL: string | undefined) {
@@ -392,3 +394,161 @@ test("Tài khoản: 2 hồ sơ, bấm Chuyển gửi POST select đúng id rồi
   await expect(page).toHaveURL(/\/portal\/dashboard$/);
   expect(selects).toEqual([`POST /api/portal/profiles/${secondId}/select`]);
 });
+
+// --- Task 7: ma trận responsive + axe toàn portal ---
+
+const MATRIX_WIDTHS = [360, 390, 768, 1440] as const;
+
+const MATRIX_PAGES = [
+  { slug: "home", path: "/portal/dashboard", heading: /Xin chào/ },
+  { slug: "booking", path: "/portal/booking", heading: /Đặt lịch khám/ },
+  { slug: "records", path: "/portal/records", heading: /Sổ khám/ },
+  { slug: "prescriptions", path: "/portal/prescriptions", heading: /Toa thuốc của tôi/ },
+  { slug: "invoices", path: "/portal/invoices", heading: /Hóa đơn của tôi/ },
+  { slug: "profile", path: "/portal/profile", heading: /^Tài khoản$/ },
+] as const;
+
+async function mockRichPortal(page: Page, baseURL: string | undefined) {
+  await page.context().addCookies([
+    { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
+  ]);
+  const firstId = "11111111-1111-1111-1111-111111111111";
+  const secondId = "22222222-2222-2222-2222-222222222222";
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Bệnh nhân thử nghiệm" } }));
+  await page.route("**/api/portal/me", (route) =>
+    route.fulfill({
+      json: { fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" },
+    }));
+  await page.route("**/api/portal/medical-history", (route) =>
+    route.fulfill({
+      json: [{ type: "Mạn tính", name: "Tiểu đường tuýp 2", severity: "Nhẹ", note: "Đang dùng metformin", updatedAt: "2026-12-01T09:00:00+07:00" }],
+    }));
+  await page.route("**/api/portal/odontogram", (route) =>
+    route.fulfill({
+      json: [{ toothNumber: 11, condition: "Sâu răng", surfaces: ["Mặt nhai"], note: "Cần trám" }],
+    }));
+  const day = 86_400_000;
+  const at = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
+  await page.route("**/api/portal/appointments?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { id: "next", status: "Pending", doctorName: "BS Nguyễn An", startsAt: at(2), reason: "Khám tổng quát" },
+          { id: "done", status: "Completed", doctorName: "BS cũ", startsAt: at(-1), reason: "Tái khám đã xong" },
+        ],
+        page: 1, pageSize: 20, totalCount: 2,
+      },
+    }));
+  await page.route("**/api/portal/prescriptions?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          code: "TT-001", status: "Issued", issuedAt: at(-1),
+          medicines: [{ name: "Paracetamol", unit: "viên", quantity: 10, dosage: "2 viên/ngày", instructions: "Uống sau ăn" }],
+        }],
+        page: 1, pageSize: 20, totalCount: 1,
+      },
+    }));
+  await page.route("**/api/portal/invoices?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { invoiceNumber: "HD-1", status: "Unpaid", totalAmount: 100_000, outstandingAmount: 100_000, issuedAt: at(-3) },
+          { invoiceNumber: "HD-2", status: "Paid", totalAmount: 200_000, outstandingAmount: 0, issuedAt: at(-2) },
+        ],
+        page: 1, pageSize: 20, totalCount: 2,
+      },
+    }));
+  await page.route("**/api/portal/doctors", (route) =>
+    route.fulfill({ json: [{ id: "d1", name: "BS Nguyễn An", specialty: "Nha tổng quát" }] }));
+  await page.route("**/api/portal/profiles", (route) =>
+    route.fulfill({
+      json: {
+        activePatientId: firstId,
+        profiles: [
+          { patientId: firstId, clinicId: "c1", fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", relationship: "Self", verifiedAt: "2026-01-01T00:00:00Z", lastUsedAt: null },
+          { patientId: secondId, clinicId: "c2", fullName: "Trần Thị Bình", patientCode: null, clinicName: "Nha khoa DentalCare - Chi nhánh 2", relationship: "Child", verifiedAt: null, lastUsedAt: null },
+        ],
+      },
+    }));
+}
+
+function shotDir(): string | undefined {
+  const dir = process.env.PORTAL_SCREENSHOT_DIR;
+  if (dir) mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+for (const width of MATRIX_WIDTHS) {
+  for (const p of MATRIX_PAGES) {
+    test(`ma trận ${p.slug} ${width}px: không tràn ngang`, async ({ page, baseURL }) => {
+      await mockRichPortal(page, baseURL);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(p.path);
+      await expect(page.getByRole("heading", { name: p.heading }).first()).toBeVisible();
+      await expect.poll(() => page.getByText("Đang tải…").count()).toBe(0);
+      const dir = shotDir();
+      if (dir) await page.screenshot({ path: `${dir}/${p.slug}-${width}.png`, fullPage: true });
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(overflow.scrollWidth, `${p.slug}@${width} scrollWidth=${overflow.scrollWidth}`).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    });
+  }
+}
+
+for (const p of MATRIX_PAGES) {
+  test(`ma trận ${p.slug} 360px: bottom bar không che nút chính/phần tử cuối trong main`, async ({ page, baseURL }) => {
+    await mockRichPortal(page, baseURL);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(p.path);
+    await expect(page.getByRole("heading", { name: p.heading }).first()).toBeVisible();
+    await expect.poll(() => page.getByText("Đang tải…").count()).toBe(0);
+
+    const nav = page.getByRole("navigation", { name: "Điều hướng dưới" });
+    await expect(nav).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+
+    // Trang không có nút/link trong main (records/toa/hoá đơn 1 trang) thì kiểm phần tử cuối hiển thị.
+    const overlap = await page.evaluate(() => {
+      const navEl = document.querySelector('nav[aria-label="Điều hướng dưới"]');
+      if (!navEl) return null;
+      const nr = navEl.getBoundingClientRect();
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return r.height > 0 && r.width > 0 && s.visibility !== "hidden" && s.display !== "none";
+      };
+      const interactives = [...document.querySelectorAll("main a, main button")].filter(visible);
+      const target = interactives.at(-1) ?? [...document.querySelectorAll("main *")].filter(visible).at(-1);
+      if (!target) return null;
+      const tr = target.getBoundingClientRect();
+      return {
+        hit: tr.bottom > nr.top && tr.top < nr.bottom && tr.right > nr.left && tr.left < nr.right,
+        tag: `${target.tagName.toLowerCase()}:"${(target.textContent ?? "").trim().slice(0, 40)}"`,
+      };
+    });
+    expect(overlap, `${p.slug}: không tìm thấy phần tử cuối trong main`).not.toBeNull();
+    expect(overlap!.hit, `${p.slug}: ${overlap!.tag} bị bottom bar che`).toBe(false);
+  });
+}
+
+for (const width of [390, 1440] as const) {
+  for (const p of MATRIX_PAGES) {
+    test(`axe ${p.slug} ${width}px: không có violation serious/critical`, async ({ page, baseURL }) => {
+      await mockRichPortal(page, baseURL);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(p.path);
+      await expect(page.getByRole("heading", { name: p.heading }).first()).toBeVisible();
+      await expect.poll(() => page.getByText("Đang tải…").count()).toBe(0);
+      const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      const serious = scan.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(
+        serious.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s)`),
+        `${p.slug}@${width} serious/critical violations`,
+      ).toEqual([]);
+    });
+  }
+}
