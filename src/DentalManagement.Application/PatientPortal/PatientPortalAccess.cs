@@ -60,6 +60,55 @@ public sealed class PatientPortalAccess(
             return Result.Success();
         }, ct);
 
+    public Task<Result> ApproveEmailAsync(PatientPortalIdentity identity, string? email, Guid staffId,
+        string? ip, CancellationToken ct) => transactions.ExecuteAsync(async token =>
+    {
+        if (PatientCredentials.NormalizeEmail(email) is not { } address)
+            return Result.Failure("portal.invalid_email", "Nhập địa chỉ email hợp lệ.");
+        if (!await IsEnabledAsync(identity, token))
+            return Result.Failure("patient.not_found", "Không tìm thấy hồ sơ bệnh nhân.");
+        var now = clock.UtcNow;
+        await access.ApproveEmailAsync(identity, PatientCredentials.EmailHash(address), now.AddHours(24), token);
+        await audit.AppendAsync(new(Guid.NewGuid(), now, staffId, ip, "portal.approve_email", "patient",
+            identity.PatientId, null, null, null, identity.ClinicId), token);
+        return Result.Success();
+    }, ct);
+
+    public async Task<Result> SendEmailCodeAsync(string? sessionToken, string? email, string? ip,
+        IPortalEmailSender sender, CancellationToken ct)
+    {
+        var account = await AuthenticateAccountAsync(sessionToken, ct);
+        if (account is null)
+            return Result.Failure("portal.unauthorized", "Phiên đã hết hạn. Vui lòng đăng nhập lại.");
+        if (account.Provider != PatientIdentityProvider.Email)
+            return Result.Failure("portal.provider", "Hãy đăng nhập bằng email và mật khẩu để nhận mã, hoặc dùng mã cấp trực tiếp.");
+        if (PatientCredentials.NormalizeEmail(email) is not { } address ||
+            PatientCredentials.EmailHash(address) != account.SubjectHash)
+            return Result.Failure("portal.invalid_email", "Hãy nhập đúng địa chỉ email bạn đã dùng để đăng nhập.");
+        if (!sender.Configured)
+            return Result.Failure("portal.mail_unavailable", "Phòng khám chưa cấu hình gửi thư. Bạn vẫn có thể nhập mã được cấp trực tiếp.");
+
+        var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
+        var issued = await transactions.ExecuteAsync(async token =>
+        {
+            var now = clock.UtcNow;
+            var identity = await access.IssueEmailCodeAsync(account.SubjectHash, EmailCodeHash(account, code),
+                now, now.AddMinutes(15), token);
+            if (identity is null || !await IsEnabledAsync(identity, token)) return false;
+            await audit.AppendAsync(new(Guid.NewGuid(), now, Guid.Empty, ip, "portal.email_invite", "patient",
+                identity.PatientId, null, null, null, identity.ClinicId), token);
+            return true;
+        }, ct);
+        if (!issued)
+            return Result.Failure("portal.no_approval", "Chờ 60 giây nếu bạn vừa lấy mã. Nếu vẫn chưa được, hãy nhờ phòng khám xác nhận email cho một hồ sơ.");
+        // Send only after the database transaction commits. A retry must not send two messages.
+        return await sender.SendAsync(address, code, ct) ? Result.Success()
+            : Result.Failure("portal.mail_unavailable", "Chưa gửi được thư. Vui lòng thử lại sau 60 giây hoặc dùng mã cấp trực tiếp.");
+    }
+
+    private static string EmailCodeHash(PatientAccountIdentity account, string code) =>
+        Hash("portal-email:" + account.SubjectHash + ":" + code);
+
     public async Task<PortalSession?> RedeemAsync(string? code, CancellationToken ct, bool allowGoogleLink = false, bool allowOtpLink = false)
     {
         if (Normalize(code) is not { } secret) return null;
@@ -122,15 +171,18 @@ public sealed class PatientPortalAccess(
 
     public async Task<bool> LinkAccountAsync(string? sessionToken, string? code, string? ip, CancellationToken ct)
     {
-        if (Normalize(code) is not { } secret) return false;
-        var inviteHash = Hash(secret);
+        var secret = code?.Trim().ToUpperInvariant();
+        if (secret is not { Length: 12 or 64 } || !secret.All(Uri.IsHexDigit)) return false;
         try
         {
             return await transactions.ExecuteAsync(async token =>
             {
                 var now = clock.UtcNow;
                 var account = await AuthenticateAccountAsync(sessionToken, token);
-                if (account is null || await access.FindInvitationAsync(inviteHash, now, token) is not { } identity ||
+                if (account is null || (secret.Length == 12 && account.Provider != PatientIdentityProvider.Email))
+                    return false;
+                var inviteHash = secret.Length == 12 ? EmailCodeHash(account, secret) : Hash(secret);
+                if (await access.FindInvitationAsync(inviteHash, now, token) is not { } identity ||
                     !await IsEnabledAsync(identity, token))
                     return false;
 

@@ -14,6 +14,128 @@ namespace DentalManagement.Application.Tests;
 
 public sealed class PatientAccountAccessTests
 {
+    [Fact]
+    public async Task RecordLoginChecksBirthdayAndOnlySkipsForExplicitDemoWithoutEmail()
+    {
+        var world = new PortalFixture();
+        var mail = new Mailbox();
+        var patient = world.Record;
+        patient.Verify(Guid.NewGuid(), "BN-000001", world.UtcNow);
+        patient.UpdateContact(patient.FullName, null, new DateOnly(1990, 5, 15));
+        var login = world.RecordLogin(mail, true);
+        var request = new RecordLoginRequest("lookup", "bn-000001", "15051990", null, null);
+        var ct = CancellationToken.None;
+        Assert.True((await login.RunAsync(request, null, ct)).Value!.CanSkip);
+        Assert.True((await login.RunAsync(request with { BirthDate = "15051991" }, null, ct)).IsFailure);
+        var skip = request with { Action = "skip", BirthDate = "15/05/1990" };
+        Assert.True((await world.RecordLogin(mail, false).RunAsync(skip, null, ct)).IsFailure);
+        Assert.NotNull((await login.RunAsync(skip, null, ct)).Value!.Session);
+        patient.SetEmail("demo@example.com");
+        Assert.True((await login.RunAsync(skip, null, ct)).IsFailure);
+        Assert.Empty(mail.Messages);
+    }
+
+    [Fact]
+    public async Task RecordLoginUsesStoredAddressAndConsumesCodeOnce()
+    {
+        var world = new PortalFixture();
+        var mail = new Mailbox();
+        var patient = world.Record;
+        patient.Verify(Guid.NewGuid(), "BN-000003", world.UtcNow);
+        patient.UpdateContact(patient.FullName, null, new DateOnly(2002, 8, 3));
+        patient.SetEmail(" Demo@Example.com ");
+        var login = world.RecordLogin(mail, false);
+        var request = new RecordLoginRequest("lookup", "BN-000003", "03082002", "other@example.com", null);
+        var ct = CancellationToken.None;
+        Assert.Equal("d***@example.com", (await login.RunAsync(request, null, ct)).Value!.EmailHint);
+        Assert.True((await login.RunAsync(request with { Action = "send" }, null, ct)).IsSuccess);
+        var message = Assert.Single(mail.Messages);
+        Assert.Equal("demo@example.com", message.Recipient);
+        var verify = request with { Action = "verify", Code = message.Code };
+        Assert.NotNull((await login.RunAsync(verify, null, ct)).Value!.Session);
+        Assert.True((await login.RunAsync(verify, null, ct)).IsFailure);
+    }
+
+    [Fact]
+    public async Task RecordLoginOnlySavesAMissingAddressAfterBothApprovalAndEmailProof()
+    {
+        var world = new PortalFixture();
+        var mail = new Mailbox();
+        var patient = world.Record;
+        patient.Verify(Guid.NewGuid(), "BN-000002", world.UtcNow);
+        patient.UpdateContact(patient.FullName, null, new DateOnly(1985, 11, 20));
+        var login = world.RecordLogin(mail, false);
+        var request = new RecordLoginRequest("send", "BN-000002", "20111985", "demo@example.com", null);
+        var ct = CancellationToken.None;
+        Assert.True((await login.RunAsync(request, null, ct)).IsFailure);
+        Assert.Empty(mail.Messages);
+        await world.Service.ApproveEmailAsync(world.PatientIdentity, request.Email, Guid.NewGuid(), null, ct);
+        Assert.True((await login.RunAsync(request, null, ct)).IsSuccess);
+        Assert.Null(patient.Email);
+        var verify = request with { Action = "verify", Code = Assert.Single(mail.Messages).Code };
+        Assert.True((await login.RunAsync(verify with { Email = "other@example.com" }, null, ct)).IsFailure);
+        Assert.NotNull((await login.RunAsync(verify, null, ct)).Value!.Session);
+        Assert.Equal(request.Email, patient.Email);
+    }
+
+    private sealed class Mailbox : IPortalEmailSender
+    {
+        public bool Configured { get; set; } = true;
+        public List<(string Recipient, string Code)> Messages { get; } = [];
+        public Task<bool> SendAsync(string recipient, string code, CancellationToken ct)
+        {
+            Messages.Add((recipient, code));
+            return Task.FromResult(true);
+        }
+    }
+
+    [Fact]
+    public async Task EmailCodeRequiresApprovalAndBindsOnlyTheRequestingAccountOnce()
+    {
+        var world = new PortalFixture();
+        var service = world.Service;
+        var ct = CancellationToken.None;
+        var mail = new Mailbox();
+        const string email = "test@example.com";
+        var user = (await service.StartAccountSessionAsync(PatientIdentityProvider.Email, email, true, ct))!;
+        var other = (await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "other@example.com", true, ct))!;
+        Assert.True((await service.SendEmailCodeAsync(user.Token, email, null, mail, ct)).IsFailure);
+        Assert.True((await service.ApproveEmailAsync(world.PatientIdentity, email, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.True((await service.SendEmailCodeAsync(null, email, null, mail, ct)).IsFailure);
+        Assert.True((await service.SendEmailCodeAsync(other.Token, email, null, mail, ct)).IsFailure);
+        Assert.Empty(mail.Messages);
+        Assert.True((await service.SendEmailCodeAsync(user.Token, "  TEST@example.com ", null, mail, ct)).IsSuccess);
+        Assert.True((await service.SendEmailCodeAsync(user.Token, email, null, mail, ct)).IsFailure);
+        var message = Assert.Single(mail.Messages);
+        Assert.Equal(email, message.Recipient);
+        Assert.Matches("^[0-9A-F]{12}$", message.Code);
+        Assert.Null(await service.RedeemAsync(message.Code, ct));
+        Assert.False(await service.LinkAccountAsync(other.Token, message.Code, null, ct));
+        Assert.True(await service.LinkAccountAsync(user.Token, message.Code.ToLowerInvariant(), null, ct));
+        Assert.Equal(world.PatientIdentity, await service.AuthenticateAsync(user.Token, ct));
+        Assert.False(await service.LinkAccountAsync(user.Token, message.Code, null, ct));
+    }
+
+    [Fact]
+    public async Task EmailCodeExpiresAndUnconfiguredMailNeverSends()
+    {
+        var world = new PortalFixture();
+        var ct = CancellationToken.None;
+        var mail = new Mailbox { Configured = false };
+        const string email = "test@example.com";
+        var service = world.Service;
+        var user = (await service.StartAccountSessionAsync(PatientIdentityProvider.Email, email, true, ct))!;
+        await service.ApproveEmailAsync(world.PatientIdentity, email, Guid.NewGuid(), null, ct);
+        Assert.Equal("portal.mail_unavailable", (await service.SendEmailCodeAsync(user.Token, email, null, mail, ct)).Error?.Code);
+        Assert.Empty(mail.Messages);
+        mail.Configured = true;
+        Assert.True((await service.SendEmailCodeAsync(user.Token, email, null, mail, ct)).IsSuccess);
+        world.UtcNow = world.UtcNow.AddMinutes(15);
+        Assert.False(await service.LinkAccountAsync(user.Token, mail.Messages.Single().Code, null, ct));
+        world.UtcNow = world.UtcNow.AddHours(24);
+        Assert.True((await service.SendEmailCodeAsync(user.Token, email, null, mail, ct)).IsFailure);
+    }
+
     [Theory]
     [InlineData(PatientIdentityProvider.Google)]
     [InlineData(PatientIdentityProvider.Email)]
@@ -169,7 +291,29 @@ public sealed class PatientAccountAccessTests
         public Dictionary<PatientAccountIdentity, PatientPortalIdentity> Links { get; } = [];
         public PatientPortalIdentity PatientIdentity { get; }
         public PatientPortalAccess Service { get; }
-        public DateTimeOffset UtcNow { get; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public Patient Record => _patients.Patients.Single(p => p.Id == PatientIdentity.PatientId);
+        public PatientRecordLogin RecordLogin(IPortalEmailSender sender, bool demo) => new(_patients, this, this,
+            this, this, sender, new(demo ? new HashSet<Guid> { PatientIdentity.PatientId } : new HashSet<Guid>()), this);
+        private (string Code, DateTimeOffset Sent)? _recordCode;
+
+        public Task<bool> ReserveLoginCodeAsync(PatientPortalIdentity identity, string? approval, string codeHash,
+            DateTimeOffset now, CancellationToken ct)
+        {
+            if (approval != null && (_approval?.Hash != approval || _approval?.Until <= now)) return Task.FromResult(false);
+            if (_recordCode?.Sent > now.AddMinutes(-1)) return Task.FromResult(false);
+            _recordCode = (codeHash, now);
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> OpenRecordSessionAsync(PatientPortalIdentity identity, string? codeHash, string sessionHash,
+            DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct)
+        {
+            if (codeHash != null && (_recordCode?.Code != codeHash || _recordCode?.Sent <= now.AddMinutes(-15)))
+                return Task.FromResult(false);
+            _recordCode = null;
+            return Task.FromResult(true);
+        }
+        public DateTimeOffset UtcNow { get; set; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         public PortalFixture()
         {
@@ -216,6 +360,26 @@ public sealed class PatientAccountAccessTests
 
         public Task<PatientPortalIdentity?> FindLinkedAccountAsync(PatientAccountIdentity account, CancellationToken ct) =>
             Task.FromResult(Links.GetValueOrDefault(account));
+
+        private (PatientPortalIdentity Identity, string Hash, DateTimeOffset Until)? _approval;
+        private DateTimeOffset? _sentAt;
+
+        public Task ApproveEmailAsync(PatientPortalIdentity identity, string emailHash, DateTimeOffset until, CancellationToken ct)
+        {
+            _approval = (identity, emailHash, until);
+            _sentAt = null;
+            return Task.CompletedTask;
+        }
+
+        public Task<PatientPortalIdentity?> IssueEmailCodeAsync(string emailHash, string inviteHash,
+            DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct)
+        {
+            if (_approval is not { } approval || approval.Hash != emailHash || approval.Until <= now ||
+                _sentAt > now.AddMinutes(-1)) return Task.FromResult<PatientPortalIdentity?>(null);
+            _invites[inviteHash] = (approval.Identity, expiresAt);
+            _sentAt = now;
+            return Task.FromResult<PatientPortalIdentity?>(approval.Identity);
+        }
 
         public Task IssueAsync(PatientPortalIdentity identity, string hash, DateTimeOffset expiresAt, CancellationToken ct)
         {

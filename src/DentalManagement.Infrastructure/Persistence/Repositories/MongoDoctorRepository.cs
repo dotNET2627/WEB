@@ -41,9 +41,10 @@ public sealed class MongoDoctorRepository : IDoctorRepository
 
     public async Task<Doctor?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var document = await _context.Doctors
-            .Find(d => d.UserId == userId)
-            .FirstOrDefaultAsync(cancellationToken);
+        var query = _sessionAccessor.Current is { } session
+            ? _context.Doctors.Find(session, d => d.UserId == userId)
+            : _context.Doctors.Find(d => d.UserId == userId);
+        var document = await query.FirstOrDefaultAsync(cancellationToken);
 
         return document is null ? null : DoctorDocumentMapper.ToDomain(document);
     }

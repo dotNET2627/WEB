@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { patientService } from "@/services/patient-service";
 import type { PatientDetail, MedicalHistoryItem } from "@/types/patient";
@@ -13,6 +13,10 @@ import { OdontogramView } from "@/features/patients/odontogram/OdontogramView";
 import { MedicalImageGallery } from "@/features/patients/images/MedicalImageGallery";
 import { MedicalHistoryTab } from "@/features/patients/history/MedicalHistoryTab";
 import { PatientAppointmentsTab } from "@/features/patients/appointments/PatientAppointmentsTab";
+import { PatientTreatmentPlansTab } from "@/features/patients/PatientTreatmentPlansTab";
+import { PatientFinanceTab } from "@/features/patients/PatientFinanceTab";
+import { PatientTreatmentProgressTab } from "@/features/patients/PatientTreatmentProgressTab";
+import { PatientPrescriptionsTab } from "@/features/patients/PatientPrescriptionsTab";
 import { PatientPortalAccessPanel } from "@/features/patients/portal/PatientPortalAccessPanel";
 import {
   ArrowLeft,
@@ -24,7 +28,11 @@ import {
   ShieldCheck,
   Edit3,
   Layers,
+  ChartNoAxesColumn,
+  CircleDollarSign,
+  ClipboardList,
   Image as ImageIcon,
+  Pill,
   ShieldAlert,
   Clock
 } from "lucide-react";
@@ -66,10 +74,18 @@ function calculateAge(dateStr?: string | null): number | null {
 }
 
 export default function PatientDetailPage() {
-  const params = useParams();
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  return (
+    <React.Suspense fallback={<p role="status">Đang tải hồ sơ…</p>}>
+      <PatientDetailContent key={`${user?.activeClinicId}-${id}`} patientId={id} />
+    </React.Suspense>
+  );
+}
+
+function PatientDetailContent({ patientId }: { patientId: string }) {
   const { hasPermission } = useAuth();
   const { showToast } = useToast();
-  const patientId = params?.id as string;
 
   const [patient, setPatient] = useState<PatientDetail | null>(null);
   const [medicalHistory, setMedicalHistory] = useState<MedicalHistoryItem[]>([]);
@@ -80,34 +96,52 @@ export default function PatientDetailPage() {
   // Phone masking toggle per ADMIN_UI_RULES.md mục 4 & 8
   const [isPhoneUnmasked, setIsPhoneUnmasked] = useState(false);
 
-  // Active Tab: 1: Odontogram, 2: Images, 3: Medical History, 4: Appointments
-  const [activeTab, setActiveTab] = useState<"odontogram" | "images" | "history" | "appointments" | "portal">("odontogram");
   const canManagePortal = hasPermission("patients.portal.manage");
+  const tabs = [
+    { id: "odontogram", label: "Bệnh án", icon: Layers },
+    { id: "treatment-plans", label: "Kế hoạch điều trị", icon: ChartNoAxesColumn },
+    ...(hasPermission("invoices.read") ? [{ id: "finance", label: "Kế hoạch tài chính", icon: CircleDollarSign }] : []),
+    { id: "treatment-progress", label: "Quá trình điều trị", icon: ClipboardList },
+    { id: "images", label: "Hình ảnh", icon: ImageIcon },
+    ...(hasPermission("prescriptions.read") ? [{ id: "prescriptions", label: "Đơn thuốc", icon: Pill }] : []),
+    { id: "history", label: "Tiền sử bệnh lý", icon: ShieldAlert },
+    { id: "appointments", label: "Lịch hẹn & Lịch sử khám", icon: Clock },
+    ...(canManagePortal ? [{ id: "portal", label: "Cổng bệnh nhân", icon: ShieldCheck }] : []),
+  ];
+  const requested = useSearchParams().get("tab");
+  const activeTab = tabs.find(tab => tab.id === requested)?.id ?? "odontogram";
+  function setActiveTab(tab: string) {
+    if (activeTab === tab) return;
+    const url = new URL(window.location.href);
+    if (tab === "odontogram") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", tab);
+    window.history.pushState(null, "", url);
+  }
 
   // Edit Drawer
   const [isEditOpen, setIsEditOpen] = useState(false);
 
-  // Fetch Patient Details
-  const fetchPatient = useCallback(async () => {
-    if (!patientId) return;
+  const [revision, setRevision] = useState(0);
+  function fetchPatient() {
     setIsLoading(true);
     setError(null);
-    try {
-      const data = await patientService.getById(patientId);
-      setPatient(data);
-      if (data.medicalHistory) {
-        setMedicalHistory(data.medicalHistory);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Không thể tải hồ sơ bệnh nhân.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [patientId]);
+    setRevision(value => value + 1);
+  }
 
   useEffect(() => {
-    fetchPatient();
-  }, [fetchPatient]);
+    let current = true;
+    patientService.getById(patientId)
+      .then(data => {
+        if (!current) return;
+        setPatient(data);
+        setMedicalHistory(data.medicalHistory ?? []);
+      })
+      .catch((err: unknown) => {
+        if (current) setError(err instanceof Error ? err.message : "Không thể tải hồ sơ bệnh nhân.");
+      })
+      .finally(() => { if (current) setIsLoading(false); });
+    return () => { current = false; };
+  }, [patientId, revision]);
 
   // Toggle phone unmask
   const handleToggleUnmask = () => {
@@ -333,81 +367,30 @@ export default function PatientDetailPage() {
         </div>
       )}
 
-      {/* 4 Navigation Tabs */}
-      <div className="border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto text-[var(--text-sm)]">
-          <button
-            type="button"
-            onClick={() => setActiveTab("odontogram")}
-            className={`flex items-center gap-2 py-3 px-3.5 border-b-2 font-medium transition cursor-pointer whitespace-nowrap min-h-[44px] ${
-              activeTab === "odontogram"
-                ? "border-[var(--color-primary)] text-[var(--color-primary)] font-semibold"
-                : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span>1. Sơ đồ răng (Odontogram)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("images")}
-            className={`flex items-center gap-2 py-3 px-3.5 border-b-2 font-medium transition cursor-pointer whitespace-nowrap min-h-[44px] ${
-              activeTab === "images"
-                ? "border-[var(--color-primary)] text-[var(--color-primary)] font-semibold"
-                : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            <ImageIcon className="w-4 h-4" />
-            <span>2. Phim chụp & Ảnh X-quang</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("history")}
-            className={`flex items-center gap-2 py-3 px-3.5 border-b-2 font-medium transition cursor-pointer whitespace-nowrap min-h-[44px] ${
-              activeTab === "history"
-                ? "border-[var(--color-primary)] text-[var(--color-primary)] font-semibold"
-                : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" />
-            <span>3. Tiền sử bệnh lý</span>
-            {medicalHistory.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-red-100 text-red-700 text-[11px] font-bold">
-                {medicalHistory.length}
-              </span>
+      <nav aria-label="Hồ sơ bệnh nhân" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" onClick={() => setActiveTab(id)}
+            aria-current={activeTab === id ? "page" : undefined}
+            className="inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:font-semibold aria-[current=page]:text-teal-800">
+            <Icon className="size-4" aria-hidden="true" />
+            {label}
+            {id === "history" && medicalHistory.length > 0 && (
+              <span className="rounded-full bg-red-100 px-1.5 text-xs font-bold text-red-700">{medicalHistory.length}</span>
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("appointments")}
-            className={`flex items-center gap-2 py-3 px-3.5 border-b-2 font-medium transition cursor-pointer whitespace-nowrap min-h-[44px] ${
-              activeTab === "appointments"
-                ? "border-[var(--color-primary)] text-[var(--color-primary)] font-semibold"
-                : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>4. Lịch hẹn & Lịch sử khám</span>
-          </button>
-          {canManagePortal && (
-            <button type="button" onClick={() => setActiveTab("portal")}
-              className={`flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 font-medium transition ${
-                activeTab === "portal" ? "border-[var(--color-primary)] text-[var(--color-primary)]" : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-              }`}>
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              Cổng bệnh nhân
-            </button>
-          )}
-        </div>
-      </div>
+        ))}
+      </nav>
 
       {/* Tab Panels */}
       <div className="pt-2">
         {activeTab === "odontogram" && <OdontogramView patientId={patient.id} />}
+        {activeTab === "treatment-plans" && (
+          <PatientTreatmentPlansTab patient={patient} />
+        )}
+        {activeTab === "finance" && <PatientFinanceTab patient={patient} />}
+        {activeTab === "treatment-progress" && <PatientTreatmentProgressTab patient={patient} />}
         {activeTab === "images" && <MedicalImageGallery patientId={patient.id} />}
+        {activeTab === "prescriptions" && <PatientPrescriptionsTab patient={patient} />}
         {activeTab === "history" && (
           <MedicalHistoryTab
             patientId={patient.id}
@@ -420,7 +403,7 @@ export default function PatientDetailPage() {
             patientId={patient.id}
           />
         )}
-        {activeTab === "portal" && canManagePortal && <PatientPortalAccessPanel key={patient.id} patientId={patient.id} />}
+        {activeTab === "portal" && canManagePortal && <PatientPortalAccessPanel key={patient.id} patientId={patient.id} initialEmail={patient.email} />}
       </div>
 
       {/* Edit Patient Drawer */}

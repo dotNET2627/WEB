@@ -20,6 +20,10 @@ public sealed class CreateTreatmentPlanValidator : AbstractValidator<CreateTreat
             .MaximumLength(200)
             .WithMessage("Tên phác đồ không được vượt quá 200 ký tự.");
 
+        RuleFor(x => x.AssistantName)
+            .MaximumLength(120)
+            .WithMessage("Tên phụ tá không được vượt quá 120 ký tự.");
+
         RuleFor(x => x.EstimatedCost)
             .GreaterThanOrEqualTo(0)
             .WithMessage("Chi phí dự kiến không được là số âm.");

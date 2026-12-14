@@ -19,6 +19,31 @@ public sealed class MongoInvoiceRepository : IInvoiceRepository
         _sessionAccessor = sessionAccessor;
     }
 
+    private IMongoCollection<UnallocatedReceipt> Unallocated =>
+        _context.Database.GetCollection<UnallocatedReceipt>("unallocatedReceipts");
+
+    public async Task<IReadOnlyList<UnallocatedReceipt>> GetUnallocatedAsync(
+        Guid clinicId, Guid patientId, Guid? receiptId, CancellationToken ct)
+    {
+        var filter = Builders<UnallocatedReceipt>.Filter.Where(r => r.ClinicId == clinicId && r.PatientId == patientId);
+        if (receiptId.HasValue) filter &= Builders<UnallocatedReceipt>.Filter.Eq(r => r.Id, receiptId.Value);
+        var query = _sessionAccessor.Current is { } session ? Unallocated.Find(session, filter) : Unallocated.Find(filter);
+        return await query.ToListAsync(ct);
+    }
+
+    public async Task SaveUnallocatedAsync(Guid clinicId, Guid patientId, Guid receiptId, Payment? payment, CancellationToken ct)
+    {
+        var session = _sessionAccessor.Current ?? throw new InvalidOperationException("Receipt writes require a transaction.");
+        var filter = Builders<UnallocatedReceipt>.Filter.Where(r =>
+            r.Id == receiptId && r.ClinicId == clinicId && r.PatientId == patientId);
+        if (payment == null)
+            await Unallocated.DeleteOneAsync(session, filter, cancellationToken: ct);
+        else
+            await Unallocated.ReplaceOneAsync(session, filter,
+                new UnallocatedReceipt(receiptId, clinicId, patientId, Guid.NewGuid(), payment),
+                new ReplaceOptions { IsUpsert = true }, ct);
+    }
+
     public async Task<Invoice?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var find = _sessionAccessor.Current is { } session
@@ -55,10 +80,10 @@ public sealed class MongoInvoiceRepository : IInvoiceRepository
         if (from.HasValue) filter &= builder.Gte(d => d.IssuedAt, from.Value);
         if (to.HasValue)   filter &= builder.Lte(d => d.IssuedAt, to.Value);
 
-        var docs = await _context.Invoices
-            .Find(filter)
-            .SortByDescending(d => d.IssuedAt)
-            .ToListAsync(cancellationToken);
+        var find = _sessionAccessor.Current is { } session
+            ? _context.Invoices.Find(session, filter)
+            : _context.Invoices.Find(filter);
+        var docs = await find.SortByDescending(d => d.IssuedAt).ToListAsync(cancellationToken);
         return docs.Select(InvoiceDocumentMapper.ToDomain).ToList();
     }
 

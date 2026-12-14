@@ -8,4 +8,5 @@ public sealed record CreateTreatmentPlanCommand(
     DateTimeOffset StartDate,
     DateTimeOffset? EndDate,
     Guid? DoctorId,
-    string? Notes);
+    string? Notes,
+    string? AssistantName = null);

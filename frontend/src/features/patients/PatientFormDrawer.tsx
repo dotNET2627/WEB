@@ -4,6 +4,9 @@ import React, { useState, useEffect } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { FormField } from "@/components/ui/form-field";
 import { validateVietnamesePhone } from "@/lib/phone-utils";
+import { useAuth } from "@/hooks/useAuth";
+import { doctorService } from "@/services/doctor-service";
+import type { Doctor } from "@/types/doctor";
 import type { PatientListItem, CreatePatientRequest, UpdatePatientRequest } from "@/types/patient";
 
 interface PatientFormDrawerProps {
@@ -24,14 +27,46 @@ export function PatientFormDrawer({
   onSubmitUpdate
 }: PatientFormDrawerProps) {
   const isEditing = !!patientToEdit;
+  const { hasPermission, user } = useAuth();
+  const clinicId = user?.activeClinicId ?? undefined;
+  const canAssignDoctor = hasPermission("doctors.read");
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [primaryDoctorId, setPrimaryDoctorId] = useState("");
+  const [doctorError, setDoctorError] = useState("");
+  const [loadingDoctors, setLoadingDoctors] = useState(false);
+  const canChangeEmail = !isEditing || hasPermission("patients.portal.manage");
 
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState(""); // yyyy-MM-dd for input[type="date"]
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (!isOpen || !canAssignDoctor || !clinicId) return;
+    let current = true;
+    setLoadingDoctors(true);
+    setDoctors([]);
+    setDoctorError("");
+    async function loadDoctors() {
+      const options: Doctor[] = [];
+      for (let page = 1; current; page++) {
+        const result = await doctorService.getDoctors({ clinicId, page, pageSize: 100 });
+        options.push(...result.items);
+        if (!result.items.length || options.length >= result.totalCount) break;
+      }
+      if (current) setDoctors(options.filter((doctor) => doctor.doctorName));
+    }
+    loadDoctors()
+      .catch(() => { if (current) setDoctorError("Không tải được danh sách bác sĩ. Vui lòng mở lại biểu mẫu."); })
+      .finally(() => { if (current) setLoadingDoctors(false); });
+    return () => { current = false; };
+  }, [isOpen, canAssignDoctor, clinicId]);
+
+  useEffect(() => {
+    setPrimaryDoctorId(patientToEdit?.primaryDoctorId ?? "");
+    setEmail(patientToEdit?.email ?? "");
     if (patientToEdit) {
       setFullName(patientToEdit.fullName || "");
       setPhoneNumber(patientToEdit.phoneNumber || "");
@@ -91,6 +126,10 @@ export function PatientFormDrawer({
       if (isEditing && patientToEdit) {
         const payload: UpdatePatientRequest = {
           fullName: trimmedName,
+          ...(canAssignDoctor && primaryDoctorId !== (patientToEdit.primaryDoctorId ?? "")
+            ? primaryDoctorId ? { primaryDoctorId } : { clearPrimaryDoctor: true }
+            : {}),
+          email: canChangeEmail && email.trim() !== (patientToEdit.email ?? "") ? email.trim() : undefined,
           phoneNumber: trimmedPhone || undefined,
           dateOfBirth: dateOfBirth || undefined
         };
@@ -99,6 +138,8 @@ export function PatientFormDrawer({
       } else {
         const payload: CreatePatientRequest = {
           fullName: trimmedName,
+          primaryDoctorId: canAssignDoctor && primaryDoctorId ? primaryDoctorId : undefined,
+          email: email.trim() || undefined,
           phoneNumber: trimmedPhone || undefined,
           dateOfBirth: dateOfBirth || undefined
         };
@@ -174,6 +215,27 @@ export function PatientFormDrawer({
           </p>
         )}
 
+        {canAssignDoctor && (
+          <FormField label="Bác sĩ phụ trách chính" id="patient-primary-doctor" error={doctorError}
+            hint={!loadingDoctors && !doctorError && !doctors.length ? "Chi nhánh này chưa có bác sĩ để chọn." : undefined}>
+            <select id="patient-primary-doctor" className="ui-field w-full"
+              value={primaryDoctorId} onChange={(event) => setPrimaryDoctorId(event.target.value)}
+              disabled={loadingDoctors || !!doctorError || !clinicId}>
+              <option value="">{loadingDoctors ? "Đang tải bác sĩ…" : "Chưa phân công"}</option>
+              {patientToEdit?.primaryDoctorId && !doctors.some((d) => d.id === patientToEdit.primaryDoctorId) && (
+                <option value={patientToEdit.primaryDoctorId} disabled>
+                  {patientToEdit.primaryDoctorName || "Cần phân công lại"}
+                </option>
+              )}
+              {doctors.map((doctor) => (
+                <option key={doctor.id} value={doctor.id}>
+                  {doctor.doctorName}{doctor.specialty ? ` · ${doctor.specialty}` : ""}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+
         <FormField
           label="Số điện thoại di động"
           id="patient-phone"
@@ -192,6 +254,13 @@ export function PatientFormDrawer({
             placeholder="0912 345 678"
             className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
           />
+        </FormField>
+
+        <FormField label="Email" id="patient-email" hint={canChangeEmail
+          ? "Kiểm tra đúng địa chỉ với bệnh nhân trước khi lưu. Mã đăng nhập sổ khám sẽ được gửi đến đây."
+          : "Cần quyền quản lý cổng bệnh nhân để thay đổi email nhận mã."}>
+          <input id="patient-email" type="email" disabled={!canChangeEmail} autoComplete="off" maxLength={254} value={email}
+            onChange={(event) => setEmail(event.target.value)} placeholder="benhnhan@gmail.com" className="ui-field w-full" />
         </FormField>
 
         <FormField

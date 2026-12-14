@@ -1,6 +1,7 @@
 ﻿"use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import { PatientRecordForm } from "./PatientRecordForm";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PatientCredentialsForm } from "./PatientCredentialsForm";
@@ -17,6 +18,7 @@ function PortalAuthOptions({ mode }: { mode: PortalAuthMode }) {
   const params = useSearchParams();
   const returnUrl = portalDestination(params.get("returnUrl"));
   const registering = mode === "register";
+  const [byEmail, setByEmail] = useState(false);
   const errorCode = params.get("error") ?? "";
   const error = Object.hasOwn(errors, errorCode) ? errors[errorCode] : "";
 
@@ -25,11 +27,16 @@ function PortalAuthOptions({ mode }: { mode: PortalAuthMode }) {
       title={registering ? "Đăng ký tài khoản" : "Đăng nhập sổ khám"}
       description={registering
         ? "Tạo tài khoản bằng email hoặc tiếp tục với Google. Sau khi đăng ký, bạn tạo hồ sơ tại chi nhánh và có thể đặt lịch ngay."
-        : "Chọn phương thức bạn đã dùng để đăng ký cổng bệnh nhân."}
+        : byEmail ? "Dùng email và mật khẩu đã đăng ký." : "Dùng mã bệnh nhân trên phiếu khám và ngày sinh của bạn."}
       backLabel="Về cổng bệnh nhân">
       <div className="space-y-4">
         {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-        <PatientCredentialsForm key={mode} mode={mode} returnUrl={returnUrl} />
+        {registering || byEmail
+          ? <PatientCredentialsForm key={mode} mode={mode} returnUrl={returnUrl} />
+          : <PatientRecordForm returnUrl={returnUrl} />}
+        {!registering && <button type="button" className="ui-button w-full" onClick={() => setByEmail(!byEmail)}>
+          {byEmail ? "Đăng nhập bằng mã bệnh nhân" : "Đăng nhập bằng email"}
+        </button>}
         <div className="flex items-center gap-3 text-sm text-slate-600">
           <span className="h-px flex-1 bg-slate-200" />
           <span>Hoặc tiếp tục với</span>

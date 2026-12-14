@@ -13,6 +13,9 @@ public sealed class TreatmentPlanDocument : MongoDocument
     [BsonElement("doctorId")]
     public Guid? DoctorId { get; init; }
 
+    [BsonElement("assistantName"), BsonIgnoreIfNull]
+    public string? AssistantName { get; init; }
+
     [BsonElement("name")]
     public string Name { get; init; } = string.Empty;
 

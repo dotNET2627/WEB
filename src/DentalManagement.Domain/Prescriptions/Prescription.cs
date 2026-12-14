@@ -2,16 +2,33 @@ using DentalManagement.Domain.Common;
 
 namespace DentalManagement.Domain.Prescriptions;
 
-public sealed record PrescriptionLine(
-    Guid? InventoryItemId, string Name, string Unit, int Quantity, string Dosage, string? Instructions);
+public sealed record PrescriptionHeader(Guid? RequestedDoctorId, DateOnly Date, DateOnly PrintDate);
 
-public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid doctorId, Guid? appointmentId)
+public sealed record PrescriptionDirections(string? Route, string? PerDay, string? PerDose, string? Duration)
+{
+    public string Format() => string.Join(" · ", new[]
+    {
+        Route?.Trim(),
+        string.IsNullOrWhiteSpace(PerDay) ? null : $"Mỗi ngày {PerDay.Trim()}",
+        string.IsNullOrWhiteSpace(PerDose) ? null : $"Mỗi lần {PerDose.Trim()}",
+        string.IsNullOrWhiteSpace(Duration) ? null : $"Dùng trong {Duration.Trim()}"
+    }.Where(value => !string.IsNullOrWhiteSpace(value)));
+}
+
+public sealed record PrescriptionLine(
+    Guid? InventoryItemId, string Name, string Unit, int Quantity, string Dosage, string? Instructions,
+    PrescriptionDirections? Directions = null);
+
+public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid? doctorId, Guid? appointmentId, Guid? createdBy = null)
     : AuditableEntity(id)
 {
     public Guid ClinicId { get; } = clinicId;
     public Guid PatientId { get; } = patientId;
-    public Guid DoctorId { get; } = doctorId;
+    public Guid? DoctorId { get; private set; } = doctorId;
+    public Guid? CreatedBy { get; } = createdBy;
     public Guid? AppointmentId { get; } = appointmentId;
+    public Guid? TreatmentProgressId { get; private set; }
+    public PrescriptionHeader? Header { get; private set; }
     public string Code => $"RX-{Id:N}".ToUpperInvariant();
     public PrescriptionStatus Status { get; private set; }
     public string Diagnosis { get; private set; } = string.Empty;
@@ -21,7 +38,8 @@ public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid do
     public DateTimeOffset? DispensedAt { get; private set; }
     public Guid? DispensedBy { get; private set; }
 
-    public Result SaveDraft(string diagnosis, string? notes, IReadOnlyCollection<PrescriptionLine> lines)
+    public Result SaveDraft(string diagnosis, string? notes, IReadOnlyCollection<PrescriptionLine> lines,
+        Guid? treatmentProgressId = null, PrescriptionHeader? header = null)
     {
         if (Status != PrescriptionStatus.Draft)
             return InvalidState("Chỉ có thể sửa đơn nháp.");
@@ -31,14 +49,28 @@ public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid do
             return Result.Failure("prescription.invalid", "Nhập chẩn đoán, tên thuốc, số lượng, đơn vị và liều dùng.");
 
         Diagnosis = diagnosis.Trim();
+        TreatmentProgressId = treatmentProgressId;
+        Header = header;
         Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         Lines = lines.ToArray();
         Touch();
         return Result.Success();
     }
 
+    public bool CanEditDraft(Guid? userId, Guid? actingDoctorId) =>
+        Status == PrescriptionStatus.Draft && userId.HasValue &&
+        (DoctorId.HasValue ? DoctorId == actingDoctorId : CreatedBy == userId || actingDoctorId.HasValue);
+
+    public void AcceptDraft(Guid actingDoctorId)
+    {
+        if (Status == PrescriptionStatus.Draft && DoctorId is null)
+            DoctorId = actingDoctorId;
+    }
+
     public Result Issue(DateTimeOffset now)
     {
+        if (!DoctorId.HasValue)
+            return InvalidState("Bác sĩ cần kiểm tra và lưu đơn nháp trước khi phát hành.");
         if (Status == PrescriptionStatus.Issued)
             return Result.Success();
         if (Status != PrescriptionStatus.Draft || Lines.Count == 0)
@@ -79,13 +111,16 @@ public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid do
     }
 
     public static Prescription Restore(
-        Guid id, Guid clinicId, Guid patientId, Guid doctorId, Guid? appointmentId, PrescriptionStatus status,
+        Guid id, Guid clinicId, Guid patientId, Guid? doctorId, Guid? appointmentId, PrescriptionStatus status,
         string diagnosis, string? notes, IReadOnlyList<PrescriptionLine> lines, DateTimeOffset createdAt,
-        DateTimeOffset updatedAt, DateTimeOffset? issuedAt, DateTimeOffset? dispensedAt, Guid? dispensedBy)
+        DateTimeOffset updatedAt, DateTimeOffset? issuedAt, DateTimeOffset? dispensedAt, Guid? dispensedBy,
+        Guid? treatmentProgressId = null, Guid? createdBy = null, PrescriptionHeader? header = null)
     {
-        var prescription = new Prescription(id, clinicId, patientId, doctorId, appointmentId)
+        var prescription = new Prescription(id, clinicId, patientId, doctorId, appointmentId, createdBy)
         {
             Status = status,
+            TreatmentProgressId = treatmentProgressId,
+            Header = header,
             Diagnosis = diagnosis,
             Notes = notes,
             Lines = lines,

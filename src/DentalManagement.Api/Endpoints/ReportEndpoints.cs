@@ -34,6 +34,19 @@ public static class ReportEndpoints
         .WithName("GetFinancialReport")
         .RequireAuthorization(DefaultPermissions.System.ViewReports);
 
+        group.MapGet("/dashboard", async (DateOnly from, DateOnly to, string unit,
+            ICurrentUser current, IClinicDashboard dashboard, HttpContext context, CancellationToken ct) =>
+        {
+            var period = new DashboardPeriod(from, to, unit);
+            if (!period.IsValid)
+                return Results.Problem(statusCode: 400, detail: "Khoảng thời gian không hợp lệ.");
+            if (period.Buckets().Take(367).Count() > 366)
+                return Results.Problem(statusCode: 400, detail: "Tối đa 366 mốc. Hãy chọn khoảng ngắn hơn hoặc đơn vị lớn hơn.");
+
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(await dashboard.GetAsync(current.ClinicId!.Value, period, ct));
+        }).RequireAuthorization(DefaultPermissions.System.ViewReports);
+
         group.MapGet("/overview", async (DateOnly? date, ICurrentUser current, OperationsOverview service, CancellationToken ct) =>
             ToOverview(await service.GetAsync(current.ClinicId!.Value, date, ct)))
             .RequireAuthorization(DefaultPermissions.System.ViewReports);

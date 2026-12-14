@@ -1,5 +1,6 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Abstractions.Services;
+using DentalManagement.Application.Patients;
 using DentalManagement.Infrastructure.Caching;
 using DentalManagement.Infrastructure.Persistence;
 using DentalManagement.Infrastructure.Persistence.Indexes;
@@ -63,6 +64,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRefreshTokenRepository, MongoRefreshTokenRepository>();
 
         services.AddScoped<IPatientRepository, MongoPatientRepository>();
+        services.AddScoped<ITreatmentProgressRepository, MongoTreatmentProgressRepository>();
         services.AddScoped<IPrescriptionRepository, MongoPrescriptionRepository>();
         services.AddScoped<IAuditRepository, MongoAuditRepository>();
         services.AddScoped<IMedicalImageRepository, MongoMedicalImageRepository>();
@@ -93,6 +95,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITransactionRunner, MongoTransactionRunner>();
         services.AddSingleton<ITreatmentPlanPdfGenerator, DentalManagement.Infrastructure.Services.Pdf.QuestPdfTreatmentPlanGenerator>();
         services.AddScoped<IClinicalAnalyticsService, DentalManagement.Infrastructure.Services.Analytics.MongoClinicalAnalyticsService>();
+        services.AddScoped<DentalManagement.Application.Reports.IClinicDashboard, DentalManagement.Infrastructure.Services.Analytics.MongoClinicDashboard>();
 
         // Local disk file storage for medical images (Storage:RootPath, default storage/medical-images).
         services.AddSingleton<IFileStorage>(serviceProvider =>

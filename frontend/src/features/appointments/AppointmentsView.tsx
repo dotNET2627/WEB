@@ -108,7 +108,7 @@ export function AppointmentsView() {
   );
 
   return (
-    <div className="flex flex-col gap-6 sm:p-6">
+    <div className="flex flex-col gap-6">
       {/* Page header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>

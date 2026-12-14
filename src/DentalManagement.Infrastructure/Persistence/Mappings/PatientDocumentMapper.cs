@@ -13,6 +13,7 @@ internal static class PatientDocumentMapper
         PatientCode = patient.PatientCode,
         FullName = patient.FullName,
         PhoneNumber = patient.PhoneNumber,
+        Email = patient.Email,
         PhoneNormalized = MobilePhone.Normalize(patient.PhoneNumber),
         DateOfBirth = patient.DateOfBirth,
         Source = patient.Source,
@@ -24,7 +25,7 @@ internal static class PatientDocumentMapper
                 clinic.ClinicId,
                 clinic.LegacyPatientCode,
                 clinic.FirstVisitAt,
-                clinic.AddedAt))
+                clinic.AddedAt) { PrimaryDoctorId = clinic.PrimaryDoctorId })
             .ToArray(),
         CreatedAt = patient.CreatedAt,
         UpdatedAt = patient.UpdatedAt,
@@ -69,6 +70,7 @@ internal static class PatientDocumentMapper
             document.VerifiedBy);
 
         patient.UpdateContact(document.FullName, document.PhoneNumber, document.DateOfBirth);
+        patient.SetEmail(document.Email);
 
         var clinics = document.Clinics ?? [];
         foreach (var clinic in clinics)
@@ -77,7 +79,8 @@ internal static class PatientDocumentMapper
                 clinic.ClinicId,
                 clinic.LegacyPatientCode,
                 clinic.FirstVisitAt,
-                clinic.AddedAt);
+                clinic.AddedAt,
+                clinic.PrimaryDoctorId);
         }
 
         // Legacy documents have no clinics[] until the backfill runs.

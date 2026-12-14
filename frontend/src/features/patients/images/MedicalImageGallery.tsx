@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { patientService } from "@/services/patient-service";
 import { useToast } from "@/components/ui/toast";
-import type { MedicalImage, MedicalImageType } from "@/types/patient";
+import { IMAGE_TYPES, type MedicalImage, type MedicalImageType } from "@/types/patient";
 import { DicomViewer } from "./DicomViewer";
 import {
   Upload,
@@ -25,12 +25,6 @@ import {
 interface MedicalImageGalleryProps {
   patientId: string;
 }
-
-const IMAGE_TYPES: { type: MedicalImageType; label: string }[] = [
-  { type: "xray", label: "Phim X-quang" },
-  { type: "intraoral", label: "Ảnh trong miệng" },
-  { type: "extraoral", label: "Ảnh ngoài mặt" }
-];
 
 const isDicomFile = (name: string) => /\.(dcm|dicom)$/i.test(name);
 const isDicomType = (type: string) => /^application\/(x-)?dicom$/i.test(type);
@@ -225,7 +219,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
           <div className="flex items-center gap-2">
             <Layers className="w-5 h-5 text-[var(--color-primary)]" />
             <h3 className="text-[18px] font-semibold text-[var(--color-text)]">
-              Thư viện Phim X-quang & Ảnh điều trị
+              Hình ảnh
             </h3>
             <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[var(--text-xs)] font-medium tabular-nums">
               {images.length} ảnh

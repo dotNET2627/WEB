@@ -53,6 +53,20 @@ public sealed class MongoTreatmentPlanRepository : ITreatmentPlanRepository
         }
     }
 
+    public async Task<bool> DeleteWithStepsAsync(Guid clinicId, Guid patientId, Guid planId, CancellationToken cancellationToken)
+    {
+        var session = _sessionAccessor.Current ?? throw new InvalidOperationException("Plan deletion requires a transaction.");
+        var deleted = await _context.TreatmentPlans.DeleteOneAsync(session,
+            p => p.Id == planId && p.PatientId == patientId && p.ClinicId == clinicId,
+            cancellationToken: cancellationToken);
+        if (deleted.DeletedCount == 0) return false;
+
+        await _context.TreatmentSteps.DeleteManyAsync(session,
+            s => s.TreatmentPlanId == planId && s.ClinicId == clinicId,
+            cancellationToken: cancellationToken);
+        return true;
+    }
+
     public async Task ReplaceAsync(TreatmentPlan plan, CancellationToken cancellationToken)
     {
         var doc = TreatmentPlanDocumentMapper.ToDocument(plan);
@@ -60,7 +74,10 @@ public sealed class MongoTreatmentPlanRepository : ITreatmentPlanRepository
 
         if (_sessionAccessor.Current is { } session)
         {
-            await _context.TreatmentPlans.ReplaceOneAsync(session, filter, doc, cancellationToken: cancellationToken);
+            var result = await _context.TreatmentPlans.ReplaceOneAsync(session, filter, doc, cancellationToken: cancellationToken);
+            // Abort a concurrent step creation if the parent was deleted before its transaction started.
+            if (result.MatchedCount == 0)
+                throw new InvalidOperationException("Kế hoạch điều trị không còn tồn tại.");
         }
         else
         {

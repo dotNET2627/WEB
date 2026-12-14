@@ -1,10 +1,10 @@
-import { TreatmentPlansView } from "@/features/treatments/TreatmentPlansView";
+import { WorkListView } from "@/features/treatments/WorkListView";
 
 export const metadata = {
-  title: "Phác đồ điều trị | Dental Care",
-  description: "Khởi tạo và theo dõi phác đồ điều trị dài hạn cho bệnh nhân."
+  title: "Công việc | Dental Care",
+  description: "Theo dõi nội dung từng lần điều trị và việc cần làm trong lần tới."
 };
 
-export default function TreatmentPlansPage() {
-  return <TreatmentPlansView />;
+export default function WorkPage() {
+  return <WorkListView />;
 }

@@ -35,7 +35,7 @@ public sealed class UpdateTreatmentPlanHandler(
             }
 
             plan.UpdateDetails(details.Name, details.EstimatedCost, details.StartDate,
-                details.EndDate, details.DoctorId, details.Notes);
+                details.EndDate, details.DoctorId, details.Notes, details.AssistantName);
             await plans.ReplaceAsync(plan, ct);
             return Result<TreatmentPlanDto>.Success(TreatmentPlanDto.FromDomain(plan));
         }, cancellationToken);

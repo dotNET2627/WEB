@@ -102,8 +102,10 @@ public sealed class MongoServiceRepository : IServiceRepository
 
     public async Task<IReadOnlyList<DentalService>> GetAllActiveAsync(CancellationToken cancellationToken)
     {
-        var documents = await _context.Services
-            .Find(x => x.IsActive)
+        var query = _sessionAccessor.Current is { } session
+            ? _context.Services.Find(session, x => x.IsActive)
+            : _context.Services.Find(x => x.IsActive);
+        var documents = await query
             .SortBy(x => x.CategoryName)
             .ThenBy(x => x.Name)
             .ToListAsync(cancellationToken);

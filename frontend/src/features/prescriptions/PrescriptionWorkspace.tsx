@@ -24,7 +24,7 @@ const statuses: Record<Prescription["status"], { label: string; variant: StatusV
   Dispensed: { label: "Đã cấp phát", variant: "success" }
 };
 
-const actions: Record<PrescriptionAction, { label: string; description: string }> = {
+export const actions: Record<PrescriptionAction, { label: string; description: string }> = {
   issue: { label: "Phát hành đơn", description: "Kiểm tra chẩn đoán, liều dùng và số lượng trước khi phát hành. Đơn đã phát hành được khóa chỉnh sửa." },
   cancel: { label: "Hủy đơn", description: "Đơn sẽ chuyển sang trạng thái đã hủy và vẫn xuất hiện trong hồ sơ bệnh nhân." },
   dispense: { label: "Cấp phát thuốc", description: "Hệ thống sẽ xuất thuốc từ các lô còn hạn theo thứ tự hạn dùng gần nhất và ghi giao dịch vào kho của chi nhánh." }
@@ -80,7 +80,6 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
   const [showFilters, setShowFilters] = useState(false);
   const [patients, setPatients] = useState<PatientListItem[]>([]);
   const [doctors, setDoctors] = useState<{ id: string; label: string }[]>([]);
-  const controllerRef = useState<AbortController>(new AbortController());
 
   // Load patients for filter dropdown
   useEffect(() => {
@@ -99,15 +98,13 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
   // Open the create form pre-filled when arriving from an appointment
   useEffect(() => {
     const patientId = searchParams.get("patientId");
-    if (!patientId || !guidPattern.test(patientId) || !hasPermission("prescriptions.create")) return;
+    if (!patientId || !guidPattern.test(patientId)) return;
     setNewPatientId(patientId);
     setNewAppointmentId(searchParams.get("appointmentId"));
     setForm("new");
-  }, [searchParams, hasPermission]);
+  }, [searchParams]);
 
-  const fetchData = useCallback(async () => {
-    const controller = new AbortController();
-    controllerRef[0] = controller;
+  const fetchData = useCallback(async (controller: AbortController) => {
     setLoading(true);
     setError("");
     try {
@@ -131,12 +128,13 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [page, pageSize, patientFilter, doctorFilter, statusFilter, revision]);
+  }, [page, pageSize, patientFilter, doctorFilter, statusFilter]);
 
   useEffect(() => {
-    fetchData();
-    return () => controllerRef[0].abort();
-  }, [fetchData]);
+    const controller = new AbortController();
+    void fetchData(controller);
+    return () => controller.abort();
+  }, [fetchData, revision]);
 
   const selected = data?.items.find((item) => item.id === selectedId) ?? data?.items[0];
   const canEdit = Boolean(selected?.ownsPrescription && (selected.status === "Draft" || selected.status === "Issued"));
@@ -256,7 +254,7 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
             <button type="button" onClick={reload} disabled={loading} className={buttonClass}>
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </button>
-            {data?.canPrescribe && !form && (
+            {!form && (
               <button
                 type="button"
                 className={primaryClass}
@@ -338,11 +336,11 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
                           {item.patientCode && <div className="text-xs text-slate-500">{item.patientCode}</div>}
                         </td>
                         <td className="px-4 py-3 max-w-xs truncate">{item.diagnosis}</td>
-                        <td className="px-4 py-3 text-slate-600">{item.doctorName || "—"}</td>
+                        <td className="px-4 py-3 text-slate-600">{item.doctorName || item.requestedDoctorName || "—"}</td>
                         <td className="px-4 py-3">
                           <StatusTag variant={statuses[item.status].variant}>{statuses[item.status].label}</StatusTag>
                         </td>
-                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{formatDateTime(item.createdAt)}</td>
+                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{item.header?.date.split("-").reverse().join("/") ?? formatDateTime(item.createdAt)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
                             <button
@@ -434,8 +432,8 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
       {/* Form Drawer/Modal */}
       {form && (
         <PrescriptionForm
-          patientId={form === "new" ? newPatientId : selected?.patientId || ""}
-          appointmentId={form === "new" ? newAppointmentId : selected?.appointmentId || null}
+          patientId={form === "new" ? newPatientId : form.patientId}
+          appointmentId={form === "new" ? newAppointmentId : form.appointmentId}
           draft={form === "new" ? undefined : form}
           onClose={() => { setForm(undefined); setSelectedId(""); }}
           onSaved={(id) => {
@@ -472,7 +470,7 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
   );
 }
 
-function PrescriptionDetail({
+export function PrescriptionDetail({
   prescription,
   patientName,
   patientCode,
@@ -488,7 +486,7 @@ function PrescriptionDetail({
   canEdit: boolean;
   onEdit: () => void;
   onAction: (action: PrescriptionAction) => void;
-  onPrint: () => void;
+  onPrint?: () => void;
   hasPermission: (p: string) => boolean | undefined;
 }) {
   return (
@@ -501,6 +499,8 @@ function PrescriptionDetail({
         <p className="break-all font-mono text-xs">{prescription.code}</p>
         <p>{patientName}{patientCode && ` · ${patientCode}`}</p>
         {prescription.doctorName && <p>Bác sĩ {prescription.doctorName}</p>}
+        {!prescription.doctorName && prescription.requestedDoctorName && <p>Chờ {prescription.requestedDoctorName} duyệt</p>}
+        {prescription.header && <p>Ngày lập {prescription.header.date.split("-").reverse().join("/")} · Ngày in {prescription.header.printDate.split("-").reverse().join("/")}</p>}
         {prescription.issuedAt && <p>Phát hành {formatDateTime(prescription.issuedAt)}</p>}
         {prescription.dispensedAt && <p>Cấp phát {formatDateTime(prescription.dispensedAt)}</p>}
       </div>
@@ -519,11 +519,11 @@ function PrescriptionDetail({
         ))}
       </ol>
       <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+        {prescription.status === "Draft" && (canEdit || prescription.canEditDraft) && (
+          <button type="button" className={buttonClass} onClick={onEdit}>Chỉnh sửa đơn thuốc</button>
+        )}
         {canEdit && prescription.status === "Draft" && (
-          <>
-            <button type="button" className={buttonClass} onClick={onEdit}>Sửa nháp</button>
-            <button type="button" className={primaryClass} onClick={() => onAction("issue")}>{actions.issue.label}</button>
-          </>
+          <button type="button" className={primaryClass} onClick={() => onAction("issue")}>{actions.issue.label}</button>
         )}
         {canEdit && <button type="button" className={buttonClass} onClick={() => onAction("cancel")}>{actions.cancel.label}</button>}
         {prescription.status === "Issued" && !!hasPermission("prescriptions.dispense") && (
@@ -531,7 +531,7 @@ function PrescriptionDetail({
             ? <p className="text-sm text-slate-500 self-center">Cấp phát tại chi nhánh chỉ áp dụng khi toàn bộ thuốc trong đơn thuộc kho.</p>
             : <button type="button" className={primaryClass} onClick={() => onAction("dispense")}>{actions.dispense.label}</button>
         )}
-        {prescription.issuedAt && prescription.status !== "Cancelled" && <button type="button" className={buttonClass} onClick={onPrint}>In đơn</button>}
+        {onPrint && prescription.issuedAt && prescription.status !== "Cancelled" && <button type="button" className={buttonClass} onClick={onPrint}>In đơn</button>}
       </div>
     </article>
   );

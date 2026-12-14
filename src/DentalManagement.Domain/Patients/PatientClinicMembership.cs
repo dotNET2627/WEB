@@ -5,4 +5,5 @@ public sealed record PatientClinicMembership(
     Guid ClinicId,
     string? LegacyPatientCode,
     DateOnly? FirstVisitAt,
-    DateTimeOffset AddedAt);
+    DateTimeOffset AddedAt,
+    Guid? PrimaryDoctorId = null);

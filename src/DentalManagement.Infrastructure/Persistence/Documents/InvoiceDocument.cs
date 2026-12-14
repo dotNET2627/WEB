@@ -47,7 +47,8 @@ public sealed record InvoiceLineDocument(
     int Quantity,
     decimal UnitPrice,
     Guid? ServiceId,
-    string? ToothNumber);
+    string? ToothNumber,
+    [property: BsonIgnoreIfNull] Guid? TreatmentStepId = null);
 
 public sealed record PaymentDocument(
     decimal Amount,
@@ -57,4 +58,5 @@ public sealed record PaymentDocument(
     string? Note = null,
     Guid? Id = null,
     [property: BsonIgnoreIfNull] Guid? RefundedPaymentId = null,
-    [property: BsonIgnoreIfNull] Guid? RefundedBy = null);
+    [property: BsonIgnoreIfNull] Guid? RefundedBy = null,
+    [property: BsonIgnoreIfNull] DentalManagement.Domain.Billing.ReceiptDetail? Receipt = null);

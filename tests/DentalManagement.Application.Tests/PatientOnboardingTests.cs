@@ -363,6 +363,14 @@ public sealed class PatientOnboardingTests
 
         Task<PatientPortalAccessState?> IPatientPortalAccessRepository.GetStateAsync(PatientPortalIdentity identity,
             CancellationToken ct) => throw new NotSupportedException();
+        public Task ApproveEmailAsync(PatientPortalIdentity identity, string emailHash, DateTimeOffset until,
+            CancellationToken ct) => throw new NotSupportedException();
+        public Task<PatientPortalIdentity?> IssueEmailCodeAsync(string emailHash, string inviteHash,
+            DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ReserveLoginCodeAsync(PatientPortalIdentity identity, string? requiredApproval,
+            string codeHash, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> OpenRecordSessionAsync(PatientPortalIdentity identity, string? codeHash, string sessionHash,
+            DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct) => throw new NotSupportedException();
         public Task IssueAsync(PatientPortalIdentity identity, string hash, DateTimeOffset expiresAt,
             CancellationToken ct) => throw new NotSupportedException();
         public Task RevokeAsync(PatientPortalIdentity identity, CancellationToken ct) => throw new NotSupportedException();

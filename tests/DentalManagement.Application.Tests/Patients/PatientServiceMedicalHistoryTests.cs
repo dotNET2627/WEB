@@ -20,7 +20,7 @@ public class PatientServiceMedicalHistoryTests
             new CreatePatientValidator(),
             new AddMedicalHistoryValidator(),
             new StubPatientCodeGenerator(),
-            new StubClock(DateTimeOffset.UtcNow));
+            new StubClock(DateTimeOffset.UtcNow), _repository);
     }
 
     private Patient AddPatient()

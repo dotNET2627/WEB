@@ -51,10 +51,10 @@ public sealed class PatientCredentials(IPatientCredentialRepository credentials,
     private static Result<PortalSession> InvalidLogin() =>
         Result<PortalSession>.Failure("account.invalid_login", "Email hoặc mật khẩu chưa đúng.");
 
-    private static string EmailHash(string email) =>
+    internal static string EmailHash(string email) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("email:" + email)));
 
-    private static string? NormalizeEmail(string? email)
+    internal static string? NormalizeEmail(string? email)
     {
         var value = email?.Trim();
         return value is { Length: > 0 and <= 254 } && MailAddress.TryCreate(value, out var address) &&

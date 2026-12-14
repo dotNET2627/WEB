@@ -2,6 +2,9 @@ import { apiClient } from "@/lib/api-client";
 import type { PagedResponse } from "@/types/api";
 import type {
   CreatePatientRequest,
+  TreatmentProgressEntry,
+  TreatmentProgressInput,
+  TreatmentWorkRow,
   MedicalHistoryItem,
   MedicalImage,
   PatientDetail,
@@ -10,7 +13,23 @@ import type {
   UpdatePatientRequest
 } from "@/types/patient";
 
+const progressUrl = (patientId: string, entry?: TreatmentProgressEntry) =>
+  `/api/v1/patients/${patientId}/treatment-progress` + (entry ? `/${entry.id}?version=${entry.version}` : "");
+
 export const patientService = {
+  getWork: (params: URLSearchParams, signal: AbortSignal) =>
+    apiClient.get<PagedResponse<TreatmentWorkRow>>(`/api/v1/patients/treatment-progress?${params}`, { signal, cache: "no-store" }),
+
+  getTreatmentProgress: (patientId: string) =>
+    apiClient.get<TreatmentProgressEntry[]>(progressUrl(patientId)),
+
+  saveTreatmentProgress: (patientId: string, data: TreatmentProgressInput, entry?: TreatmentProgressEntry) =>
+    entry ? apiClient.put<TreatmentProgressEntry, TreatmentProgressInput>(progressUrl(patientId, entry), data)
+      : apiClient.post<TreatmentProgressEntry, TreatmentProgressInput>(progressUrl(patientId), data),
+
+  deleteTreatmentProgress: (patientId: string, entry: TreatmentProgressEntry) =>
+    apiClient.delete<void>(progressUrl(patientId, entry)),
+
   getPatients: async (params?: { page?: number; pageSize?: number; search?: string }) => {
     const query = new URLSearchParams({
       page: String(params?.page ?? 1),

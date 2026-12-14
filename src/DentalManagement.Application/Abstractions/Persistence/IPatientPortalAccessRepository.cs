@@ -8,12 +8,19 @@ public sealed record PatientPortalLinkedAccount(PatientIdentityProvider Provider
 
 public sealed record PatientPortalAccessState(DateTimeOffset? InviteExpiresAt, DateTimeOffset? SessionExpiresAt,
     bool GoogleLinked = false, bool OtpLinked = false, bool MicrosoftLinked = false, bool EmailLinked = false,
-    IReadOnlyList<PatientPortalLinkedAccount>? Accounts = null);
+    IReadOnlyList<PatientPortalLinkedAccount>? Accounts = null, DateTimeOffset? EmailApprovalUntil = null);
 
 public interface IPatientPortalAccessRepository
 {
     Task<PatientPortalAccessState?> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct);
+    Task<bool> ReserveLoginCodeAsync(PatientPortalIdentity identity, string? requiredApproval, string codeHash,
+        DateTimeOffset now, CancellationToken ct);
+    Task<bool> OpenRecordSessionAsync(PatientPortalIdentity identity, string? codeHash, string sessionHash,
+        DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct);
     Task IssueAsync(PatientPortalIdentity identity, string inviteHash, DateTimeOffset expiresAt, CancellationToken ct);
+    Task ApproveEmailAsync(PatientPortalIdentity identity, string emailHash, DateTimeOffset until, CancellationToken ct);
+    Task<PatientPortalIdentity?> IssueEmailCodeAsync(string emailHash, string inviteHash, DateTimeOffset now,
+        DateTimeOffset expiresAt, CancellationToken ct);
     Task RevokeAsync(PatientPortalIdentity identity, CancellationToken ct);
     Task<PatientPortalIdentity?> RedeemAsync(string inviteHash, DateTimeOffset now, string sessionHash,
         DateTimeOffset sessionExpiresAt, DateTimeOffset? googleLinkUntil, DateTimeOffset? otpLinkUntil, CancellationToken ct);

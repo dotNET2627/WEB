@@ -17,6 +17,7 @@ using DentalManagement.Application.Identity.Queries.GetCurrentUser;
 using DentalManagement.Application.Patients;
 using DentalManagement.Application.Treatments.ChangeTreatmentStepStatus;
 using DentalManagement.Application.Treatments.UpdateTreatmentPlan;
+using DentalManagement.Application.Treatments.DeleteTreatmentPlan;
 using DentalManagement.Application.Treatments.Common;
 using DentalManagement.Application.Treatments.CreateTreatmentStep;
 using DentalManagement.Application.Treatments.DeleteTreatmentStep;
@@ -44,12 +45,15 @@ public static class ServiceCollectionExtensions
 
         // Feature Handlers
         services.AddScoped<PatientService>();
+        services.AddScoped<TreatmentProgressService>();
+        services.AddScoped<IPatientDoctorDirectory, PatientDoctorDirectory>();
         services.AddScoped<DentalManagement.Application.Prescriptions.PrescriptionService>();
         services.AddScoped<DentalManagement.Application.Administration.StaffAdministration>();
         services.AddScoped<DentalManagement.Application.Administration.AuditReview>();
         services.AddScoped<DentalManagement.Application.Invoices.VietQr.TransferReconciliation>();
         services.AddScoped<DentalManagement.Application.Reports.OperationsOverview>();
         services.AddScoped<DentalManagement.Application.Invoices.Refunds.RecordRefundService>();
+        services.AddScoped<DentalManagement.Application.Invoices.PatientFinance>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PatientPortalAccess>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PortalProfileResolver>();
         services.AddScoped<DentalManagement.Application.PatientPortal.PatientOnboarding>();
@@ -125,6 +129,7 @@ public static class ServiceCollectionExtensions
         // Treatment Plans Handlers
         services.AddScoped<ICommandHandler<DentalManagement.Application.Treatments.CreateTreatmentPlan.CreateTreatmentPlanCommand, Result<Guid>>, DentalManagement.Application.Treatments.CreateTreatmentPlan.CreateTreatmentPlanHandler>();
         services.AddScoped<ICommandHandler<UpdateTreatmentPlanCommand, Result<TreatmentPlanDto>>, UpdateTreatmentPlanHandler>();
+        services.AddScoped<ICommandHandler<DeleteTreatmentPlanCommand, Result>, DeleteTreatmentPlanHandler>();
         services.AddScoped<ICommandHandler<ChangeTreatmentPlanStatusCommand, Result<TreatmentPlanDto>>, UpdateTreatmentPlanHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Treatments.GetTreatmentPlansByPatient.GetTreatmentPlansByPatientQuery, Result<IReadOnlyList<DentalManagement.Application.Treatments.Common.TreatmentPlanDto>>>, DentalManagement.Application.Treatments.GetTreatmentPlansByPatient.GetTreatmentPlansByPatientHandler>();
         services.AddScoped<ICommandHandler<CreateTreatmentStepCommand, Result<Guid>>, CreateTreatmentStepHandler>();

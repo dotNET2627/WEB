@@ -13,7 +13,34 @@ public sealed class PatientServiceCreateTests
 
     private static PatientService CreateService(FakePatientRepository repository) =>
         new(repository, new CreatePatientValidator(), new AddMedicalHistoryValidator(),
-            new StubPatientCodeGenerator(), new StubClock(DateTimeOffset.UtcNow));
+            new StubPatientCodeGenerator(), new StubClock(DateTimeOffset.UtcNow), repository);
+
+    [Fact]
+    public async Task PrimaryDoctor_IsClinicScoped_AndOnlyChangesOnExplicitRequest()
+    {
+        var repository = new FakePatientRepository();
+        var service = CreateService(repository);
+        var doctor = Guid.NewGuid();
+        repository.DoctorNames[(ClinicA, doctor)] = "Nguyễn Minh";
+        var create = new CreatePatientCommand(ClinicA, "Nguyễn Văn A", null, "0901234567", Dob, PrimaryDoctorId: doctor);
+        var id = (await service.CreateAsync(create, default)).Value;
+        await service.CreateAsync(create with { ClinicId = ClinicB, PrimaryDoctorId = null }, default);
+        var edit = new UpdatePatientCommand(ClinicA, id, create.FullName, create.PhoneNumber, Dob);
+        Assert.True((await service.UpdateAsync(edit, default)).IsSuccess);
+        var page = await service.GetPageAsync(new GetPatientsQuery(ClinicA), default);
+        Assert.Equal("Nguyễn Minh", Assert.Single(page.Items).PrimaryDoctorName);
+        var otherBranch = await service.GetByIdAsync(new GetPatientQuery(ClinicB, id), default);
+        Assert.NotNull(otherBranch.Value);
+        Assert.Null(otherBranch.Value.PrimaryDoctorId);
+        Assert.True((await service.UpdateAsync(edit with { ClinicId = ClinicB, PrimaryDoctorId = doctor }, default)).IsFailure);
+        var cleared = await service.UpdateAsync(edit with { ClearPrimaryDoctor = true }, default);
+        Assert.NotNull(cleared.Value);
+        Assert.Null(cleared.Value.PrimaryDoctorId);
+        Assert.Null(cleared.Value.PrimaryDoctorName);
+        var restored = await service.UpdateAsync(edit with { PrimaryDoctorId = doctor }, default);
+        Assert.NotNull(restored.Value);
+        Assert.Equal(doctor, restored.Value.PrimaryDoctorId);
+    }
 
     [Fact]
     public async Task Create_SameClinic_IsIdempotent()

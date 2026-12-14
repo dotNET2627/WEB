@@ -1,3 +1,4 @@
+using DentalManagement.Domain.Prescriptions;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace DentalManagement.Infrastructure.Persistence.Documents;
@@ -11,10 +12,19 @@ public sealed class PrescriptionDocument : MongoDocument
     public Guid PatientId { get; init; }
 
     [BsonElement("doctorId")]
-    public Guid DoctorId { get; init; }
+    public Guid? DoctorId { get; init; }
+
+    [BsonElement("createdBy"), BsonIgnoreIfNull]
+    public Guid? CreatedBy { get; init; }
 
     [BsonElement("appointmentId")]
     public Guid? AppointmentId { get; init; }
+
+    [BsonElement("treatmentProgressId"), BsonIgnoreIfNull]
+    public Guid? TreatmentProgressId { get; init; }
+
+    [BsonElement("header"), BsonIgnoreIfNull]
+    public PrescriptionHeader? Header { get; init; }
 
     [BsonElement("status")]
     public string Status { get; init; } = string.Empty;
@@ -44,4 +54,5 @@ public sealed record PrescriptionLineDocument(
     [property: BsonElement("unit")] string Unit,
     [property: BsonElement("quantity")] int Quantity,
     [property: BsonElement("dosage")] string Dosage,
-    [property: BsonElement("instructions")] string? Instructions);
+    [property: BsonElement("instructions")] string? Instructions,
+    [property: BsonElement("directions"), BsonIgnoreIfNull] PrescriptionDirections? Directions = null);

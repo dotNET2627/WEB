@@ -23,6 +23,9 @@ export const treatmentPlanService = {
       `/api/v1/patients/${patientId}/treatment-plans/${planId}`, payload
     ),
 
+  remove: (patientId: string, planId: string) =>
+    apiClient.delete<void>(`/api/v1/patients/${patientId}/treatment-plans/${planId}`),
+
   changeStatus: (patientId: string, planId: string, status: TreatmentPlanStatus) =>
     apiClient.patch<TreatmentPlan, { status: TreatmentPlanStatus }>(
       `/api/v1/patients/${patientId}/treatment-plans/${planId}/status`, { status }

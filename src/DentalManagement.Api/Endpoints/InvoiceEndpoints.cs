@@ -3,6 +3,7 @@ using DentalManagement.Application.Abstractions.Services;
 using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Invoices.CancelInvoice;
+using DentalManagement.Application.Invoices;
 using DentalManagement.Application.Invoices.CreateInvoice;
 using DentalManagement.Application.Invoices.GetInvoice;
 using DentalManagement.Application.Invoices.ListInvoices;
@@ -19,6 +20,43 @@ public static class InvoiceEndpoints
     {
         var group = endpoints.MapGroup("/api/v1/invoices").WithTags("Invoices");
         group.RequireClinic();
+
+        var finance = group.MapGroup("/patient/{patientId:guid}/finance")
+            .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Invoices.Read);
+        finance.MapGet("/", async (Guid patientId, ICurrentUser user, PatientFinance service, CancellationToken ct) =>
+        {
+            var view = await service.Read(user.ClinicId!.Value, patientId, ct);
+            return view == null ? Results.NotFound() : Results.Ok(view);
+        });
+        finance.MapPost("/receipts", async (Guid patientId, CollectReceipt request, ICurrentUser user,
+            PatientFinance service, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } actor) return Results.Unauthorized();
+            var result = await service.Collect(user.ClinicId!.Value, patientId, actor,
+                user.HasPermission(DefaultPermissions.Invoices.Create), request, ct);
+            return result.IsSuccess ? Results.Ok(new { id = request.RequestId }) : MapError(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Invoices.Pay);
+        finance.MapPut("/receipts/{receiptId:guid}", async (Guid patientId, Guid receiptId, string version,
+            EditReceipt request, ICurrentUser user, PatientFinance service, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } actor) return Results.Unauthorized();
+            var result = await service.ChangeReceipt(user.ClinicId!.Value, patientId, actor, receiptId, version, request, ct,
+                user.HasPermission(DefaultPermissions.Invoices.Create));
+            return result.IsSuccess ? Results.NoContent() : MapError(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Invoices.Pay, DefaultPermissions.Invoices.Refund);
+        finance.MapDelete("/receipts/{receiptId:guid}", async (Guid patientId, Guid receiptId, string version,
+            ICurrentUser user, PatientFinance service, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } actor) return Results.Unauthorized();
+            var result = await service.ChangeReceipt(user.ClinicId!.Value, patientId, actor, receiptId, version, null, ct);
+            return result.IsSuccess ? Results.NoContent() : MapError(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Invoices.Pay, DefaultPermissions.Invoices.Refund);
+        finance.MapGet("/receipts/{receiptId:guid}/image", async (Guid patientId, Guid receiptId, ICurrentUser user,
+            PatientFinance service, CancellationToken ct) =>
+        {
+            var image = await service.Image(user.ClinicId!.Value, patientId, receiptId, ct);
+            return image == null ? Results.NotFound() : Results.Stream(image, "image/jpeg");
+        });
 
         // POST / — tạo hóa đơn
         group.MapPost("/", async (
@@ -141,6 +179,7 @@ public static class InvoiceEndpoints
 
     private static IResult MapError(Error error) => error.Code switch
     {
+        "invoice.stale" or "invoice.locked" => Results.Problem(statusCode: 409, title: error.Code, detail: error.Message),
         "invoice.not_found"   => Results.Problem(statusCode: 404, title: "Không tìm thấy", detail: error.Message),
         "invoice.payment_not_found" => Results.Problem(statusCode: 404, title: error.Code, detail: error.Message),
         "invoice.refund_request_conflict" or "invoice.refund_exceeds_payment" or "invoice.refund_reference_conflict" =>

@@ -51,6 +51,7 @@ public sealed class MongoPatientRepository(
             filter &= builder.Regex(x => x.FullName, pattern) |
                       builder.Regex(x => x.PatientCode, pattern) |
                       builder.Regex(x => x.PhoneNumber, pattern) |
+                      builder.Regex(x => x.Email, pattern) |
                       builder.Regex("clinics.legacyPatientCode", pattern);
         }
         var page = paging.NormalizedPage;
@@ -80,6 +81,21 @@ public sealed class MongoPatientRepository(
     public Task<bool> PatientCodeExistsAsync(string patientCode, CancellationToken cancellationToken) =>
         context.Patients.Find(x => x.PatientCode == patientCode.Trim())
             .AnyAsync(cancellationToken);
+
+    public async Task<bool> SetMissingEmailAsync(Guid id, string email, CancellationToken ct)
+    {
+        var session = sessionAccessor.Current ?? throw new InvalidOperationException("Email confirmation requires a transaction.");
+        var result = await context.Patients.UpdateOneAsync(session, ById(id) & Builders<PatientDocument>.Filter.Eq(d => d.Email, null),
+            Builders<PatientDocument>.Update.Set(d => d.Email, email).Set(d => d.UpdatedAt, DateTimeOffset.UtcNow), cancellationToken: ct);
+        return result.ModifiedCount == 1;
+    }
+
+    public async Task<Patient?> FindByCodeAsync(string code, CancellationToken ct)
+    {
+        var matches = await context.Patients.Find(p => p.PatientCode == code && !p.IsDeleted)
+            .Limit(2).ToListAsync(ct);
+        return matches.Count == 1 ? PatientDocumentMapper.ToDomain(matches[0]) : null;
+    }
 
     public async Task<Patient?> FindByPhoneAndDateOfBirthAsync(
         string phoneNumber, DateOnly dateOfBirth, CancellationToken cancellationToken)
@@ -111,12 +127,12 @@ public sealed class MongoPatientRepository(
         }
     }
 
-    public Task<bool> UpdateProfileAsync(Patient patient, CancellationToken cancellationToken) =>
+    public Task<bool> UpdateProfileAsync(Patient patient, CancellationToken cancellationToken, Guid? assignmentClinicId = null) =>
         sessionAccessor.Current is { } session
-            ? UpdateProfileAsync(session, patient, cancellationToken)
-            : transactions.ExecuteAsync(ct => UpdateProfileAsync(sessionAccessor.Current!, patient, ct), cancellationToken);
+            ? UpdateProfileAsync(session, patient, assignmentClinicId, cancellationToken)
+            : transactions.ExecuteAsync(ct => UpdateProfileAsync(sessionAccessor.Current!, patient, assignmentClinicId, ct), cancellationToken);
 
-    private async Task<bool> UpdateProfileAsync(IClientSessionHandle session, Patient patient, CancellationToken cancellationToken)
+    private async Task<bool> UpdateProfileAsync(IClientSessionHandle session, Patient patient, Guid? assignmentClinicId, CancellationToken cancellationToken)
     {
         // Update only profile fields, preserving medical history, createdAt and deletion state.
         var filter = ById(patient.Id);
@@ -124,13 +140,29 @@ public sealed class MongoPatientRepository(
             .Set(x => x.FullName, patient.FullName)
             .Set(x => x.PatientCode, patient.PatientCode)
             .Set(x => x.PhoneNumber, patient.PhoneNumber)
+            .Set(x => x.Email, patient.Email)
             .Set(x => x.PhoneNormalized, MobilePhone.Normalize(patient.PhoneNumber))
             .Set(x => x.DateOfBirth, patient.DateOfBirth)
             .Set(x => x.UpdatedAt, patient.UpdatedAt);
+        if (assignmentClinicId is { } branchId)
+        {
+            var doctorId = patient.Clinics.Single(c => c.ClinicId == branchId).PrimaryDoctorId;
+            filter &= Active(branchId);
+            update = update.Set("clinics.$.primaryDoctorId", doctorId);
+        }
         try
         {
             var previous = await context.Patients.FindOneAndUpdateAsync(session, filter, update, cancellationToken: cancellationToken);
             if (previous is null) return false;
+            if (previous.Email != patient.Email || previous.DateOfBirth != patient.DateOfBirth)
+            {
+                // Pending codes and direct portal sessions belong to the previous contact data.
+                await context.PatientPortalAccess.UpdateOneAsync(session, p => p.PatientId == patient.Id,
+                    Builders<PatientPortalAccessDocument>.Update.Unset(p => p.LoginCodeHash).Unset(p => p.LoginCodeSentAt)
+                        .Unset(p => p.SessionHash).Unset(p => p.SessionExpiresAt)
+                        .Unset(p => p.ApprovedEmailHash).Unset(p => p.EmailApprovalUntil)
+                        .Unset(p => p.InviteHash).Unset(p => p.InviteExpiresAt), cancellationToken: cancellationToken);
+            }
             if (MobilePhone.Normalize(previous.PhoneNumber) != MobilePhone.Normalize(patient.PhoneNumber))
             {
                 var clinicIds = previous.Clinics?.Select(clinic => clinic.ClinicId).ToList() ?? [];
@@ -333,7 +365,7 @@ public sealed class MongoPatientRepository(
                 membership.ClinicId,
                 membership.LegacyPatientCode,
                 membership.FirstVisitAt,
-                membership.AddedAt))
+                membership.AddedAt) { PrimaryDoctorId = membership.PrimaryDoctorId })
             .Set(x => x.UpdatedAt, membership.AddedAt);
 
         var result = sessionAccessor.Current is { } session

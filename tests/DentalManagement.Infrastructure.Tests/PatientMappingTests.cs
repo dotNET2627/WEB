@@ -17,6 +17,8 @@ public sealed class PatientMappingTests
         patient.UpdateContact("Nguyễn Văn A", "0901234567", new DateOnly(1990, 1, 1));
         patient.AddClinic(clinicA, "BN001", new DateOnly(2025, 1, 1), DateTimeOffset.UtcNow);
         patient.AddClinic(clinicB, null, null, DateTimeOffset.UtcNow);
+        var primaryDoctor = Guid.NewGuid();
+        patient.SetPrimaryDoctor(clinicA, primaryDoctor);
 
         var document = PatientDocumentMapper.ToDocument(patient);
         var restored = PatientDocumentMapper.ToDomain(document);
@@ -27,6 +29,8 @@ public sealed class PatientMappingTests
         Assert.Equal(2, restored.Clinics.Count);
         Assert.True(restored.HasClinic(clinicA));
         Assert.True(restored.HasClinic(clinicB));
+        Assert.Equal(primaryDoctor, restored.Clinics.Single(c => c.ClinicId == clinicA).PrimaryDoctorId);
+        Assert.Null(restored.Clinics.Single(c => c.ClinicId == clinicB).PrimaryDoctorId);
     }
 
     [Fact]

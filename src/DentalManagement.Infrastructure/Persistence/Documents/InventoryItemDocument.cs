@@ -1,3 +1,4 @@
+using DentalManagement.Domain.Inventory;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace DentalManagement.Infrastructure.Persistence.Documents;
@@ -24,6 +25,9 @@ public sealed class InventoryItemDocument : MongoDocument
 
     [BsonElement("description")]
     public string? Description { get; init; }
+
+    [BsonElement("medicine"), BsonIgnoreIfNull]
+    public MedicineDetails? Medicine { get; init; }
 
     [BsonElement("isActive")]
     public bool IsActive { get; init; }

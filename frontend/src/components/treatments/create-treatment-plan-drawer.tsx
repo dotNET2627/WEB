@@ -15,6 +15,8 @@ interface CreateTreatmentPlanDrawerProps {
   patientId: string;
   patientName?: string;
   doctors?: Doctor[];
+  defaultDoctorId?: string | null;
+  patientView?: boolean;
   plan?: TreatmentPlan;
   onSuccess: () => void;
 }
@@ -25,6 +27,8 @@ export function CreateTreatmentPlanDrawer({
   patientId,
   patientName,
   doctors = [],
+  defaultDoctorId,
+  patientView = false,
   plan,
   onSuccess
 }: CreateTreatmentPlanDrawerProps) {
@@ -35,7 +39,8 @@ export function CreateTreatmentPlanDrawer({
     estimatedCost: plan ? String(plan.estimatedCost) : "",
     startDate: plan ? clinicDate(new Date(plan.startDate)) : clinicDate(),
     endDate: plan?.endDate ? clinicDate(new Date(plan.endDate)) : "",
-    doctorId: plan?.doctorId ?? "",
+    doctorId: (plan ? plan.doctorId : defaultDoctorId) ?? "",
+    assistantName: plan?.assistantName ?? "",
     notes: plan?.notes ?? ""
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -43,10 +48,10 @@ export function CreateTreatmentPlanDrawer({
   const validate = () => {
     const errs: Record<string, string> = {};
     if (!formData.name.trim()) {
-      errs.name = "Vui lòng nhập tên phác đồ điều trị.";
+      errs.name = "Vui lòng nhập tên kế hoạch điều trị.";
     }
     const cost = Number(formData.estimatedCost);
-    if (isNaN(cost) || cost < 0) {
+    if (!patientView && (isNaN(cost) || cost < 0)) {
       errs.estimatedCost = "Chi phí dự kiến phải là số lớn hơn hoặc bằng 0.";
     }
     if (!formData.startDate) {
@@ -67,16 +72,17 @@ export function CreateTreatmentPlanDrawer({
     try {
       const payload: CreateTreatmentPlanRequest = {
         name: formData.name.trim(),
-        estimatedCost: Number(formData.estimatedCost) || 0,
+        estimatedCost: patientView ? (plan?.estimatedCost ?? 0) : Number(formData.estimatedCost) || 0,
         startDate: `${formData.startDate}T00:00:00+07:00`,
         endDate: formData.endDate ? `${formData.endDate}T00:00:00+07:00` : null,
         doctorId: formData.doctorId ? formData.doctorId : null,
-        notes: formData.notes.trim() || null
+        assistantName: formData.assistantName.trim(),
+        notes: patientView ? (plan?.notes ?? null) : formData.notes.trim() || null
       };
 
       if (plan) await treatmentPlanService.update(patientId, plan.id, payload);
       else await treatmentPlanService.create(patientId, payload);
-      showToast(plan ? "Đã lưu phác đồ điều trị." : "Đã tạo phác đồ điều trị.", "success");
+      showToast(plan ? "Đã lưu kế hoạch điều trị." : "Đã tạo kế hoạch điều trị.", "success");
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -91,12 +97,13 @@ export function CreateTreatmentPlanDrawer({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title={plan ? "Sửa phác đồ điều trị" : "Tạo phác đồ điều trị"}
+      title={patientView ? (plan ? "Sửa kế hoạch điều trị" : "Thêm kế hoạch điều trị") : (plan ? "Sửa phác đồ điều trị" : "Tạo phác đồ điều trị")}
       description={patientName}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-4">
-        <FormField label="Tên phác đồ điều trị" required error={errors.name}>
+        <FormField id="plan-name" label={patientView ? "Tên kế hoạch điều trị" : "Tên phác đồ điều trị"} required error={errors.name}>
           <input
+            id="plan-name" maxLength={200}
             type="text"
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
             placeholder="VD: Niềng răng mắc cài kim loại, Trồng răng Implant..."
@@ -105,13 +112,17 @@ export function CreateTreatmentPlanDrawer({
           />
         </FormField>
 
-        <FormField label="Bác sĩ phụ trách" hint="Tùy chọn">
+        <FormField id="plan-doctor" label="Bác sĩ điều trị" hint="Tùy chọn">
           <select
+            id="plan-doctor"
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
             value={formData.doctorId}
             onChange={(e) => setFormData({ ...formData, doctorId: e.target.value })}
           >
             <option value="">-- Chọn bác sĩ phụ trách --</option>
+            {plan?.doctorId && !doctors.some(d => d.id === plan.doctorId) && (
+              <option value={plan.doctorId}>{plan.doctorName || "Bác sĩ đã chỉ định"}</option>
+            )}
             {doctors.map((doc) => (
               <option key={doc.id} value={doc.id}>
                 {doc.doctorName || doc.email || "Bác sĩ"} ({doc.specialty || "Nha sĩ"})
@@ -120,17 +131,26 @@ export function CreateTreatmentPlanDrawer({
           </select>
         </FormField>
 
-        <FormField label="Chi phí dự kiến (VNĐ)" required error={errors.estimatedCost}>
-          <input
-            type="number"
-            min="0"
-            step="10000"
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            placeholder="VD: 25000000"
-            value={formData.estimatedCost}
-            onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
-          />
+        <FormField id="plan-assistant" label="Phụ tá" hint="Tùy chọn">
+          <input id="plan-assistant" type="text" maxLength={120} className="ui-field w-full"
+            placeholder="Nhập họ và tên phụ tá" value={formData.assistantName}
+            onChange={e => setFormData({ ...formData, assistantName: e.target.value })} />
         </FormField>
+
+        {!patientView && (
+          <FormField id="plan-cost" label="Chi phí dự kiến (VNĐ)" required error={errors.estimatedCost}>
+            <input
+              id="plan-cost"
+              type="number"
+              min="0"
+              step="10000"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder="VD: 25000000"
+              value={formData.estimatedCost}
+              onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
+            />
+          </FormField>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label="Ngày bắt đầu" required error={errors.startDate}>
@@ -152,15 +172,17 @@ export function CreateTreatmentPlanDrawer({
           </FormField>
         </div>
 
-        <FormField label="Ghi chú & Lộ trình tổng quan" hint="Tùy chọn">
-          <textarea
-            rows={4}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            placeholder="Mô tả mục tiêu điều trị, tình trạng ban đầu, ghi chú lưu ý..."
-            value={formData.notes}
-            onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-          />
-        </FormField>
+        {!patientView && (
+          <FormField label="Ghi chú & Lộ trình tổng quan" hint="Tùy chọn">
+            <textarea
+              rows={4}
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              placeholder="Mô tả mục tiêu điều trị, tình trạng ban đầu, ghi chú lưu ý..."
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+            />
+          </FormField>
+        )}
 
         <div className="mt-4 flex justify-end gap-3 border-t border-[var(--border)] pt-4">
           <button
@@ -176,7 +198,7 @@ export function CreateTreatmentPlanDrawer({
             disabled={submitting}
             className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
           >
-            {submitting ? "Đang lưu…" : plan ? "Lưu thay đổi" : "Tạo phác đồ"}
+            {submitting ? "Đang lưu…" : plan ? "Lưu thay đổi" : patientView ? "Thêm kế hoạch" : "Tạo phác đồ"}
           </button>
         </div>
       </form>

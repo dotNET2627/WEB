@@ -7,6 +7,8 @@ export interface TreatmentPlan {
   patientId: string;
   clinicId: string;
   doctorId?: string | null;
+  doctorName?: string | null;
+  assistantName?: string | null;
   name: string;
   estimatedCost: number;
   startDate: string;
@@ -51,6 +53,7 @@ export interface SignTreatmentPlanRequest {
 
 export interface CreateTreatmentPlanRequest {
   name: string;
+  assistantName?: string;
   estimatedCost: number;
   startDate: string;
   endDate?: string | null;

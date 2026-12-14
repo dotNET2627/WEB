@@ -11,6 +11,7 @@ internal static class TreatmentPlanDocumentMapper
         PatientId = plan.PatientId,
         ClinicId = plan.ClinicId,
         DoctorId = plan.DoctorId,
+        AssistantName = plan.AssistantName,
         Name = plan.Name,
         EstimatedCost = plan.EstimatedCost,
         StartDate = plan.StartDate,
@@ -59,6 +60,7 @@ internal static class TreatmentPlanDocumentMapper
             doc.PatientSignedAt,
             doc.DoctorSignatureBase64,
             doc.DoctorSignedAt,
-            doc.ConsentNotes);
+            doc.ConsentNotes,
+            doc.AssistantName);
     }
 }

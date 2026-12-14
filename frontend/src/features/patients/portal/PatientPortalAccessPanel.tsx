@@ -6,20 +6,21 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiClient } from "@/lib/api-client";
 import { dateTime } from "@/features/portal/portal-types";
 
-type AccessState = { inviteExpiresAt: string | null; sessionExpiresAt: string | null; emailLinked: boolean; googleLinked: boolean; otpLinked: boolean };
+type AccessState = { inviteExpiresAt: string | null; emailApprovalUntil?: string | null; sessionExpiresAt: string | null; emailLinked: boolean; googleLinked: boolean; otpLinked: boolean };
 type Invitation = { code: string; expiresAt: string };
 
 const empty: AccessState = { inviteExpiresAt: null, sessionExpiresAt: null, emailLinked: false, googleLinked: false, otpLinked: false };
 const action = "inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--color-border)] px-4 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50";
 
-export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
+export function PatientPortalAccessPanel({ patientId, initialEmail }: { patientId: string; initialEmail?: string | null }) {
   const endpoint = `/api/v1/patients/${patientId}/portal-access`;
   const [access, setAccess] = useState<AccessState>();
   const [invite, setInvite] = useState<Invitation>();
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [confirm, setConfirm] = useState<"issue" | "revoke" | null>(null);
+  const [confirm, setConfirm] = useState<"issue" | "email" | "revoke" | null>(null);
+  const [email, setEmail] = useState(initialEmail ?? "");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -44,7 +45,14 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
         const next = await apiClient.post<Invitation, never>(endpoint + "/invite");
         setInvite(next);
         setLink(`${window.location.origin}/portal/activate#code=${encodeURIComponent(next.code)}`);
-        setAccess((current) => current ? { ...current, inviteExpiresAt: next.expiresAt } : { ...empty, inviteExpiresAt: next.expiresAt });
+        setAccess((current) => ({ ...(current ?? empty), inviteExpiresAt: next.expiresAt, emailApprovalUntil: null }));
+      } else if (confirm === "email") {
+        await apiClient.post<void, { email: string }>(endpoint + "/email", { email: email.trim() });
+        setEmail("");
+        setInvite(undefined);
+        setLink("");
+        setNotice("Đã xác nhận email. Trong 24 giờ tới, bệnh nhân có thể bấm Lấy mã tại Sổ khám.");
+        setAttempt((count) => count + 1);
       } else if (confirm === "revoke") {
         await apiClient.delete(endpoint);
         setInvite(undefined);
@@ -61,6 +69,7 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
   };
 
   const issuance = confirm === "issue";
+  const approving = confirm === "email";
 
   return (
     <section className="space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-5 sm:p-6">
@@ -93,9 +102,24 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
               <dd className="mt-1 text-slate-700">{access.otpLinked ? "Đã liên kết" : "Chưa liên kết"}</dd>
             </div>
           </dl>
+          <form className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm" onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy) setConfirm("email");
+          }}>
+            <label htmlFor="approved-email" className="block font-semibold">Email nhận mã liên kết hồ sơ</label>
+            <div className="flex flex-wrap gap-2">
+              <input id="approved-email" className="ui-field min-w-0 flex-[1_1_15rem]" type="email" required
+                value={email} maxLength={254} autoComplete="off" disabled={busy} onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email đăng nhập của bệnh nhân" />
+              <button className={action + " bg-white text-teal-800"} disabled={busy} type="submit">Xác nhận email</button>
+            </div>
+            <p className="text-slate-600">{access.emailApprovalUntil
+              ? "Hạn lấy mã qua email " + dateTime.format(new Date(access.emailApprovalUntil))
+              : "Sau khi xác nhận, bệnh nhân có 24 giờ để tự lấy mã qua email."}</p>
+          </form>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={action} disabled={busy} onClick={() => setConfirm("issue")}>Cấp mã kích hoạt</button>
-            <button type="button" className={action + " text-rose-800"} disabled={busy || (!access.inviteExpiresAt && !access.sessionExpiresAt && !access.emailLinked && !access.googleLinked && !access.otpLinked)}
+            <button type="button" className={action + " text-rose-800"} disabled={busy || (!access.emailApprovalUntil && !access.inviteExpiresAt && !access.sessionExpiresAt && !access.emailLinked && !access.googleLinked && !access.otpLinked)}
               onClick={() => setConfirm("revoke")}>Thu hồi quyền truy cập</button>
             <button type="button" className={action} disabled={busy} onClick={() => {
               setError("");
@@ -131,11 +155,13 @@ export function PatientPortalAccessPanel({ patientId }: { patientId: string }) {
       )}
       {notice && <p className="text-sm text-teal-800" role="status">{notice}</p>}
       <ConfirmDialog isOpen={confirm !== null} isLoading={busy} onClose={() => setConfirm(null)} onConfirm={changeAccess}
-        title={issuance ? "Cấp mã kích hoạt" : "Thu hồi quyền truy cập"} isDestructive={!issuance}
-        description={issuance
-          ? "Xác nhận bạn đã kiểm tra danh tính của người nhận. Cấp mã mới chỉ thay mã kích hoạt, không ảnh hưởng liên kết đăng nhập hiện có."
+        title={approving ? "Xác nhận email nhận mã" : issuance ? "Cấp mã kích hoạt" : "Thu hồi quyền truy cập"} isDestructive={confirm === "revoke"}
+        description={approving
+          ? `Bạn đã kiểm tra danh tính và địa chỉ ${email.trim()} của bệnh nhân? Xác nhận sẽ thay thế mã và địa chỉ nhận mã trước đó.`
+          : issuance
+          ? "Xác nhận bạn đã kiểm tra danh tính của người nhận. Cấp mã mới sẽ hủy mã cũ và quyền lấy mã qua email."
           : "Mã kích hoạt, phiên và các liên kết đăng nhập hiện tại sẽ mất hiệu lực ngay."}
-        confirmLabel={issuance ? "Đã xác minh, cấp mã" : "Thu hồi"} />
+        confirmLabel={approving ? "Đã xác minh email" : issuance ? "Đã xác minh, cấp mã" : "Thu hồi"} />
     </section>
   );
 }

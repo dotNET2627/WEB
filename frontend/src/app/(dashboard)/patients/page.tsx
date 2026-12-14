@@ -49,7 +49,7 @@ function calculateAge(dateStr?: string | null): number | null {
 }
 
 function PatientsContent() {
-  const { isLoading: isAuthLoading, hasPermission } = useAuth();
+  const { isLoading: isAuthLoading, hasPermission, user } = useAuth();
   const canCreate = hasPermission("patients.create");
   const canEditPatient = hasPermission("patients.update");
   const canDeletePatient = hasPermission("patients.delete");
@@ -154,7 +154,7 @@ function PatientsContent() {
     return () => {
       isCurrent = false;
     };
-  }, [debouncedSearch, page, pageSize, isAuthLoading]);
+  }, [debouncedSearch, page, pageSize, isAuthLoading, user?.activeClinicId]);
 
   const handleClearFilters = () => {
     setSearchTerm("");
@@ -230,7 +230,7 @@ function PatientsContent() {
       },
       {
         key: "fullName",
-        header: "Họ và tên bệnh nhân",
+        header: "Họ và tên",
         sortable: true,
         render: (p) => (
           <div>
@@ -244,6 +244,17 @@ function PatientsContent() {
         )
       },
       {
+        key: "primaryDoctorName",
+        header: "Bác sĩ chính",
+        render: (p) => p.primaryDoctorName ? (
+          <span className="font-medium text-[var(--color-text)]">{p.primaryDoctorName}</span>
+        ) : (
+          <span className="text-sm text-[var(--color-text-muted)]">
+            {p.primaryDoctorId ? "Cần phân công lại" : "Chưa phân công"}
+          </span>
+        )
+      },
+      {
         key: "phoneNumber",
         header: "Số điện thoại",
         render: (p) => (
@@ -251,6 +262,13 @@ function PatientsContent() {
             {maskPhoneNumber(p.phoneNumber)}
           </span>
         )
+      },
+      {
+        key: "email",
+        header: "Email",
+        render: (p) => p.email
+          ? <span className="block max-w-[15rem] break-all whitespace-normal text-sm">{p.email}</span>
+          : <span className="text-sm text-slate-500">Chưa có</span>
       },
       {
         key: "dateOfBirth",
@@ -367,7 +385,7 @@ function PatientsContent() {
           <input
             type="text"
             autoComplete="off"
-            placeholder="Tìm theo họ tên, số điện thoại hoặc mã bệnh nhân..."
+            placeholder="Tìm theo họ tên, email, số điện thoại hoặc mã bệnh nhân..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-9 pr-4 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
@@ -387,6 +405,7 @@ function PatientsContent() {
 
       {/* Main DataTable */}
       <DataTable<PatientListItem>
+        minWidth="1100px"
         columns={columns}
         data={patients}
         keyExtractor={(p) => p.id}

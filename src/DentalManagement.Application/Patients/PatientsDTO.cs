@@ -23,7 +23,8 @@ public sealed record PatientDto(
     IReadOnlyList<PatientClinicDto> Clinics,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     IReadOnlyList<MedicalHistoryItemDto> MedicalHistory,
-    IReadOnlyList<ToothConditionDto> Odontogram)
+    IReadOnlyList<ToothConditionDto> Odontogram, string? Email = null,
+    Guid? PrimaryDoctorId = null, string? PrimaryDoctorName = null)
 {
     public static PatientDto FromDomain(Patient patient) => new(
         patient.Id,
@@ -43,7 +44,7 @@ public sealed record PatientDto(
         patient.Teeth
             .Select(ToothConditionDto.FromDomain)
             .OrderBy(tooth => tooth.ToothNumber)
-            .ToArray());
+            .ToArray(), patient.Email);
 }
 
 /// <summary>

@@ -16,7 +16,8 @@ public sealed class TreatmentPlan : AuditableEntity
         DateTimeOffset startDate,
         DateTimeOffset? endDate = null,
         Guid? doctorId = null,
-        string? notes = null)
+        string? notes = null,
+        string? assistantName = null)
         : base(id)
     {
         if (patientId == Guid.Empty)
@@ -47,6 +48,7 @@ public sealed class TreatmentPlan : AuditableEntity
         PatientId = patientId;
         ClinicId = clinicId;
         DoctorId = doctorId;
+        AssistantName = NormalizeAssistant(assistantName);
         Name = name.Trim();
         EstimatedCost = estimatedCost;
         StartDate = startDate;
@@ -63,6 +65,10 @@ public sealed class TreatmentPlan : AuditableEntity
     public Guid PatientId { get; private set; }
     public Guid ClinicId { get; private set; }
     public Guid? DoctorId { get; private set; }
+    public string? AssistantName { get; private set; }
+
+    private static string? NormalizeAssistant(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : name.Trim();
     public string Name { get; private set; }
     public decimal EstimatedCost { get; private set; }
     public DateTimeOffset StartDate { get; private set; }
@@ -90,7 +96,8 @@ public sealed class TreatmentPlan : AuditableEntity
         DateTimeOffset startDate,
         DateTimeOffset? endDate,
         Guid? doctorId,
-        string? notes)
+        string? notes,
+        string? assistantName = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -112,6 +119,7 @@ public sealed class TreatmentPlan : AuditableEntity
         StartDate = startDate;
         EndDate = endDate;
         DoctorId = doctorId;
+        if (assistantName is not null) AssistantName = NormalizeAssistant(assistantName);
         Notes = notes?.Trim();
         Touch();
     }
@@ -239,7 +247,8 @@ public sealed class TreatmentPlan : AuditableEntity
         DateTimeOffset? patientSignedAt = null,
         string? doctorSignatureBase64 = null,
         DateTimeOffset? doctorSignedAt = null,
-        string? consentNotes = null)
+        string? consentNotes = null,
+        string? assistantName = null)
     {
         var plan = new TreatmentPlan(
             id,
@@ -250,7 +259,8 @@ public sealed class TreatmentPlan : AuditableEntity
             startDate,
             endDate,
             doctorId,
-            notes)
+            notes,
+            assistantName)
         {
             Status = status,
             TotalOriginalCost = totalOriginalCost,

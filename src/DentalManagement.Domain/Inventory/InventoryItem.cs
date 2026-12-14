@@ -2,6 +2,8 @@ using DentalManagement.Domain.Common;
 
 namespace DentalManagement.Domain.Inventory;
 
+public sealed record MedicineDetails(string Route, string? Instructions, string? DescriptionHtml);
+
 public sealed class InventoryItem : Entity
 {
     private InventoryItem(
@@ -37,6 +39,7 @@ public sealed class InventoryItem : Entity
     public string Unit { get; private set; }
     public int MinimumStock { get; private set; }
     public string? Description { get; private set; }
+    public MedicineDetails? Medicine { get; private set; }
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -127,6 +130,8 @@ public sealed class InventoryItem : Entity
         return Result.Success();
     }
 
+    public void SetMedicineDetails(MedicineDetails details) => Medicine = details;
+
     public static InventoryItem Rehydrate(
         Guid id,
         Guid clinicId,
@@ -138,6 +143,8 @@ public sealed class InventoryItem : Entity
         string? description,
         bool isActive,
         DateTimeOffset createdAt,
-        DateTimeOffset updatedAt) =>
-        new(id, clinicId, code, name, category, unit, minimumStock, description, isActive, createdAt, updatedAt);
+        DateTimeOffset updatedAt,
+        MedicineDetails? medicine = null) =>
+        new(id, clinicId, code, name, category, unit, minimumStock, description, isActive, createdAt, updatedAt)
+        { Medicine = medicine };
 }

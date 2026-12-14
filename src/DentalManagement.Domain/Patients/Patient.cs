@@ -59,6 +59,13 @@ public sealed class Patient : AuditableEntity
     public string FullName { get; private set; }
     public DateOnly? DateOfBirth { get; private set; }
     public string? PhoneNumber { get; private set; }
+    public string? Email { get; private set; }
+
+    public void SetEmail(string? email)
+    {
+        var address = email?.Trim().ToLowerInvariant();
+        Email = string.IsNullOrEmpty(address) ? null : address;
+    }
 
     public IReadOnlyCollection<PatientClinicMembership> Clinics => _clinics.AsReadOnly();
 
@@ -97,7 +104,8 @@ public sealed class Patient : AuditableEntity
         Guid clinicId,
         string? legacyPatientCode,
         DateOnly? firstVisitAt,
-        DateTimeOffset addedAt)
+        DateTimeOffset addedAt,
+        Guid? primaryDoctorId = null)
     {
         if (clinicId == Guid.Empty)
             throw new ArgumentException("Clinic is required.", nameof(clinicId));
@@ -111,13 +119,22 @@ public sealed class Patient : AuditableEntity
                 ? null
                 : legacyPatientCode.Trim(),
             firstVisitAt,
-            addedAt));
+            addedAt,
+            primaryDoctorId));
         Touch();
         return true;
     }
 
     public bool HasClinic(Guid clinicId) =>
         _clinics.Any(clinic => clinic.ClinicId == clinicId);
+
+    public void SetPrimaryDoctor(Guid clinicId, Guid? doctorId)
+    {
+        var index = _clinics.FindIndex(clinic => clinic.ClinicId == clinicId);
+        if (index < 0) throw new InvalidOperationException("Bệnh nhân chưa thuộc chi nhánh này.");
+        _clinics[index] = _clinics[index] with { PrimaryDoctorId = doctorId };
+        Touch();
+    }
 
     public bool RemoveClinic(Guid clinicId)
     {

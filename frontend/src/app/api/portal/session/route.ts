@@ -5,8 +5,10 @@ import { portalBackend, portalProblem, portalResponse, portalSessionResponse, sa
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return portalProblem(403, "Yêu cầu không hợp lệ.");
   const body = await request.json().catch(() => null);
-  if (typeof body?.code !== "string" || !/^[0-9a-f]{64}$/i.test(body.code)) {
-    return portalProblem(400, "Nhập mã kích hoạt gồm 64 ký tự do phòng khám cấp.");
+  if (typeof body?.code !== "string" ||
+      (!/^[0-9a-f]{64}$/i.test(body.code) && !(body.linkAccount === true && /^[0-9a-f]{12}$/i.test(body.code)))) {
+    return portalProblem(400, body?.linkAccount ? "Nhập mã 12 ký tự trong email hoặc mã 64 ký tự do phòng khám cấp."
+      : "Nhập mã kích hoạt gồm 64 ký tự do phòng khám cấp.");
   }
   try {
     const token = request.cookies.get(PORTAL_COOKIE)?.value;

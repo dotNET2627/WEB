@@ -1,5 +1,5 @@
-import { ClinicalAnalyticsView } from "@/features/analytics/ClinicalAnalyticsView";
+import { redirect } from "next/navigation";
 
 export default function AnalyticsPage() {
-  return <ClinicalAnalyticsView />;
+  redirect("/dashboard");
 }

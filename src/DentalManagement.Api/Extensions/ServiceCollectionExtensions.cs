@@ -244,6 +244,13 @@ public static class ServiceCollectionExtensions
         }
 
         // Data Seeder HostedService
+        services.AddSingleton<IPortalEmailSender, GmailPortalSender>();
+        var demoIds = environment.IsDevelopment()
+            ? (configuration["PatientPortal:DemoPatientIds"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Guid.Parse).ToHashSet()
+            : new HashSet<Guid>();
+        services.AddSingleton(new RecordLoginOptions(demoIds));
+        services.AddScoped<PatientRecordLogin>();
         services.AddHostedService<DatabaseSeedHostedService>();
 
         return services;

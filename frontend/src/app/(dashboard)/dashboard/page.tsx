@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { OperationsOverviewView } from "@/features/reports/OperationsOverviewView";
+import { redirect } from "next/navigation";
+import { ClinicDashboard } from "@/features/reports/ClinicDashboard";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function DashboardPage() {
-  const { isLoading, hasPermission } = useAuth();
-  const router = useRouter();
-  const canView = hasPermission("reports.view");
-  useEffect(() => {
-    if (!isLoading && !canView) router.replace("/reception-appointments");
-  }, [isLoading, canView, router]);
-  if (!isLoading && !canView) return null;
-  return <OperationsOverviewView />;
+  const { isLoading, hasPermission, user } = useAuth();
+  if (isLoading) return <p role="status">Đang tải tổng quan…</p>;
+  if (!hasPermission("reports.view")) {
+    if (hasPermission("reception.read")) redirect("/appointments?tab=reception");
+    if (hasPermission("appointments.read")) redirect("/appointments");
+    return <p role="alert">Bạn chưa có quyền xem tổng quan.</p>;
+  }
+  if (!user?.activeClinicId) return <p>Chọn chi nhánh để xem tổng quan.</p>;
+  return <ClinicDashboard key={user.activeClinicId} />;
 }

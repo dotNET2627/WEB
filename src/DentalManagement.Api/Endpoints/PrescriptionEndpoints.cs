@@ -42,12 +42,11 @@ public static class PrescriptionEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/v1/patients/{patientId}/prescriptions/{result.Value}", new { id = result.Value })
                 : ToProblem(result.Error!);
-        }).RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+        });
 
         group.MapPut("/{id:guid}", async (Guid patientId, Guid id, SavePrescriptionRequest request, ICurrentUser user,
             PrescriptionService service, CancellationToken ct) =>
-            ToResponse(await service.UpdateAsync(user, patientId, id, request, ct)))
-            .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+            ToResponse(await service.UpdateAsync(user, patientId, id, request, ct)));
 
         group.MapPost("/{id:guid}/issue", async (Guid patientId, Guid id, ICurrentUser user,
             PrescriptionService service, CancellationToken ct) =>
@@ -80,8 +79,24 @@ public static class PrescriptionEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
         });
 
+        var medicines = endpoints.MapGroup("/api/v1/prescriptions/medicines").WithTags("Prescriptions")
+            .RequireAuthorization(DefaultPermissions.Prescriptions.Read);
+        medicines.RequireClinic();
+        medicines.MapGet("", async (ICurrentUser user, PrescriptionService service, CancellationToken ct) =>
+            Results.Ok(await service.ListMedicinesAsync(user.ClinicId!.Value, ct)));
+        medicines.MapPost("", async (SaveMedicineRequest request, ICurrentUser user, PrescriptionService service, CancellationToken ct) =>
+        {
+            var result = await service.SaveMedicineAsync(user.ClinicId!.Value, null, request, ct);
+            return result.IsSuccess ? Results.Created($"/api/v1/prescriptions/medicines/{result.Value!.Id}", result.Value) : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Inventory.Import);
+        medicines.MapPut("/{id:guid}", async (Guid id, SaveMedicineRequest request, ICurrentUser user, PrescriptionService service, CancellationToken ct) =>
+        {
+            var result = await service.SaveMedicineAsync(user.ClinicId!.Value, id, request, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Inventory.Adjust);
+
         var catalog = endpoints.MapGroup("/api/v1/prescriptions/catalog").WithTags("Prescriptions")
-            .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+            .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Prescriptions.Read);
         catalog.RequireClinic();
         catalog.MapGet("", async (string? search, ICurrentUser user, PrescriptionService service, CancellationToken ct) =>
         {

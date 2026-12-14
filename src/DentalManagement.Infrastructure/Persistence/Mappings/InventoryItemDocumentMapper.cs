@@ -15,6 +15,7 @@ internal static class InventoryItemDocumentMapper
         Unit = item.Unit,
         MinimumStock = item.MinimumStock,
         Description = item.Description,
+        Medicine = item.Medicine,
         IsActive = item.IsActive,
         CreatedAt = item.CreatedAt,
         UpdatedAt = item.UpdatedAt
@@ -32,5 +33,6 @@ internal static class InventoryItemDocumentMapper
             doc.Description,
             doc.IsActive,
             doc.CreatedAt,
-            doc.UpdatedAt);
+            doc.UpdatedAt,
+            doc.Medicine);
 }

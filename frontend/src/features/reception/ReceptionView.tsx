@@ -143,11 +143,11 @@ export function ReceptionView({ clinicId }: { clinicId: string }) {
   }, [appointments, search]);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">🏥 Màn hình Tiếp đón</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Tiếp đón</h1>
           <p className="text-sm text-slate-500">
             Cập nhật tự động mỗi 30 giây
           </p>

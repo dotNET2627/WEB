@@ -24,12 +24,46 @@ public static class PatientPortalEndpoints
             return Results.Ok(items.Select(clinic => new { clinic.Id, clinic.Name }));
         }).RequireRateLimiting("portal-identity");
 
+        portal.MapPost("/auth/patient", async (RecordLoginRequest request, PatientRecordLogin login,
+            HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "private, no-store";
+            var result = await login.RunAsync(request, context.Connection.RemoteIpAddress?.ToString(), ct);
+            if (result.IsFailure)
+                return Results.Problem(statusCode: result.Error!.Code switch
+                {
+                    "invalid" => 401, "verification" => 403, "unavailable" => 503, _ => 400
+                }, detail: result.Error.Message);
+            return result.Value!.Session is { } session ? Results.Ok(session) : Results.Ok(result.Value);
+        }).RequireRateLimiting("portal-access");
+
+        portal.MapPost("/auth/email/code", async (PortalEmail request, PatientPortalAccess service,
+            IPortalEmailSender sender, HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "private, no-store";
+            var result = await service.SendEmailCodeAsync(SessionToken(context), request.Email,
+                context.Connection.RemoteIpAddress?.ToString(), sender, ct);
+            if (result.IsSuccess) return Results.NoContent();
+            var error = result.Error!;
+            return Results.Problem(statusCode: error.Code switch
+            {
+                "portal.unauthorized" => 401,
+                "portal.mail_unavailable" => 503,
+                "portal.no_approval" => 409,
+                _ => 400
+            }, detail: error.Message);
+        }).RequireRateLimiting("portal-access");
+
         portal.MapGet("/auth/account", async (PatientPortalAccess access, PortalProfileResolver resolver,
             IPatientAccountRepository accounts, HttpContext context, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";
             var account = await access.AuthenticateAccountAsync(SessionToken(context), ct);
-            if (account is null) return Results.Unauthorized();
+            if (account is null)
+            {
+                var direct = await access.AuthenticateAsync(SessionToken(context), ct);
+                return direct is null ? Results.Unauthorized() : Results.Ok(new { HasLinkedRecord = true });
+            }
             var resolved = await resolver.ResolveAccountAsync(account, PatientId(context), ct);
             return Results.Ok(new
             {
@@ -182,6 +216,14 @@ public static class PatientPortalEndpoints
             var result = await service.GetStateAsync(new(id, actor.ClinicId!.Value), ct);
             return result.IsSuccess ? Results.Ok(result.Value) : Problem(result.Error!);
         });
+        staff.MapPost("/email", async (Guid id, PortalEmail request, ICurrentUser actor, PatientPortalAccess service,
+            HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var result = await service.ApproveEmailAsync(new(id, actor.ClinicId!.Value), request.Email,
+                actor.UserId!.Value, context.Connection.RemoteIpAddress?.ToString(), ct);
+            return result.IsSuccess ? Results.NoContent() : Problem(result.Error!);
+        });
         staff.MapPost("/invite", async (Guid id, ICurrentUser actor, PatientPortalAccess service, HttpContext context, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -214,6 +256,7 @@ public static class PatientPortalEndpoints
         statusCode: error.Code.EndsWith(".not_found", StringComparison.Ordinal) ? 404 :
             error.Code == "appointment.conflict" ? 409 : 400, title: error.Code, detail: error.Message);
 
+    public sealed record PortalEmail(string? Email);
     public sealed record RedeemInvitation(string? Code, bool LinkGoogle = false, bool LinkOtp = false, bool LinkAccount = false);
     public sealed record CreateProfileRequest(Guid ClinicId, string? FullName, string? PhoneNumber,
         DateOnly? DateOfBirth, bool Consent);

@@ -1,5 +1,4 @@
-﻿import Link from "next/link";
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessPage } from "@/components/ui/access-page";
@@ -25,7 +24,7 @@ export default async function PatientAccountPage({ searchParams }: PageProps<"/p
 
   return (
     <AccessPage label="Cổng bệnh nhân" title="Liên kết hồ sơ bệnh nhân"
-      description="Dùng mã một lần do phòng khám cấp để mở lịch hẹn và toa thuốc trong sổ khám của bạn."
+      description="Nhận mã qua email hoặc nhập mã từ phòng khám để xem lịch hẹn và toa thuốc."
       backLabel="Về cổng bệnh nhân">
       {account?.hasLinkedRecord === false ? (
         <PortalCodeForm linkAccount returnUrl={returnUrl} />
@@ -35,9 +34,6 @@ export default async function PatientAccountPage({ searchParams }: PageProps<"/p
           <a className="ui-button" href={portalAccountPath(returnUrl)}>Thử lại</a>
         </div>
       )}
-      <Link href="/portal#ho-tro" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
-        Tôi cần mã từ phòng khám
-      </Link>
     </AccessPage>
   );
 }

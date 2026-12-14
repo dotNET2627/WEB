@@ -52,7 +52,8 @@ public sealed class CreateTreatmentPlanHandler : ICommandHandler<CreateTreatment
             command.StartDate,
             command.EndDate,
             command.DoctorId,
-            command.Notes);
+            command.Notes,
+            command.AssistantName);
 
         await _transactionRunner.RunAsync(
             async () => await _treatmentPlans.AddAsync(plan, cancellationToken),

@@ -22,6 +22,9 @@ public sealed class PatientDocument : MongoDocument
     [BsonElement("phoneNumber")]
     public string? PhoneNumber { get; init; }
 
+    [BsonElement("email")]
+    public string? Email { get; init; }
+
     [BsonElement("phoneNormalized")]
     public string? PhoneNormalized { get; init; }
 
@@ -54,7 +57,11 @@ public sealed record PatientClinicMembershipDocument(
     [property: BsonElement("clinicId")] Guid ClinicId,
     [property: BsonElement("legacyPatientCode")] string? LegacyPatientCode,
     [property: BsonElement("firstVisitAt")] DateOnly? FirstVisitAt,
-    [property: BsonElement("addedAt")] DateTimeOffset AddedAt);
+    [property: BsonElement("addedAt")] DateTimeOffset AddedAt)
+{
+    [BsonElement("primaryDoctorId"), BsonIgnoreIfNull]
+    public Guid? PrimaryDoctorId { get; init; }
+}
 
 public sealed record MedicalHistoryDocument(
     string Type,

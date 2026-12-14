@@ -8,4 +8,5 @@ public interface ITreatmentPlanRepository
     Task<IReadOnlyList<TreatmentPlan>> GetByPatientIdAsync(Guid clinicId, Guid patientId, CancellationToken cancellationToken);
     Task AddAsync(TreatmentPlan plan, CancellationToken cancellationToken);
     Task ReplaceAsync(TreatmentPlan plan, CancellationToken cancellationToken);
+    Task<bool> DeleteWithStepsAsync(Guid clinicId, Guid patientId, Guid planId, CancellationToken cancellationToken);
 }

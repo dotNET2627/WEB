@@ -24,7 +24,9 @@ public sealed record TreatmentPlanDto(
     DateTimeOffset? PatientSignedAt = null,
     string? DoctorSignatureBase64 = null,
     DateTimeOffset? DoctorSignedAt = null,
-    string? ConsentNotes = null)
+    string? ConsentNotes = null,
+    string? AssistantName = null,
+    string? DoctorName = null)
 {
     public static TreatmentPlanDto FromDomain(TreatmentPlan plan) => new(
         plan.Id, plan.PatientId, plan.ClinicId, plan.DoctorId, plan.Name, plan.EstimatedCost,
@@ -33,7 +35,7 @@ public sealed record TreatmentPlanDto(
         plan.CreatedAt, plan.UpdatedAt,
         plan.PatientSignatureBase64, plan.PatientSignedAt,
         plan.DoctorSignatureBase64, plan.DoctorSignedAt,
-        plan.ConsentNotes);
+        plan.ConsentNotes, plan.AssistantName);
 }
 
 public sealed record TreatmentPlanFinancialSummaryDto(

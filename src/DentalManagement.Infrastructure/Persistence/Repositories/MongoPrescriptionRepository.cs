@@ -21,28 +21,35 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
     }
 
     public async Task<PagedResult<Prescription>> ListAsync(
-        Guid clinicId, Guid patientId, Guid? draftDoctorId, PagedQuery query, CancellationToken ct, bool issuedOnly = false)
+        Guid clinicId, Guid patientId, Guid? draftDoctorId, PagedQuery query, CancellationToken ct, bool issuedOnly = false,
+        Guid? draftCreatorId = null)
     {
         var builder = Builders<PrescriptionDocument>.Filter;
         var visibility = builder.Ne(doc => doc.Status, nameof(PrescriptionStatus.Draft));
         if (draftDoctorId is { } doctorId)
-            visibility |= builder.Eq(doc => doc.DoctorId, doctorId);
+            visibility |= builder.Eq(doc => doc.DoctorId, doctorId) | builder.Eq(doc => doc.DoctorId, null);
+        if (draftCreatorId is { } creator)
+            visibility |= builder.Eq(doc => doc.CreatedBy, creator) & builder.Eq(doc => doc.DoctorId, null);
         if (issuedOnly)
             visibility = builder.In(doc => doc.Status, [nameof(PrescriptionStatus.Issued), nameof(PrescriptionStatus.Dispensed)]);
         var filter = builder.Eq(doc => doc.ClinicId, clinicId) & builder.Eq(doc => doc.PatientId, patientId) & visibility;
         var page = query.NormalizedPage;
         var size = query.NormalizedPageSize;
-        var total = await context.Prescriptions.CountDocumentsAsync(filter, cancellationToken: ct);
-        var documents = await context.Prescriptions.Find(filter).SortByDescending(doc => doc.CreatedAt)
+        var matches = sessions.Current is { } session ? context.Prescriptions.Find(session, filter) : context.Prescriptions.Find(filter);
+        var total = await matches.CountDocumentsAsync(ct);
+        var documents = await matches.SortByDescending(doc => doc.CreatedAt)
             .ThenByDescending(doc => doc.Id).Skip((page - 1) * size).Limit(size).ToListAsync(ct);
         return new(documents.Select(ToDomain).ToArray(), page, size, total);
     }
 
     public async Task<PagedResult<Prescription>> ListAllAsync(
-        Guid clinicId, Guid? patientId, Guid? doctorId, string? status, PagedQuery query, CancellationToken ct)
+        Guid clinicId, Guid? patientId, Guid? doctorId, string? status, PagedQuery query, CancellationToken ct,
+        Guid? draftCreatorId, bool canReview)
     {
         var builder = Builders<PrescriptionDocument>.Filter;
         var filter = builder.Eq(doc => doc.ClinicId, clinicId);
+        if (!canReview)
+            filter &= builder.Ne(doc => doc.DoctorId, null) | builder.Eq(doc => doc.CreatedBy, draftCreatorId);
         if (patientId is { } pid)
             filter &= builder.Eq(doc => doc.PatientId, pid);
         if (doctorId is { } did)
@@ -58,7 +65,9 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
     }
 
     public Task AddAsync(Prescription prescription, CancellationToken ct) =>
-        context.Prescriptions.InsertOneAsync(ToDocument(prescription), cancellationToken: ct);
+        sessions.Current is { } session
+            ? context.Prescriptions.InsertOneAsync(session, ToDocument(prescription), cancellationToken: ct)
+            : context.Prescriptions.InsertOneAsync(ToDocument(prescription), cancellationToken: ct);
 
     public async Task ReplaceAsync(Prescription prescription, CancellationToken ct)
     {
@@ -74,12 +83,15 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
         ClinicId = prescription.ClinicId,
         PatientId = prescription.PatientId,
         DoctorId = prescription.DoctorId,
+        CreatedBy = prescription.CreatedBy,
         AppointmentId = prescription.AppointmentId,
+        TreatmentProgressId = prescription.TreatmentProgressId,
+        Header = prescription.Header,
         Status = prescription.Status.ToString(),
         Diagnosis = prescription.Diagnosis,
         Notes = prescription.Notes,
         Lines = prescription.Lines.Select(line => new PrescriptionLineDocument(
-            line.InventoryItemId, line.Name, line.Unit, line.Quantity, line.Dosage, line.Instructions)).ToArray(),
+            line.InventoryItemId, line.Name, line.Unit, line.Quantity, line.Dosage, line.Instructions, line.Directions)).ToArray(),
         CreatedAt = prescription.CreatedAt,
         UpdatedAt = prescription.UpdatedAt,
         IssuedAt = prescription.IssuedAt,
@@ -91,6 +103,6 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
         Prescription.Restore(doc.Id, doc.ClinicId, doc.PatientId, doc.DoctorId, doc.AppointmentId,
             Enum.Parse<PrescriptionStatus>(doc.Status), doc.Diagnosis, doc.Notes,
             doc.Lines.Select(line => new PrescriptionLine(
-                line.InventoryItemId, line.Name, line.Unit, line.Quantity, line.Dosage, line.Instructions)).ToArray(),
-            doc.CreatedAt, doc.UpdatedAt, doc.IssuedAt, doc.DispensedAt, doc.DispensedBy);
+                line.InventoryItemId, line.Name, line.Unit, line.Quantity, line.Dosage, line.Instructions, line.Directions)).ToArray(),
+            doc.CreatedAt, doc.UpdatedAt, doc.IssuedAt, doc.DispensedAt, doc.DispensedBy, doc.TreatmentProgressId, doc.CreatedBy, doc.Header);
 }

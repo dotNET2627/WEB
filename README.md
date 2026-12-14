@@ -534,12 +534,29 @@ Phim DICOM dùng mã hóa nén, ảnh màu hoặc thông số hiển thị riên
 
 ## Cổng bệnh nhân
 
-0. Bệnh nhân đăng ký tại `/portal/register`, sau đó tạo hồ sơ tại chi nhánh (chọn chi nhánh, SĐT, ngày sinh, đồng ý lưu thông tin) và dùng cổng ngay. Hồ sơ ở trạng thái Chờ xác minh, chưa có mã.
+Bệnh nhân đăng ký tại `/portal/register`, sau đó tạo hồ sơ tại chi nhánh (chọn chi nhánh, SĐT, ngày sinh, đồng ý lưu thông tin) và dùng cổng ngay. Hồ sơ ở trạng thái Chờ xác minh, chưa có mã.
+
+### Đăng nhập bằng mã bệnh nhân
+
+- Trong **Bệnh nhân**, nhân viên có thể tìm theo email và nhập địa chỉ khi tạo hồ sơ. Người sửa email nhận mã cần quyền quản lý cổng bệnh nhân. Kiểm tra địa chỉ với bệnh nhân trước khi lưu.
+- Tại `/portal/login`, nhập mã bệnh nhân và ngày sinh theo dạng `DDMMYYYY` hoặc `DD/MM/YYYY`. Bước này tìm hồ sơ đã xác minh tại một chi nhánh đang hoạt động. Người có hồ sơ ở nhiều chi nhánh dùng mã do chi nhánh cấp.
+- Hệ thống hiển thị email đã che bớt và gửi mã đến địa chỉ trong hồ sơ. Nếu hồ sơ chưa có email, nhân viên xác nhận địa chỉ ở mục **Cổng bệnh nhân**. Sau khi người dùng nhập đúng mã 12 ký tự, hệ thống lưu địa chỉ đó. Mã có hiệu lực 15 phút, chỉ dùng một lần và có thể yêu cầu gửi lại sau 60 giây.
+- **Bỏ qua** chỉ dành cho hồ sơ mẫu chưa có email. Khi chạy API ở chế độ Development, đặt `PatientPortal__DemoPatientIds` trong `.env` cục bộ thành danh sách UUID hồ sơ thử phân cách bằng dấu phẩy. Mặc định danh sách trống. API bỏ qua cấu hình này ngoài Development. Không đưa ID bệnh nhân thật vào danh sách.
+
+### Mở hồ sơ bằng mã tại quầy
+
 1. Nhân viên có quyền `patients.portal.manage` mở **Bệnh nhân → hồ sơ → Cổng bệnh nhân** ở đúng chi nhánh. Sau khi xác minh danh tính, cấp mã và trao trực tiếp cho bệnh nhân.
 2. Bệnh nhân mở liên kết hoặc dán mã ở `/portal/activate`. Mã dùng một lần trong 15 phút. Phiên kéo dài 7 ngày hoặc đến khi đăng xuất, được cấp mã mới hay bị thu hồi quyền. Thao tác cấp và thu hồi ghi nhật ký quản trị.
 3. Tại `/portal/dashboard`, bệnh nhân xem lịch hẹn và toa thuốc đã phát hành hoặc đã cấp. Đặt lịch theo khung 30 phút trong 60 ngày tới và theo giờ Việt Nam. Lễ tân xác nhận yêu cầu ở màn hình lịch hẹn hiện có. Nhân viên bấm Xác minh hồ sơ trên trang bệnh nhân để cấp mã.
 
 Next.js giữ mã phiên trong cookie HttpOnly riêng. ASP.NET xác thực từng yêu cầu với MongoDB và giới hạn dữ liệu theo đúng hồ sơ cùng chi nhánh được cấp.
+
+### Nhận mã liên kết hồ sơ qua Gmail
+
+1. Trong `.env` ở thư mục gốc, đặt `PortalGmail__Address` là địa chỉ Gmail gửi thư của phòng khám và `PortalGmail__AppPassword` là [mật khẩu ứng dụng Google](https://support.google.com/accounts/answer/185833?hl=vi). Giữ mật khẩu ở máy chủ. Khởi động lại API sau khi thay đổi cấu hình. Máy chủ cần kết nối được với `smtp.gmail.com` qua cổng 587 với STARTTLS.
+2. Bệnh nhân đăng ký tại `/portal/register` bằng email và mật khẩu. Nhân viên có quyền quản lý cổng bệnh nhân xác minh danh tính và địa chỉ email, mở **Bệnh nhân → hồ sơ → Cổng bệnh nhân**, nhập đúng email đăng nhập và chọn **Xác nhận email**. Việc này thay thế mã cũ. Chỉ xác nhận một hồ sơ cho mỗi email tại một thời điểm.
+3. Trong 24 giờ sau khi xác nhận, bệnh nhân đăng nhập bằng email và mật khẩu, mở **Sổ khám**, nhập lại email và bấm **Lấy mã**. Dán mã 12 ký tự từ thư vào ô **Mã kích hoạt** rồi chọn **Liên kết hồ sơ**. Mã dùng một lần trong 15 phút. Có thể gửi lại sau 60 giây và chỉ mã mới nhất còn hiệu lực.
+4. Nếu chưa cấu hình Gmail, dùng mã 64 ký tự cấp trực tiếp. Cấp mã trực tiếp hoặc thu hồi quyền sẽ hủy quyền lấy mã qua email. Sau khi liên kết thành công, bệnh nhân đăng nhập lại bằng tài khoản đã liên kết.
 
 ### Bật đăng nhập bằng Google
 

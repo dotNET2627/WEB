@@ -1,5 +1,16 @@
 import type { InvoiceStatus } from "@/types/invoice";
 
+export type DashboardUnit = "day" | "month" | "year";
+export type DashboardRange = { unit: DashboardUnit; from: string; to: string };
+export type DashboardActivity = { date: string; newPatients: number; treatments: number };
+export type DashboardProcedure = { name: string; count: number };
+export type DashboardDebt = { patientId: string; patientName: string; total: number; paid: number; remaining: number };
+export type ClinicReport = {
+  activity: DashboardActivity[];
+  procedures: DashboardProcedure[];
+  debts: DashboardDebt[];
+};
+
 export interface FinancialReportDto {
   clinicId: string;
   from: string;

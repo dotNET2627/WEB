@@ -11,7 +11,7 @@ export interface DrawerProps {
   description?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  width?: "default" | "wide"; // default: ~580px, wide: ~820px
+  width?: "default" | "wide" | "full";
   placement?: "center" | "right"; // default: "center" (popup ở chính giữa màn hình)
 }
 
@@ -79,7 +79,7 @@ export function Drawer({
   const isCenter = placement === "center";
 
   // Width classes according to placement
-  const widthClass = isCenter
+  const widthClass = width === "full" ? "max-w-[1280px]" : isCenter
     ? width === "wide"
       ? "max-w-[820px]"
       : "max-w-[580px]"

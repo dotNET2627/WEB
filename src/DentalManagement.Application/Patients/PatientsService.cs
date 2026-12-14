@@ -13,13 +13,32 @@ public sealed class PatientService(
     IValidator<CreatePatientCommand> validator,
     IValidator<AddMedicalHistoryCommand> historyValidator,
     IPatientCodeGenerator codeGenerator,
-    IClock clock)
+    IClock clock,
+    IPatientDoctorDirectory doctorDirectory)
 {
+    private async Task<bool> CanAssignAsync(Guid clinicId, Guid? doctorId, CancellationToken ct) =>
+        doctorId is null || (await doctorDirectory.GetNamesAsync(clinicId, [doctorId.Value], ct)).ContainsKey(doctorId.Value);
+
+    private async Task<PatientDto[]> ToPatientDtosAsync(
+        Guid clinicId, IEnumerable<Patient> records, CancellationToken ct)
+    {
+        var items = records.Select(patient => PatientDto.FromDomain(patient) with
+        {
+            PrimaryDoctorId = patient.Clinics.FirstOrDefault(c => c.ClinicId == clinicId)?.PrimaryDoctorId
+        }).ToArray();
+        var names = await doctorDirectory.GetNamesAsync(clinicId, items.Select(p => p.PrimaryDoctorId).OfType<Guid>(), ct);
+        return items.Select(p => p.PrimaryDoctorId is { } id
+            ? p with { PrimaryDoctorName = names.GetValueOrDefault(id) } : p).ToArray();
+    }
+
     public async Task<Result<Guid>> CreateAsync(CreatePatientCommand command, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(command, cancellationToken);
         if (!validation.IsValid)
             return Result<Guid>.Failure("patient.invalid", string.Join(" ", validation.Errors.Select(x => x.ErrorMessage)));
+
+        if (!await CanAssignAsync(command.ClinicId, command.PrimaryDoctorId, cancellationToken))
+            return Result<Guid>.Failure("patient.invalid_doctor", "Bác sĩ không khả dụng tại chi nhánh này.");
 
         var legacyCode = string.IsNullOrWhiteSpace(command.PatientCode)
             ? null
@@ -37,7 +56,7 @@ public sealed class PatientService(
                     return Result<Guid>.Success(existing.Id);
 
                 var membership = new PatientClinicMembership(
-                    command.ClinicId, legacyCode, null, clock.UtcNow);
+                    command.ClinicId, legacyCode, null, clock.UtcNow, command.PrimaryDoctorId);
 
                 if (!await patients.AddClinicAsync(existing.Id, membership, cancellationToken))
                     return Result<Guid>.Failure(
@@ -55,7 +74,8 @@ public sealed class PatientService(
             await codeGenerator.NextAsync(cancellationToken));
 
         patient.UpdateContact(command.FullName, command.PhoneNumber, command.DateOfBirth);
-        patient.AddClinic(command.ClinicId, legacyCode, null, clock.UtcNow);
+        patient.SetEmail(command.Email);
+        patient.AddClinic(command.ClinicId, legacyCode, null, clock.UtcNow, command.PrimaryDoctorId);
 
         try
         {
@@ -72,7 +92,7 @@ public sealed class PatientService(
     public async Task<Result<PatientDto>> UpdateAsync(UpdatePatientCommand command, CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(new CreatePatientCommand(
-            command.ClinicId, command.FullName, null, command.PhoneNumber, command.DateOfBirth), cancellationToken);
+            command.ClinicId, command.FullName, null, command.PhoneNumber, command.DateOfBirth, command.Email), cancellationToken);
         if (!validation.IsValid)
             return Result<PatientDto>.Failure("patient.invalid", string.Join(" ", validation.Errors.Select(x => x.ErrorMessage)));
 
@@ -80,11 +100,21 @@ public sealed class PatientService(
         if (patient is null)
             return Result<PatientDto>.Failure("patient.not_found", "Không tìm thấy bệnh nhân.");
 
+        // Omitted assignments must survive unrelated edits by older clients.
+        var changeDoctor = command.PrimaryDoctorId.HasValue || command.ClearPrimaryDoctor;
+        if (changeDoctor)
+        {
+            if ((command.ClearPrimaryDoctor && command.PrimaryDoctorId.HasValue) ||
+                !await CanAssignAsync(command.ClinicId, command.PrimaryDoctorId, cancellationToken))
+                return Result<PatientDto>.Failure("patient.invalid_doctor", "Bác sĩ không khả dụng tại chi nhánh này.");
+            patient.SetPrimaryDoctor(command.ClinicId, command.PrimaryDoctorId);
+        }
         patient.UpdateContact(command.FullName, command.PhoneNumber, command.DateOfBirth);
-        if (!await patients.UpdateProfileAsync(patient, cancellationToken))
+        if (command.Email is not null) patient.SetEmail(command.Email);
+        if (!await patients.UpdateProfileAsync(patient, cancellationToken, changeDoctor ? command.ClinicId : null))
             return Result<PatientDto>.Failure("patient.not_found", "Không tìm thấy bệnh nhân.");
 
-        return Result<PatientDto>.Success(PatientDto.FromDomain(patient));
+        return Result<PatientDto>.Success((await ToPatientDtosAsync(command.ClinicId, [patient], cancellationToken))[0]);
     }
 
     public async Task<Result<PatientDto>> VerifyAsync(
@@ -112,7 +142,7 @@ public sealed class PatientService(
             }
         }
 
-        return Result<PatientDto>.Success(PatientDto.FromDomain(patient));
+        return Result<PatientDto>.Success((await ToPatientDtosAsync(command.ClinicId, [patient], cancellationToken))[0]);
     }
 
     public async Task<Result> DeleteAsync(DeletePatientCommand command, CancellationToken cancellationToken) =>
@@ -125,14 +155,14 @@ public sealed class PatientService(
         var patient = await patients.GetByIdAsync(query.ClinicId, query.Id, cancellationToken);
         return patient is null
             ? Result<PatientDto>.Failure("patient.not_found", "Không tìm thấy bệnh nhân.")
-            : Result<PatientDto>.Success(PatientDto.FromDomain(patient));
+            : Result<PatientDto>.Success((await ToPatientDtosAsync(query.ClinicId, [patient], cancellationToken))[0]);
     }
 
     public async Task<PagedResult<PatientDto>> GetPageAsync(GetPatientsQuery query, CancellationToken cancellationToken)
     {
         var result = await patients.GetPageAsync(query.ClinicId,
             new PagedQuery(query.Page, query.PageSize), query.Search, cancellationToken);
-        return new PagedResult<PatientDto>(result.Items.Select(PatientDto.FromDomain).ToArray(),
+        return new PagedResult<PatientDto>(await ToPatientDtosAsync(query.ClinicId, result.Items, cancellationToken),
             result.Page, result.PageSize, result.TotalCount);
     }
 
@@ -217,11 +247,12 @@ public sealed record CreatePatientCommand(
     string FullName,
     string? PatientCode,
     string? PhoneNumber,
-    DateOnly? DateOfBirth);
+    DateOnly? DateOfBirth, string? Email = null, Guid? PrimaryDoctorId = null);
 
 public sealed record UpdatePatientCommand(
     Guid ClinicId, Guid Id, string FullName,
-    string? PhoneNumber, DateOnly? DateOfBirth);
+    string? PhoneNumber, DateOnly? DateOfBirth, string? Email = null,
+    Guid? PrimaryDoctorId = null, bool ClearPrimaryDoctor = false);
 
 public sealed record VerifyPatientCommand(Guid ClinicId, Guid PatientId, Guid StaffId);
 
@@ -251,6 +282,9 @@ public sealed class CreatePatientValidator : AbstractValidator<CreatePatientComm
         RuleFor(x => x.ClinicId).NotEmpty().WithMessage("Chưa chọn phòng khám.");
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.PatientCode).MaximumLength(50);
+        RuleFor(x => x.Email).Must(email => string.IsNullOrWhiteSpace(email) ||
+            DentalManagement.Application.PatientPortal.PatientCredentials.NormalizeEmail(email) is not null)
+            .WithMessage("Email không hợp lệ.");
         RuleFor(x => x.PhoneNumber).MaximumLength(20)
             .Must(phone => string.IsNullOrWhiteSpace(phone) ||
                 System.Text.RegularExpressions.Regex.IsMatch(phone.Trim(), @"^\+?[0-9 ()-]{8,20}$"))

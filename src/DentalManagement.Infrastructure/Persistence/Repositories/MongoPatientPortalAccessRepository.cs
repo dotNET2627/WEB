@@ -10,16 +10,70 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
     private static FilterDefinitionBuilder<PatientPortalAccessDocument> Filter => Builders<PatientPortalAccessDocument>.Filter;
     private static UpdateDefinitionBuilder<PatientPortalAccessDocument> Update => Builders<PatientPortalAccessDocument>.Update;
 
+    public async Task<bool> ReserveLoginCodeAsync(PatientPortalIdentity identity, string? requiredApproval,
+        string codeHash, DateTimeOffset now, CancellationToken ct)
+    {
+        var filter = ForPatient(identity);
+        if (requiredApproval is not null)
+            filter &= Filter.Eq(d => d.ApprovedEmailHash, requiredApproval) & Filter.Gt(d => d.EmailApprovalUntil, now.UtcDateTime);
+        var current = await Find(Filter.Eq(d => d.PatientId, identity.PatientId)).FirstOrDefaultAsync(ct);
+        if (current?.ClinicId is { } clinic && clinic != identity.ClinicId) return false;
+        if (current?.LoginCodeSentAt > now.AddMinutes(-1).UtcDateTime) return false;
+        var result = await database.PatientPortalAccess.UpdateOneAsync(Session(), filter,
+            Update.Set(d => d.LoginCodeHash, codeHash).Set(d => d.LoginCodeSentAt, now.UtcDateTime),
+            new UpdateOptions { IsUpsert = current is null && requiredApproval is null }, ct);
+        return result.ModifiedCount == 1 || result.UpsertedId is not null;
+    }
+
+    public async Task<bool> OpenRecordSessionAsync(PatientPortalIdentity identity, string? codeHash, string sessionHash,
+        DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct)
+    {
+        var filter = ForPatient(identity);
+        if (codeHash is not null)
+            filter &= Filter.Eq(d => d.LoginCodeHash, codeHash) & Filter.Gt(d => d.LoginCodeSentAt, now.AddMinutes(-15).UtcDateTime);
+        var result = await database.PatientPortalAccess.UpdateOneAsync(Session(), filter,
+            Update.Set(d => d.SessionHash, sessionHash).Set(d => d.SessionExpiresAt, expiresAt.UtcDateTime)
+                .Unset(d => d.LoginCodeHash).Unset(d => d.GoogleLinkUntil).Unset(d => d.OtpLinkUntil).Unset(d => d.OtpSession),
+            new UpdateOptions { IsUpsert = codeHash is null }, ct);
+        return result.ModifiedCount == 1 || result.UpsertedId is not null;
+    }
+
     public async Task<PatientPortalAccessState?> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct)
     {
         var doc = await database.PatientPortalAccess.Find(ForPatient(identity)).FirstOrDefaultAsync(ct);
         return doc is null ? null : new(doc.InviteExpiresAt, doc.SessionExpiresAt,
-            doc.GoogleSubjectHash is not null, doc.OtpPhoneHash is not null, doc.MicrosoftSubjectHash is not null, doc.EmailSubjectHash is not null);
+            doc.GoogleSubjectHash is not null, doc.OtpPhoneHash is not null, doc.MicrosoftSubjectHash is not null,
+            doc.EmailSubjectHash is not null, EmailApprovalUntil: doc.EmailApprovalUntil);
+    }
+
+    private static UpdateDefinition<PatientPortalAccessDocument> ClearApproval =>
+        Update.Unset(doc => doc.ApprovedEmailHash).Unset(doc => doc.EmailApprovalUntil).Unset(doc => doc.EmailSentAt);
+
+    public Task ApproveEmailAsync(PatientPortalIdentity identity, string emailHash, DateTimeOffset until, CancellationToken ct) =>
+        database.PatientPortalAccess.UpdateOneAsync(Session(), ForPatient(identity),
+            Update.Set(doc => doc.ApprovedEmailHash, emailHash).Set(doc => doc.EmailApprovalUntil, until.UtcDateTime)
+                .Unset(doc => doc.EmailSentAt).Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt)
+                .Unset(doc => doc.LoginCodeHash),
+            new UpdateOptions { IsUpsert = true }, ct);
+
+    public async Task<PatientPortalIdentity?> IssueEmailCodeAsync(string emailHash, string inviteHash,
+        DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct)
+    {
+        var approved = Filter.Eq(doc => doc.ApprovedEmailHash, emailHash)
+            & Filter.Gt(doc => doc.EmailApprovalUntil, now.UtcDateTime);
+        // Do not pick an arbitrary record when two clinics approved the same mailbox.
+        var matches = await Find(approved).Limit(2).ToListAsync(ct);
+        if (matches.Count != 1) return null;
+        var eligible = approved & Filter.Eq(doc => doc.PatientId, matches[0].PatientId)
+            & (Filter.Eq(doc => doc.EmailSentAt, null) | Filter.Lte(doc => doc.EmailSentAt, now.AddMinutes(-1).UtcDateTime));
+        return Identity(await database.PatientPortalAccess.FindOneAndUpdateAsync(Session(), eligible,
+            Update.Set(doc => doc.InviteHash, inviteHash).Set(doc => doc.InviteExpiresAt, expiresAt.UtcDateTime)
+                .Set(doc => doc.EmailSentAt, now.UtcDateTime), cancellationToken: ct));
     }
 
     public Task IssueAsync(PatientPortalIdentity identity, string inviteHash, DateTimeOffset expiresAt, CancellationToken ct) =>
         database.PatientPortalAccess.UpdateOneAsync(Session(), ForPatient(identity),
-            Update.Set(doc => doc.InviteHash, inviteHash).Set(doc => doc.InviteExpiresAt, expiresAt.UtcDateTime),
+            ClearApproval.Set(doc => doc.InviteHash, inviteHash).Set(doc => doc.InviteExpiresAt, expiresAt.UtcDateTime),
             new UpdateOptions { IsUpsert = true }, ct);
 
     public Task RevokeAsync(PatientPortalIdentity identity, CancellationToken ct) =>
@@ -38,7 +92,7 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
 
     public async Task<PatientPortalIdentity?> RedeemInvitationAsync(string inviteHash, DateTimeOffset now, CancellationToken ct) =>
         Identity(await database.PatientPortalAccess.FindOneAndUpdateAsync(Session(), ValidInvitation(inviteHash, now),
-            Update.Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt), cancellationToken: ct));
+            ClearApproval.Unset(doc => doc.InviteHash).Unset(doc => doc.InviteExpiresAt), cancellationToken: ct));
 
     public async Task<PatientPortalIdentity?> FindLinkedAccountAsync(PatientAccountIdentity account, CancellationToken ct)
     {

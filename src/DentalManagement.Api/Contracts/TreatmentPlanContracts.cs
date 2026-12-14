@@ -6,7 +6,8 @@ public sealed record CreateTreatmentPlanRequest(
     DateTimeOffset StartDate,
     DateTimeOffset? EndDate,
     Guid? DoctorId,
-    string? Notes);
+    string? Notes,
+    string? AssistantName = null);
 
 public sealed record ApplyPromotionToTreatmentPlanRequest(
     string PromoCode);

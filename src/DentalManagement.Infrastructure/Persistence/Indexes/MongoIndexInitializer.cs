@@ -1,4 +1,6 @@
 using DentalManagement.Infrastructure.Persistence.Documents;
+using DentalManagement.Application.Patients;
+using DentalManagement.Infrastructure.Persistence.Repositories;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -28,6 +30,18 @@ public sealed class MongoIndexInitializer
                     new CreateIndexOptions { Name = "ix_patients_phone_dob" })
             ],
             cancellationToken: cancellationToken);
+
+        await _context.Database.GetCollection<TreatmentProgressEntry>(MongoTreatmentProgressRepository.Collection)
+            .Indexes.CreateOneAsync(new CreateIndexModel<TreatmentProgressEntry>(
+                Builders<TreatmentProgressEntry>.IndexKeys.Ascending(x => x.ClinicId).Ascending(x => x.PatientId)
+                    .Descending(x => x.Date).Descending(x => x.CreatedAt),
+                new CreateIndexOptions { Name = "ix_progress_clinic_patient_date" }), cancellationToken: cancellationToken);
+
+        await _context.Database.GetCollection<TreatmentProgressEntry>(MongoTreatmentProgressRepository.Collection)
+            .Indexes.CreateOneAsync(new CreateIndexModel<TreatmentProgressEntry>(
+                Builders<TreatmentProgressEntry>.IndexKeys.Ascending(x => x.ClinicId).Descending(x => x.Date)
+                    .Descending(x => x.CreatedAt).Descending(x => x.Id),
+                new CreateIndexOptions { Name = "ix_progress_clinic_work" }), cancellationToken: cancellationToken);
 
         await _context.MedicalImages.Indexes.CreateOneAsync(
             new CreateIndexModel<MedicalImageDocument>(
@@ -115,6 +129,8 @@ public sealed class MongoIndexInitializer
             [
                 new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
                     .Ascending(doc => doc.InviteHash), new CreateIndexOptions { Name = "ix_portal_invite_hash" }),
+                new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
+                    .Ascending(doc => doc.ApprovedEmailHash), new CreateIndexOptions { Name = "ix_portal_approved_email", Sparse = true }),
                 new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys
                     .Ascending(doc => doc.SessionHash), new CreateIndexOptions { Name = "ix_portal_session_hash" }),
                 new CreateIndexModel<PatientPortalAccessDocument>(Builders<PatientPortalAccessDocument>.IndexKeys

@@ -25,6 +25,45 @@ public static class PatientEndpoints
         // Lấy phòng khám từ tài khoản đang đăng nhập.
         group.RequireClinic();
 
+        group.MapGet("/treatment-progress", async (int? page, int? pageSize, string? scope, string? search,
+            DateOnly? from, DateOnly? to, bool? ascending, ICurrentUser user, TreatmentProgressService service, CancellationToken ct) =>
+        {
+            var query = new TreatmentWorkQuery(page ?? 1, pageSize ?? 20, scope ?? "patient", search?.Trim(), from, to, ascending ?? false);
+            if (query.Page < 1 || query.PageSize is < 1 or > 100 || ((long)query.Page - 1) * query.PageSize > int.MaxValue ||
+                query.Scope is not ("patient" or "doctor" or "current" or "next") || query.Search?.Length > 200 || from > to)
+                return Results.Problem(statusCode: 400, detail: "Kiểm tra bộ lọc, khoảng ngày và số trang.");
+            return Results.Ok(await service.WorkAsync(user.ClinicId!.Value, query, ct));
+        }).RequireAuthorization(DefaultPermissions.Patients.Read);
+
+        var progress = group.MapGroup("/{patientId:guid}/treatment-progress")
+            .RequireAuthorization(DefaultPermissions.Patients.Read);
+        progress.MapGet("", async (Guid patientId, ICurrentUser user, TreatmentProgressService service, CancellationToken ct) =>
+        {
+            var rows = await service.ListAsync(user.ClinicId!.Value, patientId, ct);
+            return rows == null ? Results.NotFound() : Results.Ok(rows);
+        });
+        progress.MapPost("", async (Guid patientId, TreatmentProgressInput input, ICurrentUser user,
+            TreatmentProgressService service, CancellationToken ct) =>
+        {
+            if (user.UserId is not Guid actor) return Results.Unauthorized();
+            var result = await service.SaveAsync(user.ClinicId!.Value, patientId, actor, null, null, input, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Patients.Update);
+        progress.MapPut("/{id:guid}", async (Guid patientId, Guid id, Guid version, TreatmentProgressInput input,
+            ICurrentUser user, TreatmentProgressService service, CancellationToken ct) =>
+        {
+            if (user.UserId is not Guid actor) return Results.Unauthorized();
+            var result = await service.SaveAsync(user.ClinicId!.Value, patientId, actor, id, version, input, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Patients.Update);
+        progress.MapDelete("/{id:guid}", async (Guid patientId, Guid id, Guid version, ICurrentUser user,
+            TreatmentProgressService service, CancellationToken ct) =>
+        {
+            if (user.UserId is not Guid actor) return Results.Unauthorized();
+            var result = await service.DeleteAsync(user.ClinicId!.Value, patientId, actor, id, version, ct);
+            return result.IsSuccess ? Results.NoContent() : ToProblem(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Patients.Update);
+
         // Danh sách, phân trang và tìm kiếm.
         group.MapGet("", async (
             int? page,
@@ -114,13 +153,15 @@ public static class PatientEndpoints
             [FromServices] PatientService service,
             CancellationToken ct) =>
         {
+            if (request.PrimaryDoctorId.HasValue && !user.HasPermission(DefaultPermissions.Doctors.Read))
+                return Results.Forbid();
             var result = await service.CreateAsync(
                 new CreatePatientCommand(
                     user.ClinicId!.Value,
                     request.FullName,
                     request.PatientCode,
                     request.PhoneNumber,
-                    request.DateOfBirth),
+                    request.DateOfBirth, request.Email, request.PrimaryDoctorId),
                 ct);
 
             return result.IsSuccess
@@ -143,13 +184,18 @@ public static class PatientEndpoints
             [FromServices] PatientService service,
             CancellationToken ct) =>
         {
+            // This address becomes the second factor for access to a medical record.
+            if (request.Email is not null && !user.HasPermission(DefaultPermissions.Patients.PortalAccess))
+                return Results.Problem(statusCode: 403, detail: "Cần quyền quản lý cổng bệnh nhân để thay đổi email nhận mã.");
+            if ((request.PrimaryDoctorId.HasValue || request.ClearPrimaryDoctor) && !user.HasPermission(DefaultPermissions.Doctors.Read))
+                return Results.Forbid();
             var result = await service.UpdateAsync(
                 new UpdatePatientCommand(
                     user.ClinicId!.Value,
                     id,
                     request.FullName,
                     request.PhoneNumber,
-                    request.DateOfBirth),
+                    request.DateOfBirth, request.Email, request.PrimaryDoctorId, request.ClearPrimaryDoctor),
                 ct);
 
             return result.IsSuccess
@@ -344,6 +390,7 @@ public static class PatientEndpoints
             {
                 "patient.not_found" => 404,
                 "patient.duplicate_code" => 409,
+                "progress.stale" => 409,
                 _ => 400
             },
             title: "Không thể xử lý bệnh nhân",
@@ -359,12 +406,12 @@ public sealed record CreatePatientRequest(
     string FullName,
     string? PatientCode = null,
     string? PhoneNumber = null,
-    DateOnly? DateOfBirth = null);
+    DateOnly? DateOfBirth = null, string? Email = null, Guid? PrimaryDoctorId = null);
 
 public sealed record UpdatePatientRequest(
     string FullName,
     string? PhoneNumber = null,
-    DateOnly? DateOfBirth = null);
+    DateOnly? DateOfBirth = null, string? Email = null, Guid? PrimaryDoctorId = null, bool ClearPrimaryDoctor = false);
 
 public sealed record PatientCreatedResponse(Guid Id);
 

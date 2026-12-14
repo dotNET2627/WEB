@@ -1,13 +1,32 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Patients;
 using DentalManagement.Domain.Patients;
 
 namespace DentalManagement.Application.Tests.Fakes;
 
 /// <summary>In-memory <see cref="IPatientRepository"/> for unit tests.</summary>
-internal sealed class FakePatientRepository : IPatientRepository
+internal sealed class FakePatientRepository : IPatientRepository, IPatientDoctorDirectory
 {
+    public Dictionary<(Guid ClinicId, Guid DoctorId), string> DoctorNames { get; } = [];
+
+    public Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(Guid clinicId, IEnumerable<Guid> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(DoctorNames
+            .Where(entry => entry.Key.ClinicId == clinicId && ids.Contains(entry.Key.DoctorId))
+            .ToDictionary(entry => entry.Key.DoctorId, entry => entry.Value));
+
     public List<Patient> Patients { get; } = [];
+
+    public Task<bool> SetMissingEmailAsync(Guid id, string email, CancellationToken ct)
+    {
+        var patient = Patients.Single(p => p.Id == id);
+        if (patient.Email is not null) return Task.FromResult(false);
+        patient.SetEmail(email);
+        return Task.FromResult(true);
+    }
+
+    public Task<Patient?> FindByCodeAsync(string code, CancellationToken ct) =>
+        Task.FromResult(Patients.SingleOrDefault(p => p.PatientCode == code));
 
     public bool FailUpdateMedicalHistory { get; set; }
     public bool FailUpdateOdontogram { get; set; }
@@ -64,7 +83,7 @@ internal sealed class FakePatientRepository : IPatientRepository
             items, paging.NormalizedPage, paging.NormalizedPageSize, items.Length));
     }
 
-    public Task<bool> UpdateProfileAsync(Patient patient, CancellationToken cancellationToken) =>
+    public Task<bool> UpdateProfileAsync(Patient patient, CancellationToken cancellationToken, Guid? assignmentClinicId = null) =>
         Task.FromResult(Find(patient.Id) is not null);
 
     public Task<bool> UpdateMedicalHistoryAsync(Patient patient, CancellationToken cancellationToken) =>
@@ -82,7 +101,7 @@ internal sealed class FakePatientRepository : IPatientRepository
                 membership.ClinicId,
                 membership.LegacyPatientCode,
                 membership.FirstVisitAt,
-                membership.AddedAt));
+                membership.AddedAt, membership.PrimaryDoctorId));
     }
 
     public Task<bool> UpdateVerificationAsync(Patient patient, CancellationToken cancellationToken) =>

@@ -171,6 +171,29 @@ public sealed class Invoice : AuditableEntity
         return Result<Payment>.Success(refund);
     }
 
+    public Result CorrectPayment(Guid paymentId, Payment? replacement)
+    {
+        var index = _payments.FindIndex(p => p.Id == paymentId);
+        if (index < 0 || Status == InvoiceStatus.Cancelled)
+            return Result.Failure("invoice.payment_not_found", "Không tìm thấy phiếu thu trên hóa đơn đang sử dụng.");
+        var old = _payments[index];
+        if (old.Amount <= 0 || old.RefundedPaymentId.HasValue || _payments.Any(p => p.RefundedPaymentId == paymentId))
+            return Result.Failure("invoice.refunded", "Không thể thay đổi giao dịch đã liên quan đến hoàn tiền.");
+        if (replacement is null)
+            _payments.RemoveAt(index);
+        else
+        {
+            if (replacement.Id != paymentId || replacement.RefundedPaymentId.HasValue || replacement.Amount <= 0 ||
+                replacement.Amount > old.Amount + OutstandingAmount)
+                return Result.Failure("invoice.overpayment", "Số tiền mới không hợp lệ hoặc vượt quá công nợ.");
+            _payments[index] = replacement;
+        }
+        Status = PaidAmount <= 0 ? InvoiceStatus.Unpaid :
+            OutstandingAmount <= 0.01m ? InvoiceStatus.Paid : InvoiceStatus.PartiallyPaid;
+        Touch();
+        return Result.Success();
+    }
+
     public Result Cancel()
     {
         if (Status == InvoiceStatus.Paid)
@@ -233,7 +256,8 @@ public sealed record InvoiceLine(
     int Quantity,
     decimal UnitPrice,
     Guid? ServiceId = null,
-    string? ToothNumber = null)
+    string? ToothNumber = null,
+    Guid? TreatmentStepId = null)
 {
     public decimal Amount => Quantity * UnitPrice;
 }
@@ -246,4 +270,12 @@ public sealed record Payment(
     string? Note = null,
     Guid? Id = null,
     Guid? RefundedPaymentId = null,
-    Guid? RefundedBy = null);
+    Guid? RefundedBy = null,
+    ReceiptDetail? Receipt = null);
+
+public sealed record ReceiptDetail(Guid ReceiptId, Guid CollectorId, string? Source,
+    IReadOnlyList<ReceiptAllocation> Allocations, string? ImageKey);
+
+// Invoice lines are append-only. The position distinguishes even two identical services.
+public sealed record ReceiptAllocation(int LineIndex, decimal Amount, string? Note,
+    Guid? DoctorId = null, string? DoctorName = null, bool CatalogSale = false);

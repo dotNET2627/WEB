@@ -1,9 +1,12 @@
 import { apiClient } from "@/lib/api-client";
-import type { FinancialReportDto } from "@/types/report";
+import type { ClinicReport, DashboardRange, FinancialReportDto } from "@/types/report";
 
 const BASE = "/api/v1/reports";
 
 export const reportService = {
+  getDashboard: (range: DashboardRange, signal: AbortSignal) =>
+    apiClient.get<ClinicReport>(`${BASE}/dashboard?${new URLSearchParams(range)}`, { signal, cache: "no-store" }),
+
   getFinancialReport: (params: {
     clinicId: string;
     from?: string;

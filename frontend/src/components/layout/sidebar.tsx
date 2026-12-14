@@ -11,7 +11,7 @@ import {
   LayoutDashboard,
   CalendarDays,
   Users,
-  FileText,
+  ClipboardList,
   Pill,
   Package,
   Tag,
@@ -24,7 +24,6 @@ import {
   Key,
   UserCheck,
   CreditCard,
-  TrendingUp,
   BellRing,
 } from "lucide-react";
 import { SITE } from "@/config/site";
@@ -38,27 +37,21 @@ interface NavItem {
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   requiredPermission?: string;
+  anyPermission?: string[];
   superAdminOnly?: boolean;
   children?: NavItem[];
 }
 
 const allSections: NavItem[] = [
-  {
-    label: "Tổng quan & Làm việc",
-    icon: LayoutDashboard,
-    children: [
-      { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, requiredPermission: "reports.view" },
-      { href: "/reception-appointments", label: "Tiếp đón & Lịch hẹn", icon: CalendarDays, requiredPermission: "appointments.read" },
-      { href: "/analytics", label: "Phân tích lâm sàng", icon: TrendingUp, requiredPermission: "reports.view" },
-    ],
-  },
+  { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, requiredPermission: "reports.view" },
+  { href: "/appointments", label: "Lịch hẹn", icon: CalendarDays, anyPermission: ["appointments.read", "reception.read"] },
   {
     label: "Quản lý Bệnh nhân",
     icon: Users,
     children: [
       { href: "/patients", label: "Bệnh nhân", icon: Users, requiredPermission: "patients.read" },
-      { href: "/treatment-plans", label: "Phác đồ điều trị", icon: FileText, requiredPermission: "patients.read" },
-      { href: "/prescriptions", label: "Đơn thuốc", icon: Pill, requiredPermission: "prescriptions.read" },
+      { href: "/treatment-plans", label: "Công việc", icon: ClipboardList, requiredPermission: "patients.read" },
+      { href: "/prescriptions", label: "Quản lý thuốc", icon: Pill, requiredPermission: "prescriptions.read" },
       { href: "/recalls", label: "Nhắc tái khám", icon: BellRing, requiredPermission: "patients.read" },
     ],
   },
@@ -86,13 +79,7 @@ const allSections: NavItem[] = [
       { href: "/clinics", label: "Chi nhánh", icon: Building2, requiredPermission: "clinics.read" },
     ],
   },
-  {
-    label: "Kho & Vật tư",
-    icon: Warehouse,
-    children: [
-      { href: "/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
-    ],
-  },
+  { href: "/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
   {
     label: "Hệ thống",
     icon: Settings,
@@ -109,6 +96,7 @@ function filterItems(items: NavItem[], hasPermission: (p: string) => boolean, us
     .map((item) => {
       if (item.superAdminOnly && !userRoles.includes("SuperAdmin")) return null;
       if (item.requiredPermission && !hasPermission(item.requiredPermission)) return null;
+      if (item.anyPermission && !item.anyPermission.some(hasPermission)) return null;
       if (item.children) {
         const filteredChildren = filterItems(item.children, hasPermission, userRoles);
         if (filteredChildren.length === 0) return null;
@@ -128,7 +116,9 @@ function hasActiveChild(pathname: string, children: NavItem[]): boolean {
   return children.some((child) => isActive(pathname, child.href) || (child.children && hasActiveChild(pathname, child.children)));
 }
 
-function NavLink({ item, pathname, onClick, depth = 0 }: { item: NavItem; pathname: string; onClick: () => void; depth?: number }) {
+function NavLink({ item, pathname, onClick, depth = 0, collapsed = false }: {
+  item: NavItem; pathname: string; onClick: () => void; depth?: number; collapsed?: boolean;
+}) {
   const active = isActive(pathname, item.href);
   if (!item.href) return null;
   const Icon = item.icon;
@@ -141,7 +131,10 @@ function NavLink({ item, pathname, onClick, depth = 0 }: { item: NavItem; pathna
       href={item.href}
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all duration-150 ${
+      title={collapsed ? item.label : undefined}
+      className={`flex items-center gap-2 rounded-lg transition-colors duration-150 ${
+        isChild ? "py-1.5 pr-3" : collapsed ? "px-3 py-2.5" : "px-3 py-2"
+      } ${
         active
           ? "bg-brand-soft text-brand"
           : isGrandChild
@@ -149,10 +142,10 @@ function NavLink({ item, pathname, onClick, depth = 0 }: { item: NavItem; pathna
           : isChild
           ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-      } ${isGrandChild ? "pl-10" : isChild ? "pl-8" : "pl-3"}`}
+      } ${isGrandChild ? "pl-10" : isChild ? "pl-8" : ""}`}
     >
-      {Icon && <Icon className={`w-4 h-4 flex-shrink-0 ${active ? "text-brand" : isGrandChild ? "text-slate-400" : "text-slate-400"}`} aria-hidden="true" />}
-      <span className={`truncate ${isGrandChild ? "text-xs font-normal" : isChild ? "text-sm font-normal" : "text-sm font-medium"}`}>
+      {Icon && <Icon className={`shrink-0 ${isChild ? "size-4" : "size-5"} ${active ? "text-brand" : isChild ? "text-slate-400" : "text-slate-500"}`} aria-hidden="true" />}
+      <span className={collapsed ? "sr-only" : `truncate ${isGrandChild ? "text-xs font-normal" : isChild ? "text-sm font-normal" : "text-sm font-medium"}`}>
         {item.label}
       </span>
     </Link>
@@ -175,7 +168,7 @@ function NavGroup({ item, pathname, level, onClick, collapsed }: { item: NavItem
       <div style={{ marginLeft: indent }}>
         <button
           type="button"
-          onClick={() => { setOpen(!open); onClick(); }}
+          onClick={() => setOpen(!open)}
           className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
             hasActive
               ? "text-brand bg-brand-soft"
@@ -208,7 +201,7 @@ function NavGroup({ item, pathname, level, onClick, collapsed }: { item: NavItem
       {/* Group Header */}
       <button
         type="button"
-        onClick={() => { setOpen(!open); onClick(); }}
+        onClick={() => setOpen(!open)}
         className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 transition-all duration-150 ${
           hasActive
             ? "text-brand bg-brand-soft"
@@ -219,7 +212,7 @@ function NavGroup({ item, pathname, level, onClick, collapsed }: { item: NavItem
         aria-expanded={open}
       >
         {Icon && <Icon className={`w-5 h-5 flex-shrink-0 ${hasActive ? "text-brand" : isTopLevel ? "text-slate-500" : "text-slate-400"}`} aria-hidden="true" />}
-        <span className={`truncate flex-1 ${isTopLevel ? "" : "text-xs font-normal"}`}>{item.label}</span>
+        <span className={`truncate flex-1 text-left ${isTopLevel ? "" : "text-xs font-normal"}`}>{item.label}</span>
         <span className="ml-auto flex items-center">
           {open ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
         </span>
@@ -243,7 +236,7 @@ function NavGroup({ item, pathname, level, onClick, collapsed }: { item: NavItem
   );
 }
 
-function UserProfile({ user, onLogout, isLoggingOut, collapsed }: { user: any; onLogout: () => void; isLoggingOut: boolean; collapsed: boolean }) {
+function UserProfile({ user, onLogout, isLoggingOut, collapsed }: { user: ReturnType<typeof useAuth>["user"]; onLogout: () => void; isLoggingOut: boolean; collapsed: boolean }) {
   const isSuperAdmin = Boolean(
     user?.roles?.some((r: string) => r.toLowerCase() === "superadmin")
   );
@@ -351,12 +344,12 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
 
   const closeMobile = onMobileClose;
 
-  const renderNav = () => (
-    <nav className="space-y-2" aria-label="Danh mục phòng khám">
-      {visibleSections.map((section) => (
-        <NavGroup key={section.label} item={section} pathname={pathname} level={0} onClick={closeMobile} collapsed={collapsed} />
-      ))}
-    </nav>
+  const renderNav = (compact: boolean) => visibleSections.map((section) =>
+    section.children ? (
+      <NavGroup key={section.label} item={section} pathname={pathname} level={0} onClick={closeMobile} collapsed={compact} />
+    ) : (
+      <NavLink key={section.href} item={section} pathname={pathname} onClick={closeMobile} collapsed={compact} />
+    )
   );
 
   return (
@@ -380,8 +373,8 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
         </div>
 
         {/* Navigation - scrollable area */}
-        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-1" aria-label="Danh mục phòng khám">
-          {renderNav()}
+        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-2" aria-label="Danh mục phòng khám">
+          {renderNav(collapsed)}
         </nav>
 
         {/* User Profile - fixed bottom */}
@@ -409,8 +402,8 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
                 <X size={22} aria-hidden="true" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto p-4 space-y-1">
-              {renderNav()}
+            <nav className="flex-1 overflow-y-auto p-4 space-y-2" aria-label="Danh mục phòng khám">
+              {renderNav(false)}
             </nav>
             <div className="shrink-0 border-t border-slate-200 p-4">
               <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={false} />

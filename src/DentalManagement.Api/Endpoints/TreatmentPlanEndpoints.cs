@@ -6,6 +6,7 @@ using DentalManagement.Application.Security;
 using DentalManagement.Application.Treatments.ApplyPromotion;
 using DentalManagement.Application.Treatments.Common;
 using DentalManagement.Application.Treatments.CreateTreatmentPlan;
+using DentalManagement.Application.Treatments.DeleteTreatmentPlan;
 using DentalManagement.Application.Treatments.ExportTreatmentPlanPdf;
 using DentalManagement.Application.Treatments.GetTreatmentPlanFinancialSummary;
 using DentalManagement.Application.Treatments.GetTreatmentPlansByPatient;
@@ -86,6 +87,19 @@ public static class TreatmentPlanEndpoints
         })
         .WithName("GetTreatmentPlansByPatient")
         .RequireAuthorization(DefaultPermissions.Patients.Read);
+
+        group.MapDelete("/{planId:guid}", async (
+            Guid patientId, Guid planId, ICurrentUser user,
+            ICommandHandler<DeleteTreatmentPlanCommand, Result> handler, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } actor) return Results.Unauthorized();
+            var result = await handler.Handle(new(user.ClinicId!.Value, patientId, planId, actor), ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : Results.Problem(statusCode: StatusCodes.Status404NotFound, detail: result.Error!.Message);
+        })
+        .WithName("DeleteTreatmentPlan")
+        .RequireAuthorization(DefaultPermissions.Patients.Update);
 
         group.MapPut("/{planId:guid}", async (
             Guid patientId,
@@ -281,7 +295,7 @@ public static class TreatmentPlanEndpoints
 
     private static CreateTreatmentPlanCommand ToDetails(Guid patientId, Guid clinicId, CreateTreatmentPlanRequest request) =>
         new(patientId, clinicId, request.Name, request.EstimatedCost, request.StartDate,
-            request.EndDate, request.DoctorId, request.Notes);
+            request.EndDate, request.DoctorId, request.Notes, request.AssistantName);
 
     private static IResult ToEditResponse(Result<TreatmentPlanDto> result) =>
         result.IsSuccess

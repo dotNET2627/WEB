@@ -1,11 +1,36 @@
 import { apiClient } from "@/lib/api-client";
 
+export interface MedicineInput {
+  name: string;
+  category: string;
+  unit: string;
+  route: string;
+  instructions: string;
+  descriptionHtml: string;
+}
+
+export interface Medicine extends MedicineInput {
+  id: string;
+  createdAt: string;
+}
+
+const medicines = "/api/v1/prescriptions/medicines";
+export const medicineService = {
+  list: (signal: AbortSignal) => apiClient.get<Medicine[]>(medicines, { signal }),
+  save: (input: MedicineInput, id?: string) => id
+    ? apiClient.put<Medicine, MedicineInput>(`${medicines}/${id}`, input)
+    : apiClient.post<Medicine, MedicineInput>(medicines, input),
+};
+
 export interface PrescriptionCatalogItem {
   id: string;
   code: string;
   name: string;
   unit: string;
+  route?: string | null;
 }
+
+export type Directions = { route: string; perDay: string; perDose: string; duration: string };
 
 export interface PrescriptionLine {
   inventoryItemId: string | null;
@@ -13,11 +38,14 @@ export interface PrescriptionLine {
   unit: string;
   quantity: number;
   dosage: string;
+  directions?: Directions | null;
   instructions?: string;
 }
 
 export interface PrescriptionInput {
+  header?: { requestedDoctorId: string | null; date: string; printDate: string } | null;
   appointmentId: string | null;
+  treatmentProgressId?: string | null;
   diagnosis: string;
   notes?: string;
   lines: PrescriptionLine[];
@@ -30,7 +58,10 @@ export interface Prescription extends PrescriptionInput {
   patientName?: string;
   patientCode?: string;
   doctorName?: string;
+  doctorId?: string | null;
+  requestedDoctorName?: string | null;
   ownsPrescription: boolean;
+  canEditDraft: boolean;
   status: "Draft" | "Issued" | "Cancelled" | "Dispensed";
   createdAt: string;
   issuedAt?: string;
