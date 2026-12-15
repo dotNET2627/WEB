@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5260";
 const MONGO_URI = process.env.E2E_MONGO_URI || "mongodb://localhost:27017/dental_e2e_test";
+const MONGO_DOCKER_CONTAINER = process.env.E2E_MONGO_DOCKER_CONTAINER || "";
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "";
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "";
 
@@ -11,6 +12,14 @@ function todayLocalIso(): string {
 }
 
 function runMongosh(script: string): void {
+  if (MONGO_DOCKER_CONTAINER) {
+    execFileSync(
+      "docker",
+      ["exec", "-i", MONGO_DOCKER_CONTAINER, "mongosh", MONGO_URI, "--quiet", "--eval", script],
+      { stdio: "pipe" }
+    );
+    return;
+  }
   execFileSync("mongosh", [MONGO_URI, "--quiet", "--eval", script], { stdio: "pipe" });
 }
 
@@ -63,26 +72,49 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
       await page.getByLabel("Đến ngày").fill(today);
       await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
 
-      // 5. Authenticate API client to read ClinicId, PatientId, and create real Expense via API
+      // 5. Authenticate API client, ensure isolated Clinic + Patient fixtures exist
       const loginRes = await request.post(`${API_BASE}/api/v1/auth/login`, {
         data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
       });
       expect(loginRes.ok()).toBeTruthy();
       const loginJson = await loginRes.json();
-      const token: string = loginJson.accessToken;
-      const headers = { Authorization: `Bearer ${token}` };
+      let token: string = loginJson.accessToken;
+      let headers = { Authorization: `Bearer ${token}` };
 
       const meRes = await request.get(`${API_BASE}/api/v1/auth/me`, { headers });
       expect(meRes.ok()).toBeTruthy();
-      const clinicId: string = (await meRes.json()).activeClinicId;
+      let clinicId: string | null = (await meRes.json()).activeClinicId ?? null;
 
-      const patientsRes = await request.get(`${API_BASE}/api/v1/patients?page=1&pageSize=1`, { headers });
-      expect(patientsRes.ok()).toBeTruthy();
-      const patientId: string = (await patientsRes.json()).items[0].id;
+      if (!clinicId) {
+        const clinicRes = await request.post(`${API_BASE}/api/v1/clinics`, {
+          headers,
+          data: { name: `${tag} Clinic`, code: tag.slice(-10) },
+        });
+        expect(clinicRes.ok()).toBeTruthy();
+        clinicId = (await clinicRes.json()).id as string;
+        const switchRes = await request.post(`${API_BASE}/api/v1/auth/switch-clinic`, {
+          headers,
+          data: { targetClinicId: clinicId },
+        });
+        expect(switchRes.ok()).toBeTruthy();
+        token = (await switchRes.json()).accessToken;
+        headers = { Authorization: `Bearer ${token}` };
+      }
+      expect(clinicId).toBeTruthy();
 
-      // Seed real Expense and Invoices into MongoDB (standalone MongoDB does not support multi-doc transactions)
+      const patientRes = await request.post(`${API_BASE}/api/v1/patients`, {
+        headers,
+        data: { fullName: `${tag} Patient`, patientCode: `E2E-${tag.slice(-8)}` },
+      });
+      expect(patientRes.ok()).toBeTruthy();
+      const patientId: string = (await patientRes.json()).id;
+      expect(patientId).toBeTruthy();
+
+      // Seed real Expense, Invoices, and an isolated Clinic B invoice (must not leak into Clinic A)
       const inv1Id = crypto.randomUUID();
       const inv2Id = crypto.randomUUID();
+      const invClinicBId = crypto.randomUUID();
+      const clinicBId = crypto.randomUUID();
       const pay2Id = crypto.randomUUID();
       const expId = crypto.randomUUID();
       const nowIso = new Date().toISOString();
@@ -136,16 +168,34 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
             updatedAt: dto,
             lines: [{ Description: "E2E Nhổ răng", Quantity: 1, UnitPrice: NumberDecimal("500000"), ServiceId: null, ToothNumber: null }],
             payments: [{ _id: UUID("${pay2Id}"), Amount: NumberDecimal("200000"), Method: "Cash", PaidAt: dto, Reference: null, Note: "${tag} thu trước khi hủy" }]
+          },
+          {
+            _id: UUID("${invClinicBId}"),
+            patientId: UUID("${patientId}"),
+            clinicId: UUID("${clinicBId}"),
+            invoiceNumber: "${tag}-B",
+            appointmentId: null,
+            status: "Paid",
+            discountAmount: NumberDecimal("0"),
+            discountPercent: NumberDecimal("0"),
+            notes: "${tag}",
+            issuedAt: dto,
+            createdAt: dto,
+            updatedAt: dto,
+            lines: [{ Description: "E2E Clinic B", Quantity: 1, UnitPrice: NumberDecimal("99000000"), ServiceId: null, ToothNumber: null }],
+            payments: [{ _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("99000000"), Method: "Cash", PaidAt: dto, Reference: null, Note: "${tag} Clinic B" }]
           }
         ]);
       `);
 
-      // Verify API response directly before refund
+      // Verify API response directly before refund (Clinic B's 99M must be isolated)
       const dashRes1 = await request.get(`${API_BASE}/api/v1/reports/financial-dashboard?preset=today`, { headers });
       expect(dashRes1.ok()).toBeTruthy();
       const dash1 = await dashRes1.json();
       expect(dash1.invoicedRevenue).toBeGreaterThanOrEqual(1_000_000);
+      expect(dash1.invoicedRevenue).toBeLessThan(99_000_000);
       expect(dash1.collectedRevenue).toBeGreaterThanOrEqual(800_000);
+      expect(dash1.collectedRevenue).toBeLessThan(99_000_000);
       expect(dash1.totalExpenses).toBeGreaterThanOrEqual(150_000);
       expect(dash1.netCashFlow).toBe(dash1.collectedRevenue - dash1.totalExpenses);
 
@@ -197,11 +247,16 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
       });
       expect(invalidPresetRes.status()).toBe(400);
     } finally {
-      // Clean up E2E test records
-      runMongosh(`
-        db.invoices.deleteMany({ notes: "${tag}" });
-        db.expenses.deleteMany({ description: "${tag} Vật tư" });
-      `);
+      // Clean up E2E test records without masking any original test failure
+      try {
+        runMongosh(`
+          db.invoices.deleteMany({ notes: "${tag}" });
+          db.expenses.deleteMany({ description: "${tag} Vật tư" });
+          db.patients.deleteMany({ fullName: "${tag} Patient" });
+        `);
+      } catch (cleanupErr) {
+        console.error("E2E cleanup warning:", cleanupErr);
+      }
     }
   });
 });

@@ -17,8 +17,8 @@
 3. **`unallocatedReceipts` tách khỏi `invoices`**: Khi một phiếu thu (`PatientFinance`) chỉ phân bổ một phần hoặc chưa phân bổ (`UnallocatedReceipt`), phần tiền dư nằm ở collection `unallocatedReceipts` và **không** được `MongoInvoiceRepository.GetForFinancialReportAsync()` trả về.
 4. **Một Receipt phân bổ nhiều Invoice**: Trong `PatientFinance`, một `ReceiptId` tạo nhiều `Payment` trên nhiều `Invoice` khác nhau, mỗi `Payment` chỉ chứa phần `Amount` và `Allocations` thuộc hóa đơn đó -> không bị tính trùng khi duyệt `Invoice.Payments`.
 5. **Tổng phân bổ không khớp `Payment.Amount` hoặc `ReceiptAllocation.DoctorId == null`**:
-   - *Under-allocation* (`allocatedSum < payment.Amount`): không sửa dữ liệu gốc; cộng từng `alloc.Amount` cho bác sĩ tương ứng và đưa phần chênh lệch dương `payment.Amount - allocatedSum` vào `Unattributed`.
-   - *Over-allocation* (`allocatedSum > payment.Amount`): không cho phép tổng phân bổ vượt `payment.Amount` (tránh sai lệch đối soát Phase 2). Bỏ qua `Receipt.Allocations` bị lỗi, fallback về `InvoiceAllocation` theo dòng (`TreatmentStep` / `InvoiceLine`), hoặc đưa toàn bộ `payment.Amount` vào `Unattributed` nếu không xác định được dòng, đồng thời đánh dấu cảnh báo toàn vẹn dữ liệu.
+   - *Under-allocation* (`allocatedSum < payment.Amount`): giữ nguyên các `alloc.Amount` hợp lệ và đưa phần chênh lệch `payment.Amount - allocatedSum` vào `Unattributed`.
+   - *Over-allocation* (`allocatedSum > payment.Amount`): không âm thầm scale/normalize dữ liệu lỗi; loại bỏ `Receipt.Allocations` không hợp lệ, fallback về `InvoiceAllocation` theo dòng (`TreatmentStep` / `InvoiceLine`), nếu fallback không tạo được phân bổ hợp lệ thì đưa toàn bộ `payment.Amount` vào `Unattributed`, và ghi nhận cảnh báo toàn vẹn dữ liệu (`data-integrity warning`).
 6. **Truy vấn `ITreatmentStepRepository` theo Clinic + Khoảng thời gian**: Hiện tại `ITreatmentStepRepository` chỉ có `GetByIdAsync` và `GetByTreatmentPlanIdAsync`; chưa có hàm truy vấn các `TreatmentStep` `Completed` theo `ClinicId` và `CompletedAt` trong khoảng `[from, to]`.
 
 ### 1.3 Đồng bộ Timezone (Không hardcode `UTC+7` rải rác)

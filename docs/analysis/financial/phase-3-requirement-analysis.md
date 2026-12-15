@@ -31,11 +31,9 @@ Trong codebase hiện tại (`TreatmentPlan`, `TreatmentStep`, `Invoice`, `Invoi
   - Tổng `InvoicedAmount` (tất cả bác sĩ + `Unattributed`) == `FinancialDashboard.InvoicedRevenue`.
   - Tổng `CollectedAmount` (tất cả bác sĩ + `Unattributed`) == `FinancialDashboard.CollectedRevenue`.
 
-## 4. Phạm vi đối soát với `unallocatedReceipts` (Từ Phase 2)
-
-- Qua kiểm tra `IInvoiceRepository`, `MongoInvoiceRepository` và `PatientFinance`: các khoản tiền thu chưa phân bổ vào hóa đơn được lưu riêng trong collection `unallocatedReceipts` (`UnallocatedReceipt`), **không nằm trong `invoices`**.
-- `MongoInvoiceRepository.GetForFinancialReportAsync()` và `GetFinancialDashboardHandler` (Phase 2) **không** đọc `unallocatedReceipts`, nên `FinancialDashboard.CollectedRevenue` hiện chỉ tính tiền đã ghi nhận trên `Invoice.Payments`.
-- Do đó, Phase 3 cũng chỉ tổng hợp `CollectedAmount` từ `Invoice.Payments` để khớp 100% với `FinancialDashboard.CollectedRevenue`, và ghi nhận rõ `unallocatedReceipts` nằm ngoài phạm vi đối soát hiện tại cho tới khi được phân bổ vào hóa đơn (hoặc có quy tắc báo cáo tiền tạm ứng riêng).
+- **4. Phạm vi đối soát với `unallocatedReceipts` (Từ Phase 2 — Quy tắc chốt)**:
+  - `unallocatedReceipts` được lưu trong collection riêng `unallocatedReceipts`, không nằm trong `invoices` và **không** được tính vào `FinancialDashboard.CollectedRevenue` (Phase 2).
+  - **Quy tắc Phase 3**: Giữ `unallocatedReceipts` **loại trừ khỏi `DoctorRevenue.CollectedAmount`** để tổng đối soát khớp 100% với Phase 2. Trong phạm vi tương lai có thể hiển thị thêm một chỉ số tham khảo tách biệt hoàn toàn (informational metric), không bao giờ gộp vào doanh thu bác sĩ.
 
 ## 4. Yêu cầu chức năng Phase 3
 - **Chỉ số theo từng bác sĩ**:
@@ -56,13 +54,12 @@ Trong codebase hiện tại (`TreatmentPlan`, `TreatmentStep`, `Invoice`, `Invoi
 - Các hóa đơn legacy (`TreatmentStepId == null` trên `InvoiceLine` và `Receipt == null` trên `Payment`) không lưu `DoctorId` trực tiếp.
 - **Nguyên tắc**: Không tự nội suy lịch sử bằng tên dịch vụ hay đoán bác sĩ. Các giao dịch lịch sử thiếu liên kết sẽ được gom minh bạch vào mục **Unattributed** và ghi chú rõ trên UI.
 
-## 6. Open Questions (Cần xác nhận nghiệp vụ trước khi code)
-1. **Phân bổ Refund một phần trên hóa đơn nhiều bác sĩ**:
-   - *Hiện trạng (`InvoiceAllocation.Replay`)*: Trừ hoàn tiền theo thứ tự ngược từ dòng cuối lên dòng đầu (`i = remaining.Length - 1` xuống `0`).
-   - *So sánh*: Giữ reverse-order bảo đảm `CollectedAmount` từng bác sĩ khớp 100% số dư dòng trong `PatientFinance` và tái sử dụng trực tiếp `InvoiceAllocation.PaymentAllocations(invoice)`. Đổi sang chia tỷ lệ (`proportional`) công bằng hơn khi hoàn tiền chung nhưng sẽ lệch với `PatientFinance` nếu không sửa cả `InvoiceAllocation`.
-   - *Đề xuất*: Giữ nguyên `InvoiceAllocation.Replay` (reverse-order) để nhất quán toàn hệ thống. Cần người dùng xác nhận giữ nguyên hay đổi sang proportional.
-2. **Hiển thị `unallocatedReceipts` (tiền thu tạm ứng chưa phân bổ)**:
-   - *Đề xuất*: Loại trừ khỏi `CollectedAmount` để khớp 100% `FinancialDashboard.CollectedRevenue` (Phase 2). Nếu cần minh bạch tiền tạm ứng, hiển thị thêm một chỉ số tham khảo riêng `UnallocatedReceiptsAmount` tách biệt hoàn toàn khỏi doanh thu bác sĩ.
-3. **Timezone thống nhất**:
-   - *Hiện trạng*: `AppointmentSchedule.ClinicOffset` (`+07:00`) được dùng trong các báo cáo, nhưng `PatientFinance.cs` và `PatientPortalService.cs` vẫn còn `TimeSpan.FromHours(7)` hardcode cục bộ.
-   - *Đề xuất*: Dùng chung `AppointmentSchedule.ClinicOffset` (hoặc hằng số dùng chung trong `Application.Common`) cho mọi xử lý ngày của Phase 3 (`CompletedAt`, `IssuedAt`, `PaidAt`), không hardcode `FromHours(7)` mới.
+## 6. Quyết định nghiệp vụ đã chốt (Finalized Implementation Rules)
+1. **Refund Allocation (Đã chốt)**: Sử dụng chính sách **reverse-order của `InvoiceAllocation.Replay` / `PaymentAllocations(invoice)`** (trừ hoàn tiền từ dòng cuối lên dòng đầu theo thứ tự append của `Payments`) để đồng nhất 100% với số dư dòng trên `PatientFinance`. Không áp dụng proportional allocation riêng lẻ cho Phase 3.
+2. **Allocation Mismatch (Đã chốt)**:
+   - *Under-allocation* (`allocatedSum < payment.Amount`): giữ nguyên các `Receipt.Allocations` hợp lệ, đưa phần chênh lệch `payment.Amount - allocatedSum` vào `Unattributed`.
+   - *Over-allocation* (`allocatedSum > payment.Amount`): không tự động scale/normalize; loại bỏ `Receipt.Allocations` không hợp lệ đó, fallback sang `InvoiceAllocation` theo dòng hóa đơn (`TreatmentStep` / `InvoiceLine`), nếu fallback không ra phân bổ hợp lệ thì đưa toàn bộ `payment.Amount` vào `Unattributed`, đồng thời ghi nhận cảnh báo toàn vẹn dữ liệu (`data-integrity warning`).
+3. **`UnallocatedReceipt` (Đã chốt)**: Loại trừ khỏi `DoctorRevenue.CollectedAmount` để nhất quán với Phase 2 (`CollectedRevenue`). Có thể hiển thị như chỉ số tham khảo riêng ở phạm vi tương lai, không trộn vào doanh thu bác sĩ.
+4. **Timezone (Đã chốt)**: Dùng duy nhất `AppointmentSchedule.ClinicOffset` làm nguồn cấu hình múi giờ cho biên độ lọc `[from, to]` và gom nhóm biểu đồ của `CompletedAt`, `IssuedAt`, `PaidAt`. Không tạo thêm hằng số `TimeSpan.FromHours(7)` hardcode mới.
+
+*(Tất cả các câu hỏi nghiệp vụ trọng yếu đã được chốt. Phase 3 sẵn sàng để triển khai.)*

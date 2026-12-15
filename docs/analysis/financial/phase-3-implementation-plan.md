@@ -23,12 +23,12 @@ Với kỳ lọc `[from, to]` (tính theo `AppointmentSchedule.ClinicOffset` UTC
        - Nếu `payment.Receipt == null`: dùng `InvoiceAllocation.PaymentAllocations(invoice)[payment.Id]` để lấy số tiền phân bổ cho từng dòng `i`, gán vào `lineDoctorId(i) ?? Unattributed`.
    - **Edge cases xử lý Payment & Refund**:
      - *1 Receipt nhiều Invoice*: mỗi `Invoice.Payment` chỉ giữ `Amount` và `Receipt.Allocations` của riêng hóa đơn đó -> cộng trực tiếp không bị trùng.
-     - *Receipt có phần chưa phân bổ (`unallocatedReceipts`)*: không nằm trong `Invoice.Payments`, loại trừ khỏi `CollectedAmount` để khớp 100% Phase 2 (`CollectedRevenue`); có thể hiển thị thêm `unallocatedReceiptsAmount` ở phần tham khảo riêng nếu được xác nhận.
+     - *Receipt có phần chưa phân bổ (`unallocatedReceipts`)*: loại trừ khỏi `DoctorRevenue.CollectedAmount` để khớp 100% Phase 2 (`CollectedRevenue`); chỉ xem xét hiển thị như một chỉ số tham khảo riêng ở phạm vi tương lai, không trộn vào doanh thu bác sĩ.
      - *Tổng `Receipt.Allocations` != `Payment.Amount`*:
-       - Under-allocated (`allocatedSum < payment.Amount`): giữ nguyên từng `alloc.Amount` và đưa `payment.Amount - allocatedSum` vào `Unattributed`.
-       - Over-allocated (`allocatedSum > payment.Amount`): không làm lệch tổng Phase 2; bỏ qua `Receipt.Allocations` sai lệch, fallback phân bổ theo dòng hóa đơn hoặc đưa toàn bộ `payment.Amount` vào `Unattributed`.
+       - Under-allocated (`allocatedSum < payment.Amount`): giữ nguyên các `alloc.Amount` hợp lệ và đưa `payment.Amount - allocatedSum` vào `Unattributed`.
+       - Over-allocated (`allocatedSum > payment.Amount`): không scale/normalize dữ liệu sai; loại bỏ `Receipt.Allocations` không hợp lệ, fallback `InvoiceAllocation` theo dòng hóa đơn (`TreatmentStep` / `InvoiceLine`), nếu fallback không ra kết quả hợp lệ thì đưa toàn bộ `payment.Amount` vào `Unattributed`, và ghi nhận `data-integrity warning`.
      - *`ReceiptAllocation.DoctorId == null`*: fallback `line.DoctorId ?? step.DoctorId ?? plan.DoctorId ?? Unattributed`.
-     - *Nhiều Refund trên 1 Payment / Refund khác kỳ / Invoice Cancelled*: tái sử dụng `InvoiceAllocation.PaymentAllocations(invoice)` (reverse-order từ dòng cuối lên dòng đầu theo thứ tự append của `Payments`), trừ vào `CollectedAmount` và cộng vào `RefundAmount` của bác sĩ nhận payment gốc tại ngày `Refund.PaidAt` thực tế (kể cả trên hóa đơn `Cancelled`).
+     - *Nhiều Refund trên 1 Payment / Refund khác kỳ / Invoice Cancelled*: sử dụng chính sách reverse-order của `InvoiceAllocation.Replay` / `PaymentAllocations(invoice)` (nhất quán với `PatientFinance`), trừ vào `CollectedAmount` và cộng vào `RefundAmount` của bác sĩ nhận payment gốc tại ngày `Refund.PaidAt` thực tế (kể cả trên hóa đơn `Cancelled`).
 
 4. **Đối soát bắt buộc**:
    - $\sum_{\text{all doctors + unattributed}} \text{InvoicedAmount} == \text{FinancialDashboard.InvoicedRevenue}$

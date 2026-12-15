@@ -138,6 +138,9 @@ jobs:
       - name: Run DICOM tests
         run: node --test tests/unit/dicom.test.mjs
 
+      - name: Run Financial E2E config tests
+        run: node --test tests/unit/financial-e2e-config.test.mjs
+
       - name: Production build
         run: npm run build
         env:
@@ -191,16 +194,29 @@ jobs:
         working-directory: frontend
         run: npx playwright install --with-deps chromium
 
+      - name: Validate E2E credentials
+        env:
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$E2E_ADMIN_EMAIL" ] || [ -z "$E2E_ADMIN_PASSWORD" ]; then
+            echo "::error::E2E_ADMIN_EMAIL (repo variable) and E2E_ADMIN_PASSWORD (repo secret) must be configured."
+            exit 1
+          fi
+
       - name: Run Financial Dashboard E2E
         env:
-          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_ENVIRONMENT: Staging
           ASPNETCORE_URLS: http://127.0.0.1:5260
           MongoDb__ConnectionString: mongodb://127.0.0.1:27017/?replicaSet=rs0
           MongoDb__DatabaseName: DentalManagementE2E
+          Bootstrap__AdminEmail: ${{ vars.E2E_ADMIN_EMAIL }}
+          Bootstrap__AdminPassword: ${{ secrets.E2E_ADMIN_PASSWORD }}
           Jwt__SecretKey: DentalManagement-Integration-Fixtures-Only
           E2E_MONGO_URI: mongodb://127.0.0.1:27017/DentalManagementE2E
-          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || 'admin@clinic.vn' }}
-          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD || 'Password123!' }}
+          E2E_MONGO_DOCKER_CONTAINER: dental-e2e-mongo
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:5260
         run: |
           cleanup() {
@@ -217,11 +233,18 @@ jobs:
 
           dotnet src/DentalManagement.Api/bin/Release/net10.0/DentalManagement.Api.dll > financial-e2e-api.log 2>&1 &
           api_pid=$!
-          timeout 45 bash -c 'until curl -fsS http://127.0.0.1:5260/health/live >/dev/null 2>&1; do sleep 1; done'
+          if ! timeout 45 bash -c 'until curl -fsS http://127.0.0.1:5260/health >/dev/null 2>&1; do sleep 1; done'; then
+            tail -100 financial-e2e-api.log
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:5260/health/live >/dev/null
 
           (cd frontend && npm run start) > financial-e2e-fe.log 2>&1 &
           fe_pid=$!
-          timeout 30 bash -c 'until curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; do sleep 1; done'
+          if ! timeout 30 bash -c 'until curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; do sleep 1; done'; then
+            tail -100 financial-e2e-fe.log
+            exit 1
+          fi
 
           (cd frontend && npx playwright test tests/e2e/financial-dashboard.spec.ts)
 
