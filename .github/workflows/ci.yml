@@ -205,11 +205,15 @@ jobs:
 
       - name: Validate E2E credentials
         env:
-          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
         run: |
           if [ -z "$E2E_ADMIN_EMAIL" ] || [ -z "$E2E_ADMIN_PASSWORD" ]; then
-            echo "::error::E2E_ADMIN_EMAIL (repo variable) and E2E_ADMIN_PASSWORD (repo secret) must be configured."
+            echo "::error::E2E_ADMIN_EMAIL (repo variable or secret) and E2E_ADMIN_PASSWORD (repo secret) must be configured."
+            exit 1
+          fi
+          if [ "${#E2E_ADMIN_PASSWORD}" -lt 12 ] || [ "$E2E_ADMIN_PASSWORD" = "Password123!" ]; then
+            echo "::error::E2E_ADMIN_PASSWORD must be at least 12 characters and must not reuse the development fixture password."
             exit 1
           fi
 
@@ -220,12 +224,12 @@ jobs:
           MongoDb__ConnectionString: mongodb://127.0.0.1:27017/?replicaSet=rs0
           MongoDb__DatabaseName: DentalManagementE2E
           Redis__ConnectionString: 127.0.0.1:6379
-          Bootstrap__AdminEmail: ${{ vars.E2E_ADMIN_EMAIL }}
+          Bootstrap__AdminEmail: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL }}
           Bootstrap__AdminPassword: ${{ secrets.E2E_ADMIN_PASSWORD }}
           Jwt__SecretKey: DentalManagement-Integration-Fixtures-Only
           E2E_MONGO_URI: mongodb://127.0.0.1:27017/DentalManagementE2E
           E2E_MONGO_DOCKER_CONTAINER: dental-e2e-mongo
-          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:5260
         run: |
