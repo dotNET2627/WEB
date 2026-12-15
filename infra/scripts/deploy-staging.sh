@@ -1,22 +1,130 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-STAGING_HTTP_PORT="${STAGING_HTTP_PORT:-8080}"
-MONGO_ROOT_PASSWORD="${MONGO_ROOT_PASSWORD:-Staging_Mongo_S3cret_2026!}"
-REDIS_PASSWORD="${REDIS_PASSWORD:-Staging_Redis_S3cret_2026!}"
-JWT_SECRET_KEY="${JWT_SECRET_KEY:-Staging_JwtSecretKeyWithAtLeast32Characters_2026!}"
-FRONTEND_ORIGIN="${FRONTEND_ORIGIN:-http://localhost:${STAGING_HTTP_PORT},https://*.trycloudflare.com}"
+# Strip trailing CR/LF from a value and validate that no control characters or
+# leading/trailing whitespace remain. Never prints the secret value.
+sanitize_secret() {
+  local name="$1"
+  local raw="${!name-}"
 
-echo "==> Writing .env.staging..."
-cat > .env.staging <<EOF
+  # Strip trailing CR and LF (e.g. from Windows CRLF files or copy-pasted secrets)
+  while [[ "$raw" == *$'\r' || "$raw" == *$'\n' ]]; do
+    raw="${raw%$'\r'}"
+    raw="${raw%$'\n'}"
+  done
+
+  if [[ -z "$raw" ]]; then
+    echo "ERROR: Required secret ${name} is missing or empty." >&2
+    exit 1
+  fi
+
+  # Reject embedded CR/LF/control characters (ASCII < 0x20 or 0x7F; rejected by MongoDB SASLprep)
+  if printf '%s' "$raw" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+    echo "ERROR: Secret ${name} contains prohibited control characters (CR/LF/control)." >&2
+    exit 1
+  fi
+
+  # Reject accidental leading or trailing whitespace
+  if [[ "$raw" =~ ^[[:space:]] || "$raw" =~ [[:space:]]$ ]]; then
+    echo "ERROR: Secret ${name} contains leading or trailing whitespace." >&2
+    exit 1
+  fi
+
+  printf -v "$name" '%s' "$raw"
+}
+
+sanitize_config() {
+  local name="$1"
+  local raw="${!name-}"
+  raw="${raw//$'\r'/}"
+  raw="${raw//$'\n'/}"
+  printf -v "$name" '%s' "$raw"
+}
+
+# Pure-bash RFC 3986 percent-encoder for MongoDB URI userinfo passwords
+urlencode_rfc3986() {
+  local LC_ALL=C
+  local input="$1"
+  local out=""
+  local i ch
+  for ((i = 0; i < ${#input}; i++)); do
+    ch="${input:i:1}"
+    case "$ch" in
+      [a-zA-Z0-9.~_-]) out+="$ch" ;;
+      *) printf -v out '%s%%%02X' "$out" "'$ch" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
+# MongoDB replica set keyfile (persistent on host/self-hosted runner; never regenerated if present)
+MONGO_KEYFILE_PATH="${MONGO_KEYFILE_PATH:-$HOME/.config/dental-staging/mongo-keyfile}"
+sanitize_config MONGO_KEYFILE_PATH
+
+mkdir -p "$(dirname "$MONGO_KEYFILE_PATH")"
+
+if [[ ! -f "$MONGO_KEYFILE_PATH" ]]; then
+  echo "==> Creating persistent MongoDB replica set keyfile at ${MONGO_KEYFILE_PATH}..."
+  umask 077
+  openssl rand -base64 756 > "$MONGO_KEYFILE_PATH"
+fi
+
+chmod 600 "$MONGO_KEYFILE_PATH"
+
+if [[ ! -s "$MONGO_KEYFILE_PATH" ]]; then
+  echo "ERROR: MongoDB keyfile is missing or empty at ${MONGO_KEYFILE_PATH}." >&2
+  exit 1
+fi
+
+STAGING_HTTP_PORT="${STAGING_HTTP_PORT:-8080}"
+sanitize_config STAGING_HTTP_PORT
+if [[ ! "$STAGING_HTTP_PORT" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: STAGING_HTTP_PORT must be a numeric port." >&2
+  exit 1
+fi
+
+sanitize_secret MONGO_ROOT_PASSWORD
+sanitize_secret REDIS_PASSWORD
+sanitize_secret JWT_SECRET_KEY
+
+if (( $(printf '%s' "$JWT_SECRET_KEY" | wc -c) < 32 )); then
+  echo "ERROR: JWT_SECRET_KEY must be at least 32 bytes." >&2
+  exit 1
+fi
+
+MONGO_ROOT_PASSWORD_ENCODED="$(urlencode_rfc3986 "$MONGO_ROOT_PASSWORD")"
+FRONTEND_ORIGIN="${FRONTEND_ORIGIN:-http://localhost:${STAGING_HTTP_PORT},https://*.trycloudflare.com}"
+sanitize_config FRONTEND_ORIGIN
+
+# Export sanitized variables so Docker Compose never inherits stale CR-contaminated shell env vars
+export MONGO_KEYFILE_PATH
+export MONGO_ROOT_PASSWORD
+export MONGO_ROOT_PASSWORD_ENCODED
+export REDIS_PASSWORD
+export JWT_SECRET_KEY
+export FRONTEND_ORIGIN
+export STAGING_HTTP_PORT
+
+echo "==> Writing .env.staging (LF-only, mode 600)..."
+(
+  umask 077
+  cat > .env.staging.tmp <<EOF
+MONGO_KEYFILE_PATH=${MONGO_KEYFILE_PATH}
 MONGO_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
+MONGO_ROOT_PASSWORD_ENCODED=${MONGO_ROOT_PASSWORD_ENCODED}
 REDIS_PASSWORD=${REDIS_PASSWORD}
 JWT_SECRET_KEY=${JWT_SECRET_KEY}
 FRONTEND_ORIGIN=${FRONTEND_ORIGIN}
 STAGING_HTTP_PORT=${STAGING_HTTP_PORT}
 EOF
+  mv -f .env.staging.tmp .env.staging
+  chmod 600 .env.staging 2>/dev/null || true
+)
 
-echo "==> Building and starting Staging backend, frontend, and databases..."
+echo "==> Validating Docker Compose staging configuration..."
+docker compose -f docker-compose.staging.yml --env-file .env.staging config --quiet
+
+echo "==> Building and starting Staging databases, replica-set init, backend, and frontend..."
 docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build --remove-orphans api frontend
 
 echo "==> Recreating Nginx proxy (refreshes container DNS & healthcheck)..."

@@ -331,6 +331,10 @@ jobs:
           JWT_SECRET_KEY: ${{ secrets.STAGING_JWT_SECRET_KEY }}
           STAGING_HTTP_PORT: ${{ vars.STAGING_HTTP_PORT || '8080' }}
         run: |
+          if [ -z "$MONGO_ROOT_PASSWORD" ] || [ -z "$REDIS_PASSWORD" ] || [ -z "$JWT_SECRET_KEY" ]; then
+            echo "::error::STAGING_MONGO_ROOT_PASSWORD, STAGING_REDIS_PASSWORD, and STAGING_JWT_SECRET_KEY secrets must be configured in the staging environment."
+            exit 1
+          fi
           chmod +x infra/scripts/deploy-staging.sh
           bash infra/scripts/deploy-staging.sh
 
