@@ -99,7 +99,7 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
                 var step = items[i];
                 if (billed.Contains(step.Id) || all.Any(inv => inv.Id == step.Id)) continue;
                 var invoice = new Invoice(step.Id, patient, clinic, $"KH-{step.Id:N}"[..15], notes: plan.Name);
-                invoice.AddLine(new(step.StepName, 1, step.Cost, step.ServiceId, step.ToothNumber, step.Id));
+                invoice.AddLine(new(step.StepName, 1, step.Cost, step.ServiceId, step.ToothNumber, step.Id, step.DoctorId ?? plan.DoctorId));
                 invoice.SetDiscount(step.Cost - net[i]);
                 var key = Key(invoice, 0);
                 lines.Add(new(key, step.StepName, step.ToothNumber, 1, step.Cost, net[i], 0,

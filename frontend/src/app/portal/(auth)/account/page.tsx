@@ -11,7 +11,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }
 };
 
-export default async function PatientAccountPage({ searchParams }: PageProps<"/portal/account">) {
+export default async function PatientAccountPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const returnUrl = portalDestination((await searchParams).returnUrl);
   const login = portalAuthPath("login", returnUrl);
   const token = (await cookies()).get(PORTAL_COOKIE)?.value;

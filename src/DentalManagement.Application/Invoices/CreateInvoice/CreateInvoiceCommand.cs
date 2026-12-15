@@ -15,4 +15,5 @@ public sealed record InvoiceLineRequest(
     int Quantity,
     decimal UnitPrice,
     Guid? ServiceId,
-    string? ToothNumber);
+    string? ToothNumber,
+    Guid? DoctorId = null);

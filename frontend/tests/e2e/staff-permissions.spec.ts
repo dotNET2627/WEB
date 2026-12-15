@@ -39,13 +39,16 @@ const receptionistUser = {
     "patients.verify",
     "appointments.read",
     "appointments.create",
+    "appointments.update",
     "appointments.confirm",
+    "appointments.cancel",
     "appointments.checkin",
     "reception.read",
     "invoices.read",
     "invoices.create",
     "invoices.pay",
-    "prescriptions.read"
+    "prescriptions.read",
+    "prescriptions.dispense"
   ]
 };
 
@@ -80,16 +83,16 @@ test("Bác sĩ vào /dashboard được chuyển tới lịch hẹn, không th�
 
   await page.goto("/dashboard");
 
-  await expect(page).toHaveURL(/\/reception-appointments$/);
+  await expect(page).toHaveURL(/\/appointments$/);
   const nav = page.getByRole("navigation", { name: "Danh mục phòng khám" });
-  await expect(nav.getByRole("link", { name: "Tiếp đón & Lịch hẹn" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Lịch hẹn" })).toBeVisible();
   await expect(nav.getByText("Tổng quan", { exact: true })).toHaveCount(0);
   await expect(nav.getByText("Báo cáo tài chính", { exact: true })).toHaveCount(0);
   await expect(nav.getByText("Hóa đơn & Thu ngân", { exact: true })).toHaveCount(0);
   await expect(nav.getByText("Kho vật tư", { exact: true })).toHaveCount(0);
 
-  await expect(page.getByRole("tab", { name: "Lịch hẹn" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /Tiếp đón/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Lịch hẹn" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Tiếp đón/ })).toHaveCount(0);
   expect(receptionCalls).toEqual([]);
 });
 
@@ -108,10 +111,11 @@ test("Bác sĩ mở trực tiếp báo cáo tài chính thấy thông báo thi�
 test("Lễ tân thấy tab tiếp đón và hóa đơn, không thấy báo cáo tài chính", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: receptionistUser }));
 
-  await page.goto("/reception-appointments");
+  await page.goto("/appointments");
 
-  await expect(page.getByRole("tab", { name: /Tiếp đón/ })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Lịch hẹn" })).toBeVisible();
+  const workspaceNav = page.getByRole("navigation", { name: "Lịch hẹn và tiếp đón" });
+  await expect(workspaceNav.getByRole("link", { name: /Tiếp đón/ })).toBeVisible();
+  await expect(workspaceNav.getByRole("link", { name: "Lịch hẹn" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Danh mục phòng khám" });
   await nav.getByRole("button", { name: "Tài chính" }).click();
   await expect(nav.getByText("Hóa đơn & Thu ngân", { exact: true })).toBeVisible();
@@ -123,9 +127,9 @@ test("Sidebar cập nhật quyền sau khi token được làm mới", async ({ 
   let current = receptionistUser;
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: current }));
 
-  await page.goto("/reception-appointments");
+  await page.goto("/appointments");
   const nav = page.getByRole("navigation", { name: "Danh mục phòng khám" });
-  await expect(nav.getByText("Tiếp đón & Lịch hẹn", { exact: true }).first()).toBeVisible();
+  await expect(nav.getByText("Lịch hẹn", { exact: true }).first()).toBeVisible();
   await expect(nav.getByText("Tổng quan", { exact: true })).toHaveCount(0);
 
   current = { ...receptionistUser, permissions: [...receptionistUser.permissions, "reports.view"] };

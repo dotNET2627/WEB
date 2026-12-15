@@ -3,25 +3,52 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { reportService } from "@/services/report-service";
-import type { FinancialReportDto } from "@/types/report";
+import type {
+  FinancialDashboardDto,
+  FinancialDashboardPreset,
+  FinancialReportDto,
+} from "@/types/report";
 import type { InvoiceStatus } from "@/types/invoice";
 import { InvoiceStatusBadge } from "@/features/billing/InvoiceStatusBadge";
 import { clinicDate, formatDateTime, formatDate, formatVND } from "@/lib/format";
+import {
+  ExpenseBreakdownChart,
+  FinancialDashboardKpis,
+  FinancialTrendChart,
+} from "./FinancialDashboardCharts";
 
 interface FinancialReportViewProps {
   clinicId: string;
 }
 
-type QuickDateFilter = "today" | "yesterday" | "last7days" | "thisMonth" | "custom";
+type QuickDateFilter = FinancialDashboardPreset;
+
+function monthStart(dateStr: string): string {
+  return `${dateStr.slice(0, 7)}-01`;
+}
+
+function lastMonthBounds(todayStr: string): { from: string; to: string } {
+  const [y, m] = todayStr.split("-").map(Number);
+  const firstOfThisMonth = new Date(Date.UTC(y, m - 1, 1));
+  const lastOfPrevMonth = new Date(firstOfThisMonth.getTime() - 86_400_000);
+  const firstOfPrevMonth = new Date(
+    Date.UTC(lastOfPrevMonth.getUTCFullYear(), lastOfPrevMonth.getUTCMonth(), 1)
+  );
+  return {
+    from: firstOfPrevMonth.toISOString().slice(0, 10),
+    to: lastOfPrevMonth.toISOString().slice(0, 10),
+  };
+}
 
 export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
   const [data, setData] = useState<FinancialReportDto | null>(null);
+  const [dashboard, setDashboard] = useState<FinancialDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Date selection
-  const [dateFilter, setDateFilter] = useState<QuickDateFilter>("today");
-  const [fromDate, setFromDate] = useState(clinicDate);
+  // Date selection (default: thisMonth)
+  const [dateFilter, setDateFilter] = useState<QuickDateFilter>("thisMonth");
+  const [fromDate, setFromDate] = useState(() => monthStart(clinicDate()));
   const [toDate, setToDate] = useState(clinicDate);
 
   // Active Tab: transactions | invoices | debtors
@@ -39,41 +66,72 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
     if (range === "today") {
       setFromDate(today);
       setToDate(today);
-    } else if (range === "yesterday") {
-      const yesterday = daysAgo(1);
-      setFromDate(yesterday);
-      setToDate(yesterday);
     } else if (range === "last7days") {
       setFromDate(daysAgo(6));
       setToDate(today);
     } else if (range === "thisMonth") {
-      setFromDate(`${today.slice(0, 7)}-01`);
+      setFromDate(monthStart(today));
+      setToDate(today);
+    } else if (range === "lastMonth") {
+      const prev = lastMonthBounds(today);
+      setFromDate(prev.from);
+      setToDate(prev.to);
+    } else if (range === "thisYear") {
+      setFromDate(`${today.slice(0, 4)}-01-01`);
       setToDate(today);
     }
   };
 
-  const fetchReport = useCallback(async () => {
+  const fetchReport = useCallback(async (signal?: AbortSignal) => {
     if (!clinicId) return;
+    if (fromDate > toDate) {
+      setError("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.");
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
+    const fromIso = new Date(`${fromDate}T00:00:00.000+07:00`).toISOString();
+    const toIso = new Date(`${toDate}T23:59:59.999+07:00`).toISOString();
+
     try {
-      const res = await reportService.getFinancialReport({
-        clinicId,
-        from: new Date(`${fromDate}T00:00:00.000+07:00`).toISOString(),
-        to: new Date(`${toDate}T23:59:59.999+07:00`).toISOString(),
-      });
-      setData(res);
+      const [reportRes, dashboardRes] = await Promise.all([
+        reportService.getFinancialReport(
+          {
+            clinicId,
+            from: fromIso,
+            to: toIso,
+          },
+          signal
+        ),
+        reportService.getFinancialDashboard(
+          {
+            preset: dateFilter,
+            ...(dateFilter === "custom" ? { from: fromIso, to: toIso } : {}),
+          },
+          signal
+        ),
+      ]);
+      if (signal?.aborted) return;
+      setData(reportRes);
+      setDashboard(dashboardRes);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error(err);
       setError("Không thể tải báo cáo tài chính. Vui lòng kiểm tra lại kết nối.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, [clinicId, fromDate, toDate]);
+  }, [clinicId, dateFilter, fromDate, toDate]);
 
   useEffect(() => {
-    fetchReport();
+    const controller = new AbortController();
+    fetchReport(controller.signal);
+    return () => controller.abort();
   }, [fetchReport]);
 
   // Filter transactions by payment method
@@ -132,9 +190,10 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
           <div className="flex flex-wrap gap-1.5">
             {[
               { id: "today", label: "Hôm nay" },
-              { id: "yesterday", label: "Hôm qua" },
               { id: "last7days", label: "7 ngày qua" },
               { id: "thisMonth", label: "Tháng này" },
+              { id: "lastMonth", label: "Tháng trước" },
+              { id: "thisYear", label: "Năm nay" },
             ].map((p) => (
               <button
                 key={p.id}
@@ -171,13 +230,28 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-3 border-blue-600 border-t-transparent" />
           <p className="mt-2 text-sm font-medium">Đang tổng hợp dữ liệu tài chính...</p>
         </div>
-      ) : error || !data ? (
+      ) : error || !data || !dashboard ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
           {error || "Không có dữ liệu"}
         </div>
       ) : (
         <>
-          {/* Top KPI Cards Grid */}
+          {/* Phase 2: Financial Dashboard KPIs & Charts */}
+          <FinancialDashboardKpis dashboard={dashboard} />
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <FinancialTrendChart data={dashboard.chartData} />
+            </div>
+            <div className="lg:col-span-5">
+              <ExpenseBreakdownChart
+                data={dashboard.expenseBreakdown}
+                totalExpenses={dashboard.totalExpenses}
+              />
+            </div>
+          </div>
+
+          {/* Top KPI Cards Grid (Payment Method Breakdown) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
             {/* 1. Total Revenue Collected */}
             <div className="rounded-2xl border border-blue-200 bg-brand p-4 text-white shadow-md xl:col-span-2">

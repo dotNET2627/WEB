@@ -21,7 +21,7 @@ internal static class InvoiceDocumentMapper
         CreatedAt = invoice.CreatedAt,
         UpdatedAt = invoice.UpdatedAt,
         Lines = invoice.Lines
-            .Select(l => new InvoiceLineDocument(l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber, l.TreatmentStepId))
+            .Select(l => new InvoiceLineDocument(l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber, l.TreatmentStepId, l.DoctorId))
             .ToList(),
         Payments = invoice.Payments
             .Select(p => new PaymentDocument(p.Amount, p.Method, p.PaidAt, p.Reference, p.Note, p.Id, p.RefundedPaymentId, p.RefundedBy, p.Receipt))
@@ -33,7 +33,7 @@ internal static class InvoiceDocumentMapper
         var status = Enum.TryParse<InvoiceStatus>(doc.Status, out var s) ? s : InvoiceStatus.Unpaid;
 
         var lines = doc.Lines.Select(l =>
-            new InvoiceLine(l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber, l.TreatmentStepId));
+            new InvoiceLine(l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber, l.TreatmentStepId, l.DoctorId));
 
         var payments = doc.Payments.Select(p =>
             new Payment(p.Amount, p.Method, p.PaidAt, p.Reference, p.Note, p.Id, p.RefundedPaymentId, p.RefundedBy, p.Receipt));

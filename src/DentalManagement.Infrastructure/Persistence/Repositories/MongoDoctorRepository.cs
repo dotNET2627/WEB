@@ -39,6 +39,17 @@ public sealed class MongoDoctorRepository : IDoctorRepository
         return documents.Select(DoctorDocumentMapper.ToDomain).ToArray();
     }
 
+    public async Task<IReadOnlyList<Doctor>> GetByClinicAsync(Guid clinicId, CancellationToken cancellationToken)
+    {
+        var builder = Builders<DoctorDocument>.Filter;
+        var filter = builder.Eq(d => d.ClinicId, clinicId)
+            | builder.Eq(d => d.ClinicId, null)
+            | builder.ElemMatch(d => d.WorkSchedules, s => s.IsActive && s.ClinicId == clinicId);
+
+        var documents = await _context.Doctors.Find(filter).ToListAsync(cancellationToken);
+        return documents.Select(DoctorDocumentMapper.ToDomain).ToArray();
+    }
+
     public async Task<Doctor?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         var query = _sessionAccessor.Current is { } session

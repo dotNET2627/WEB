@@ -85,7 +85,17 @@ const appointmentId = accepted[0].body.id;
 const appointmentPath = `/appointments/${appointmentId}`;
 
 await api(appointmentPath + "/confirm", { method: "POST", token: clerkToken, status: 204 });
-await api(appointmentPath, { method: "PUT", token: clerkToken, payload: booking, status: 403 });
+const clerkReschedule = { ...booking, startsAt: starts("19:50"), endsAt: starts("19:55") };
+await api(appointmentPath, { method: "PUT", token: clerkToken, payload: clerkReschedule, status: 204 });
+const afterClerkReschedule = (await api(appointmentPath, { token: clerkToken })).body;
+assert.equal(Date.parse(afterClerkReschedule.startsAt), Date.parse(clerkReschedule.startsAt));
+assert.equal(Date.parse(afterClerkReschedule.endsAt), Date.parse(clerkReschedule.endsAt));
+const doctorReschedule = { ...booking, startsAt: starts("19:45"), endsAt: starts("19:50") };
+await api(appointmentPath, { method: "PUT", token: doctorToken, payload: doctorReschedule, status: 204 });
+const afterDoctorReschedule = (await api(appointmentPath, { token: doctorToken })).body;
+assert.equal(Date.parse(afterDoctorReschedule.startsAt), Date.parse(doctorReschedule.startsAt));
+assert.equal(Date.parse(afterDoctorReschedule.endsAt), Date.parse(doctorReschedule.endsAt));
+await api(appointmentPath + "/check-in", { method: "PATCH", token: doctorToken, status: 403 });
 await api(appointmentPath + "/check-in", { method: "PATCH", token: clerkToken, status: 204 });
 const workspace = "/appointments/doctor-workspace";
 const examPath = workspace + "/" + appointmentId;
@@ -121,14 +131,17 @@ const draft = {
   diagnosis: "Synthetic test diagnosis",
   lines: [{ name: "Synthetic external medicine", unit: "box", dosage: "Synthetic dose entry", quantity: 1 }]
 };
-await api(prescriptions, { token: clerkToken, status: 403 });
-await api(prescriptions, { method: "POST", token, payload: draft, status: 403 });
+const clerkPrescriptions = (await api(prescriptions, { token: clerkToken })).body;
+assert.equal(clerkPrescriptions.canPrescribe, false);
+assert.equal(clerkPrescriptions.totalCount, 0);
 await api(prescriptions, { method: "POST", token: otherDoctorToken, payload: draft, status: 404 });
 const externalId = (await api(prescriptions, { method: "POST", token: doctorToken, payload: draft, status: 201 })).body.id;
 const externalRx = prescriptions + "/" + externalId;
 assert.equal((await api(prescriptions, { token: doctorToken })).body.canPrescribe, true);
 assert.equal((await api(prescriptions, { token: otherDoctorToken })).body.totalCount, 0);
 await api(externalRx, { token, status: 404 });
+await rxAction(externalRx, "issue", token, 403);
+await rxAction(externalRx, "issue", clerkToken, 403);
 await rxAction(externalRx, "issue", otherDoctorToken, 404);
 await rxAction(externalRx, "issue", doctorToken);
 assert.equal((await api(externalRx, { token })).body.appointmentId, appointmentId);
@@ -214,6 +227,8 @@ const sessionCookie = (result) => result.response.headers.getSetCookie().find((v
 const firstStaffToken = staffSession.body.accessToken;
 await api("/patients", { token: firstStaffToken });
 await api("/admin/users", { token: firstStaffToken, status: 403 });
+await api(appointmentPath, { method: "PUT", token: firstStaffToken, payload: booking, status: 403 });
+await api(prescriptions, { token: firstStaffToken, status: 403 });
 await adminWrite(`/roles/${staffRole.id}/permissions`, "PUT", { permissions: ["clinics.read"], reason: "Test revocation of read access" }, 204);
 await api("/patients", { token: firstStaffToken, status: 401 });
 const refreshed = await api("/auth/refresh-token", { method: "POST", cookie: sessionCookie(staffSession) });
@@ -390,6 +405,8 @@ const destinationToken = (await api("/auth/switch-clinic", {
 })).body.accessToken;
 assert.ok(destinationToken);
 await api(cashRefundPath, { method: "POST", token: destinationToken, payload: cashRefund, status: 404 });
+await api(appointmentPath, { token: destinationToken, status: 404 });
+await api(appointmentPath, { method: "PUT", token: destinationToken, payload: booking, status: 404 });
 const targetRefreshed = (await api("/auth/refresh-token", {
   method: "POST", cookie: sessionCookie(adminLogin), selectedClinic: anotherClinic.id
 })).body;
@@ -523,8 +540,10 @@ assert.deepEqual(redemptions.map(({ response }) => response.status).sort(), [200
 const portalToken = redemptions.find(({ response }) => response.ok).body.token;
 const portalProfile = await api(portal + "/me", { portalToken });
 assert.match(portalProfile.response.headers.get("cache-control"), /no-store/);
+const listedPatient = (await api(`/patients?search=${nonce}`, { token })).body.items.find((item) => item.id === patient.id);
+assert.match(listedPatient?.patientCode ?? "", /^BN-\d{6}$/);
 assert.equal(portalProfile.body.fullName, patientFixture.fullName);
-assert.equal(portalProfile.body.patientCode, patientFixture.patientCode);
+assert.equal(portalProfile.body.patientCode, listedPatient.patientCode);
 await api(patientPath, { portalToken, status: 401 });
 
 const firstVisits = (await api(portal + "/appointments", { portalToken })).body;

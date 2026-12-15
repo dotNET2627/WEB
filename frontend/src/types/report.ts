@@ -80,3 +80,94 @@ export interface PatientDebtSummaryDto {
   totalDebt: number;
   lastIssuedAt: string;
 }
+
+export type FinancialDashboardPreset =
+  | "today"
+  | "last7days"
+  | "thisMonth"
+  | "lastMonth"
+  | "thisYear"
+  | "custom";
+
+export interface FinancialChartDataPoint {
+  dateKey: string;
+  revenue: number;
+  expenses: number;
+  netCashFlow: number;
+}
+
+export interface ExpenseCategoryBreakdownDto {
+  category: string;
+  amount: number;
+  percentage: number;
+}
+
+export interface FinancialDashboardDto {
+  clinicId: string;
+  from: string;
+  to: string;
+  preset: string;
+
+  invoicedRevenue: number;
+  collectedRevenue: number;
+  totalExpenses: number;
+  netCashFlow: number;
+  outstandingDebt: number;
+  totalTransactionsCount: number;
+  invoicesCount: number;
+  paidInFullCount: number;
+  partiallyPaidCount: number;
+  unpaidCount: number;
+  activeExpensesCount: number;
+
+  collectedRevenueChangePercent: number | null;
+  totalExpensesChangePercent: number | null;
+  netCashFlowChangePercent: number | null;
+
+  chartData: FinancialChartDataPoint[];
+  expenseBreakdown: ExpenseCategoryBreakdownDto[];
+  transactions: FinancialPaymentTransactionDto[];
+  debtors: PatientDebtSummaryDto[];
+}
+
+export interface DoctorRevenueSummaryDto {
+  totalCompletedTreatments: number;
+  totalCompletedValue: number;
+  totalInvoiced: number;
+  totalCollected: number;
+  totalRefunded: number;
+  unattributedTreatmentCount: number;
+  unattributedCompletedValue: number;
+  unattributedInvoiced: number;
+  unattributedCollected: number;
+  unattributedRefunded: number;
+  dataIntegrityWarningsCount: number;
+}
+
+export interface DoctorRevenueItemDto {
+  doctorId: string;
+  doctorName: string;
+  specialty?: string | null;
+  treatmentCount: number;
+  completedTreatmentValue: number;
+  invoicedAmount: number;
+  collectedAmount: number;
+  refundAmount: number;
+}
+
+export interface DoctorRevenueChartPointDto {
+  dateKey: string;
+  invoicedAmount: number;
+  collectedAmount: number;
+}
+
+export interface DoctorRevenueReportDto {
+  clinicId: string;
+  from: string;
+  to: string;
+  preset: string;
+  doctorId?: string | null;
+  summary: DoctorRevenueSummaryDto;
+  doctors: DoctorRevenueItemDto[];
+  chartData: DoctorRevenueChartPointDto[];
+}

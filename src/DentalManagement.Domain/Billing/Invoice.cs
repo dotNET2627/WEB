@@ -257,7 +257,8 @@ public sealed record InvoiceLine(
     decimal UnitPrice,
     Guid? ServiceId = null,
     string? ToothNumber = null,
-    Guid? TreatmentStepId = null)
+    Guid? TreatmentStepId = null,
+    Guid? DoctorId = null)
 {
     public decimal Amount => Quantity * UnitPrice;
 }

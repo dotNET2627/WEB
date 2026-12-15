@@ -16,6 +16,7 @@ test("Hiển thị đăng ký và đăng nhập riêng cho bệnh nhân", async 
   await expect(page.getByRole("heading", { name: "Đăng nhập sổ khám" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Đăng nhập bằng Google" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Microsoft/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Đăng nhập bằng email" }).click();
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Mật khẩu", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /nhân viên|quản trị/i })).toHaveCount(0);
@@ -148,6 +149,7 @@ test("Đăng ký và đăng nhập bằng email gửi đúng dữ liệu và gi�
   expect(operation).toBe("register");
 
   await page.goto("/portal/login");
+  await page.getByRole("button", { name: "Đăng nhập bằng email" }).click();
   await page.getByLabel("Email", { exact: true }).fill("patient@example.test");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("sample-password");
   await page.getByRole("button", { name: "Hiện mật khẩu" }).click();
@@ -201,9 +203,14 @@ test("Bệnh nhân tự tạo hồ sơ rồi thấy badge chưa xác minh", asyn
   await page.route("**/api/portal/prescriptions?*", route => route.fulfill({
     json: { items: [], page: 1, pageSize: 20, totalCount: 0 }
   }));
+  await page.route("**/api/portal/medical-history", route => route.fulfill({ json: [] }));
+  await page.route("**/api/portal/odontogram", route => route.fulfill({ json: [] }));
 
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/portal/dashboard");
+  await expect(page.getByRole("heading", { name: "Chưa liên kết hồ sơ" })).toBeVisible();
+  await page.getByRole("link", { name: /Tạo hồ sơ tại chi nhánh/i }).click();
+  await expect(page).toHaveURL(/\/portal\/booking$/);
   await expect(page.getByRole("heading", { name: "Tạo hồ sơ tại phòng khám" })).toBeVisible();
   await expect(page.getByLabel("Họ và tên")).toHaveValue("Bệnh nhân thử nghiệm");
   await page.getByLabel("Số điện thoại").fill("0901234567");
@@ -222,6 +229,9 @@ test("Bệnh nhân tự tạo hồ sơ rồi thấy badge chưa xác minh", asyn
     phoneNumber: "0901234567",
     consent: true
   });
+  // Wait for PortalOnboarding's onCreated() -> window.location.reload() on /portal/booking to complete
+  await expect(page.getByRole("heading", { level: 1, name: "Đặt lịch khám" })).toBeVisible();
+  await page.goto("/portal/records");
   await expect(page.getByText(/Chưa xác minh/)).toBeVisible();
 });
 
@@ -234,12 +244,16 @@ test("Báo lỗi khi tài khoản đã có hồ sơ trong lúc tạo", async ({ 
   await page.route("**/api/portal/clinics", route => route.fulfill({
     json: [{ id: "11111111-1111-1111-1111-111111111111", name: "Nha khoa Trung tâm" }]
   }));
+  await page.route("**/api/portal/doctors", route => route.fulfill({ json: [] }));
+  await page.route("**/api/portal/appointments?*", route => route.fulfill({
+    json: { items: [], page: 1, pageSize: 20, totalCount: 0 }
+  }));
   await page.route("**/api/portal/profile", route => route.fulfill({
     status: 409, contentType: "application/problem+json",
     json: { title: "portal.profile_exists", detail: "Tài khoản đã có hồ sơ bệnh nhân." }
   }));
 
-  await page.goto("/portal/dashboard");
+  await page.goto("/portal/booking");
   await page.getByLabel("Số điện thoại").fill("0901234567");
   await page.getByLabel(/đồng ý để phòng khám lưu thông tin/i).check();
   await page.getByRole("button", { name: "Tạo hồ sơ và vào sổ khám" }).click();

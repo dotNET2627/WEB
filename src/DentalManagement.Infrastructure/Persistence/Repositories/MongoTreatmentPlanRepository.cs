@@ -28,6 +28,22 @@ public sealed class MongoTreatmentPlanRepository : ITreatmentPlanRepository
         return doc is null ? null : TreatmentPlanDocumentMapper.ToDomain(doc);
     }
 
+    public async Task<IReadOnlyList<TreatmentPlan>> GetByIdsAsync(Guid clinicId, IEnumerable<Guid> ids, CancellationToken cancellationToken)
+    {
+        var planIds = ids.Distinct().ToArray();
+        if (planIds.Length == 0) return [];
+
+        var filter = Builders<TreatmentPlanDocument>.Filter.And(
+            Builders<TreatmentPlanDocument>.Filter.Eq(d => d.ClinicId, clinicId),
+            Builders<TreatmentPlanDocument>.Filter.In(d => d.Id, planIds));
+
+        var docs = _sessionAccessor.Current is { } session
+            ? await _context.TreatmentPlans.Find(session, filter).ToListAsync(cancellationToken)
+            : await _context.TreatmentPlans.Find(filter).ToListAsync(cancellationToken);
+
+        return docs.Select(TreatmentPlanDocumentMapper.ToDomain).ToList();
+    }
+
     public async Task<IReadOnlyList<TreatmentPlan>> GetByPatientIdAsync(Guid clinicId, Guid patientId, CancellationToken cancellationToken)
     {
         var filter = Builders<TreatmentPlanDocument>.Filter.Where(d => d.ClinicId == clinicId && d.PatientId == patientId);

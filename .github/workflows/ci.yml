@@ -89,6 +89,15 @@ jobs:
             tail -100 clinic-integration.log
             exit 1
           fi
+          # Restart API so in-memory auth-login rate limit (5/min per IP) resets between independent suites
+          kill "$api_pid" 2>/dev/null || true
+          wait "$api_pid" 2>/dev/null || true
+          dotnet src/DentalManagement.Api/bin/Release/net10.0/DentalManagement.Api.dll > clinic-integration.log 2>&1 &
+          api_pid=$!
+          if ! timeout 45 bash -c 'until curl -fsS "$DENTAL_SMOKE_URL/health" >/dev/null 2>&1; do sleep 1; done'; then
+            tail -100 clinic-integration.log
+            exit 1
+          fi
           # Also run global-patient-flow test
           if ! node tests/integration/global-patient-flow.mjs; then
             tail -100 clinic-integration.log
@@ -138,6 +147,12 @@ jobs:
       - name: Run DICOM tests
         run: node --test tests/unit/dicom.test.mjs
 
+      - name: Run Financial E2E config tests
+        run: node --test tests/unit/financial-e2e-config.test.mjs
+
+      - name: Run Portal Origin tests
+        run: node --test tests/unit/portal-origin.test.mjs
+
       - name: Production build
         run: npm run build
         env:
@@ -152,7 +167,104 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           timeout 30 bash -c 'until curl -fsS http://localhost:3000/portal/login >/dev/null; do sleep 1; done'
-          npx playwright test
+          npx playwright test --grep-invert "Real API \+ MongoDB"
+
+  # ── 2b. Full-Stack Financial Dashboard E2E (API + MongoDB + Playwright) ─────
+  financial-e2e:
+    name: Financial Dashboard E2E
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build API
+        run: dotnet build src/DentalManagement.Api/DentalManagement.Api.csproj --configuration Release
+
+      - name: Install & Build Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:5260
+
+      - name: Install Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate E2E credentials
+        env:
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$E2E_ADMIN_EMAIL" ] || [ -z "$E2E_ADMIN_PASSWORD" ]; then
+            echo "::error::E2E_ADMIN_EMAIL (repo variable or secret) and E2E_ADMIN_PASSWORD (repo secret) must be configured."
+            exit 1
+          fi
+          if [ "${#E2E_ADMIN_PASSWORD}" -lt 12 ] || [ "$E2E_ADMIN_PASSWORD" = "Password123!" ]; then
+            echo "::error::E2E_ADMIN_PASSWORD must be at least 12 characters and must not reuse the development fixture password."
+            exit 1
+          fi
+
+      - name: Run Financial Dashboard E2E
+        env:
+          ASPNETCORE_ENVIRONMENT: Staging
+          ASPNETCORE_URLS: http://127.0.0.1:5260
+          MongoDb__ConnectionString: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          MongoDb__DatabaseName: DentalManagementE2E
+          Redis__ConnectionString: 127.0.0.1:6379
+          Bootstrap__AdminEmail: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL }}
+          Bootstrap__AdminPassword: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          Jwt__SecretKey: DentalManagement-Integration-Fixtures-Only
+          E2E_MONGO_URI: mongodb://127.0.0.1:27017/DentalManagementE2E
+          E2E_MONGO_DOCKER_CONTAINER: dental-e2e-mongo
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:5260
+        run: |
+          cleanup() {
+            if [ -n "${api_pid:-}" ]; then kill "$api_pid" 2>/dev/null || true; fi
+            if [ -n "${fe_pid:-}" ]; then kill "$fe_pid" 2>/dev/null || true; fi
+            docker rm -f dental-e2e-mongo dental-e2e-redis >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --rm --name dental-e2e-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          docker run --detach --rm --name dental-e2e-redis -p 127.0.0.1:6379:6379 redis:7.4-alpine
+          timeout 45 bash -c 'until docker exec dental-e2e-mongo mongosh --quiet --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)" >/dev/null 2>&1; do sleep 1; done'
+          docker exec dental-e2e-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          timeout 45 bash -c 'until docker exec dental-e2e-mongo mongosh --quiet --eval "quit(db.hello().isWritablePrimary ? 0 : 1)" >/dev/null 2>&1; do sleep 1; done'
+
+          dotnet src/DentalManagement.Api/bin/Release/net10.0/DentalManagement.Api.dll > financial-e2e-api.log 2>&1 &
+          api_pid=$!
+          if ! timeout 45 bash -c 'until curl -fsS http://127.0.0.1:5260/health >/dev/null 2>&1; do sleep 1; done'; then
+            tail -100 financial-e2e-api.log
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:5260/health/live >/dev/null
+
+          (cd frontend && npm run start) > financial-e2e-fe.log 2>&1 &
+          fe_pid=$!
+          if ! timeout 30 bash -c 'until curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; do sleep 1; done'; then
+            tail -100 financial-e2e-fe.log
+            exit 1
+          fi
+
+          (cd frontend && npx playwright test tests/e2e/financial-dashboard.spec.ts tests/e2e/doctor-revenue.spec.ts)
 
   # ── 3. Docker Smoke Build (API + Frontend images) ───────────────────────────
   docker-smoke-test:
@@ -222,6 +334,10 @@ jobs:
           JWT_SECRET_KEY: ${{ secrets.STAGING_JWT_SECRET_KEY }}
           STAGING_HTTP_PORT: ${{ vars.STAGING_HTTP_PORT || '8080' }}
         run: |
+          if [ -z "$MONGO_ROOT_PASSWORD" ] || [ -z "$REDIS_PASSWORD" ] || [ -z "$JWT_SECRET_KEY" ]; then
+            echo "::error::STAGING_MONGO_ROOT_PASSWORD, STAGING_REDIS_PASSWORD, and STAGING_JWT_SECRET_KEY secrets must be configured in the staging environment."
+            exit 1
+          fi
           chmod +x infra/scripts/deploy-staging.sh
           bash infra/scripts/deploy-staging.sh
 
