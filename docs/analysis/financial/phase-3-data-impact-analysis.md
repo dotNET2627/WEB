@@ -16,12 +16,15 @@
 2. **Thanh toán trực tiếp (`RecordPaymentHandler` / VietQR) không có `ReceiptDetail`**: Khi `Payment.Receipt == null`, việc quy đổi tiền thu về bác sĩ phải dựa vào `InvoiceLine.TreatmentStepId` (hoặc `InvoiceLine.DoctorId` nếu có).
 3. **`unallocatedReceipts` tách khỏi `invoices`**: Khi một phiếu thu (`PatientFinance`) chỉ phân bổ một phần hoặc chưa phân bổ (`UnallocatedReceipt`), phần tiền dư nằm ở collection `unallocatedReceipts` và **không** được `MongoInvoiceRepository.GetForFinancialReportAsync()` trả về.
 4. **Một Receipt phân bổ nhiều Invoice**: Trong `PatientFinance`, một `ReceiptId` tạo nhiều `Payment` trên nhiều `Invoice` khác nhau, mỗi `Payment` chỉ chứa phần `Amount` và `Allocations` thuộc hóa đơn đó -> không bị tính trùng khi duyệt `Invoice.Payments`.
-5. **Tổng phân bổ không khớp `Payment.Amount` hoặc `ReceiptAllocation.DoctorId == null`**: `InvoiceAllocation.Replay` đánh dấu `valid = false` khi `applied.Sum() != payment.Amount`; handler Phase 3 phải đưa phần chênh lệch (nếu dương) hoặc phần thiếu `DoctorId` vào `Unattributed` để bảo toàn tổng đối soát.
+5. **Tổng phân bổ không khớp `Payment.Amount` hoặc `ReceiptAllocation.DoctorId == null`**:
+   - *Under-allocation* (`allocatedSum < payment.Amount`): không sửa dữ liệu gốc; cộng từng `alloc.Amount` cho bác sĩ tương ứng và đưa phần chênh lệch dương `payment.Amount - allocatedSum` vào `Unattributed`.
+   - *Over-allocation* (`allocatedSum > payment.Amount`): không cho phép tổng phân bổ vượt `payment.Amount` (tránh sai lệch đối soát Phase 2). Bỏ qua `Receipt.Allocations` bị lỗi, fallback về `InvoiceAllocation` theo dòng (`TreatmentStep` / `InvoiceLine`), hoặc đưa toàn bộ `payment.Amount` vào `Unattributed` nếu không xác định được dòng, đồng thời đánh dấu cảnh báo toàn vẹn dữ liệu.
 6. **Truy vấn `ITreatmentStepRepository` theo Clinic + Khoảng thời gian**: Hiện tại `ITreatmentStepRepository` chỉ có `GetByIdAsync` và `GetByTreatmentPlanIdAsync`; chưa có hàm truy vấn các `TreatmentStep` `Completed` theo `ClinicId` và `CompletedAt` trong khoảng `[from, to]`.
 
-### 1.3 Đồng bộ Timezone (UTC+7 vs UTC)
+### 1.3 Đồng bộ Timezone (Không hardcode `UTC+7` rải rác)
 - `TreatmentStep.CompletedAt`, `Invoice.IssuedAt`, `Payment.PaidAt`, và `Refund.PaidAt` đều lưu `DateTimeOffset` ở UTC trong MongoDB.
-- Quy tắc thống nhất Backend & Frontend: mọi preset/ngày lọc tính theo `AppointmentSchedule.ClinicOffset` (`+07:00`), chuyển sang UTC để lọc `[from, to]`, và chuyển ngược về `+07:00` khi gom nhóm biểu đồ theo ngày/tháng.
+- Hiện tại `AppointmentSchedule.ClinicOffset` (`+07:00`) đang là chuẩn chung cho báo cáo (`ClinicDashboard`, `OperationsOverview`, `GetFinancialDashboardHandler`), trong khi `PatientFinance.cs` và `PatientPortalService.cs` vẫn còn hardcode `TimeSpan.FromHours(7)`.
+- Quy tắc thống nhất Phase 3: tái sử dụng duy nhất `AppointmentSchedule.ClinicOffset` (hoặc hằng số dùng chung ở `Application.Common`), chuyển `[from, to]` sang UTC để truy vấn MongoDB và chuyển ngược sang `ClinicOffset` khi gom nhóm biểu đồ (`yyyy-MM-dd` / `yyyy-MM`). Frontend gửi preset hoặc ngày theo múi giờ phòng khám (`clinicDate()`).
 
 ## 2. Đề xuất mở rộng tối thiểu & an toàn (Minimal Safe Extension)
 

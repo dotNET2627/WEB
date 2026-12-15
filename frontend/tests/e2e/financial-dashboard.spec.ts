@@ -19,10 +19,12 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
     page,
     request,
   }) => {
-    test.skip(
-      !ADMIN_EMAIL || !ADMIN_PASSWORD,
-      "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD environment variables to run this E2E test."
-    );
+    if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+      if (process.env.CI) {
+        throw new Error("E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD must be configured in CI.");
+      }
+      test.skip(true, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD environment variables to run locally.");
+    }
     const tag = `E2E-${Date.now()}`;
 
     try {

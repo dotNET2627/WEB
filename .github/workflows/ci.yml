@@ -152,7 +152,78 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           timeout 30 bash -c 'until curl -fsS http://localhost:3000/portal/login >/dev/null; do sleep 1; done'
-          npx playwright test
+          npx playwright test --grep-invert "Real API \+ MongoDB"
+
+  # ── 2b. Full-Stack Financial Dashboard E2E (API + MongoDB + Playwright) ─────
+  financial-e2e:
+    name: Financial Dashboard E2E
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build API
+        run: dotnet build src/DentalManagement.Api/DentalManagement.Api.csproj --configuration Release
+
+      - name: Install & Build Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:5260
+
+      - name: Install Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Financial Dashboard E2E
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://127.0.0.1:5260
+          MongoDb__ConnectionString: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          MongoDb__DatabaseName: DentalManagementE2E
+          Jwt__SecretKey: DentalManagement-Integration-Fixtures-Only
+          E2E_MONGO_URI: mongodb://127.0.0.1:27017/DentalManagementE2E
+          E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || 'admin@clinic.vn' }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD || 'Password123!' }}
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:5260
+        run: |
+          cleanup() {
+            if [ -n "${api_pid:-}" ]; then kill "$api_pid" 2>/dev/null || true; fi
+            if [ -n "${fe_pid:-}" ]; then kill "$fe_pid" 2>/dev/null || true; fi
+            docker rm -f dental-e2e-mongo >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --rm --name dental-e2e-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          timeout 45 bash -c 'until docker exec dental-e2e-mongo mongosh --quiet --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)" >/dev/null 2>&1; do sleep 1; done'
+          docker exec dental-e2e-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          timeout 45 bash -c 'until docker exec dental-e2e-mongo mongosh --quiet --eval "quit(db.hello().isWritablePrimary ? 0 : 1)" >/dev/null 2>&1; do sleep 1; done'
+
+          dotnet src/DentalManagement.Api/bin/Release/net10.0/DentalManagement.Api.dll > financial-e2e-api.log 2>&1 &
+          api_pid=$!
+          timeout 45 bash -c 'until curl -fsS http://127.0.0.1:5260/health/live >/dev/null 2>&1; do sleep 1; done'
+
+          (cd frontend && npm run start) > financial-e2e-fe.log 2>&1 &
+          fe_pid=$!
+          timeout 30 bash -c 'until curl -fsS http://127.0.0.1:3000/login >/dev/null 2>&1; do sleep 1; done'
+
+          (cd frontend && npx playwright test tests/e2e/financial-dashboard.spec.ts)
 
   # ── 3. Docker Smoke Build (API + Frontend images) ───────────────────────────
   docker-smoke-test:

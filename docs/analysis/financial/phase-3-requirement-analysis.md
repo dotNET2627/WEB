@@ -57,6 +57,12 @@ Trong codebase hiện tại (`TreatmentPlan`, `TreatmentStep`, `Invoice`, `Invoi
 - **Nguyên tắc**: Không tự nội suy lịch sử bằng tên dịch vụ hay đoán bác sĩ. Các giao dịch lịch sử thiếu liên kết sẽ được gom minh bạch vào mục **Unattributed** và ghi chú rõ trên UI.
 
 ## 6. Open Questions (Cần xác nhận nghiệp vụ trước khi code)
-1. **Phân bổ Refund một phần trên hóa đơn nhiều bác sĩ**: `InvoiceAllocation.Replay` hiện trừ hoàn tiền theo thứ tự ngược từ dòng cuối lên dòng đầu (`i = remaining.Length - 1` xuống `0`). Có giữ nguyên quy tắc này cho Phase 3, hay cần chia theo tỷ lệ đóng góp của từng bác sĩ trên `Payment` gốc?
-2. **Hiển thị `unallocatedReceipts` (tiền thu tạm ứng chưa phân bổ)**: Có cần thêm một dòng thông tin tham khảo "Tiền chưa phân bổ trên phiếu thu" (từ `unallocatedReceipts`) tách biệt khỏi `TotalCollected`, hay giữ hoàn toàn ngoài báo cáo Phase 3 như Phase 2?
-3. **Thống nhất `CompletedAt` khi hoàn thành `TreatmentStep`**: Trong `TreatmentStep.ChangeStatus`, `CompletedAt` dùng `DateTimeOffset.UtcNow`. Khi truy vấn theo kỳ phòng khám (UTC+7), dùng `AppointmentSchedule.ClinicOffset` thống nhất với `IssuedAt` và `PaidAt`.
+1. **Phân bổ Refund một phần trên hóa đơn nhiều bác sĩ**:
+   - *Hiện trạng (`InvoiceAllocation.Replay`)*: Trừ hoàn tiền theo thứ tự ngược từ dòng cuối lên dòng đầu (`i = remaining.Length - 1` xuống `0`).
+   - *So sánh*: Giữ reverse-order bảo đảm `CollectedAmount` từng bác sĩ khớp 100% số dư dòng trong `PatientFinance` và tái sử dụng trực tiếp `InvoiceAllocation.PaymentAllocations(invoice)`. Đổi sang chia tỷ lệ (`proportional`) công bằng hơn khi hoàn tiền chung nhưng sẽ lệch với `PatientFinance` nếu không sửa cả `InvoiceAllocation`.
+   - *Đề xuất*: Giữ nguyên `InvoiceAllocation.Replay` (reverse-order) để nhất quán toàn hệ thống. Cần người dùng xác nhận giữ nguyên hay đổi sang proportional.
+2. **Hiển thị `unallocatedReceipts` (tiền thu tạm ứng chưa phân bổ)**:
+   - *Đề xuất*: Loại trừ khỏi `CollectedAmount` để khớp 100% `FinancialDashboard.CollectedRevenue` (Phase 2). Nếu cần minh bạch tiền tạm ứng, hiển thị thêm một chỉ số tham khảo riêng `UnallocatedReceiptsAmount` tách biệt hoàn toàn khỏi doanh thu bác sĩ.
+3. **Timezone thống nhất**:
+   - *Hiện trạng*: `AppointmentSchedule.ClinicOffset` (`+07:00`) được dùng trong các báo cáo, nhưng `PatientFinance.cs` và `PatientPortalService.cs` vẫn còn `TimeSpan.FromHours(7)` hardcode cục bộ.
+   - *Đề xuất*: Dùng chung `AppointmentSchedule.ClinicOffset` (hoặc hằng số dùng chung trong `Application.Common`) cho mọi xử lý ngày của Phase 3 (`CompletedAt`, `IssuedAt`, `PaidAt`), không hardcode `FromHours(7)` mới.

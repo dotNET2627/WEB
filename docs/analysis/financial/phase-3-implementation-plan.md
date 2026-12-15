@@ -23,10 +23,12 @@ Với kỳ lọc `[from, to]` (tính theo `AppointmentSchedule.ClinicOffset` UTC
        - Nếu `payment.Receipt == null`: dùng `InvoiceAllocation.PaymentAllocations(invoice)[payment.Id]` để lấy số tiền phân bổ cho từng dòng `i`, gán vào `lineDoctorId(i) ?? Unattributed`.
    - **Edge cases xử lý Payment & Refund**:
      - *1 Receipt nhiều Invoice*: mỗi `Invoice.Payment` chỉ giữ `Amount` và `Receipt.Allocations` của riêng hóa đơn đó -> cộng trực tiếp không bị trùng.
-     - *Receipt có phần chưa phân bổ (`unallocatedReceipts`)*: không nằm trong `Invoice.Payments`, nhất quán loại trừ giống Phase 2 (`CollectedRevenue`).
-     - *Tổng `Receipt.Allocations` != `Payment.Amount`*: nếu `allocatedSum < payment.Amount`, phần dư đưa vào `Unattributed`; nếu `allocatedSum > payment.Amount`, chuẩn hóa theo tỷ lệ hoặc fallback `InvoiceAllocation` để tổng luôn bằng `payment.Amount`.
+     - *Receipt có phần chưa phân bổ (`unallocatedReceipts`)*: không nằm trong `Invoice.Payments`, loại trừ khỏi `CollectedAmount` để khớp 100% Phase 2 (`CollectedRevenue`); có thể hiển thị thêm `unallocatedReceiptsAmount` ở phần tham khảo riêng nếu được xác nhận.
+     - *Tổng `Receipt.Allocations` != `Payment.Amount`*:
+       - Under-allocated (`allocatedSum < payment.Amount`): giữ nguyên từng `alloc.Amount` và đưa `payment.Amount - allocatedSum` vào `Unattributed`.
+       - Over-allocated (`allocatedSum > payment.Amount`): không làm lệch tổng Phase 2; bỏ qua `Receipt.Allocations` sai lệch, fallback phân bổ theo dòng hóa đơn hoặc đưa toàn bộ `payment.Amount` vào `Unattributed`.
      - *`ReceiptAllocation.DoctorId == null`*: fallback `line.DoctorId ?? step.DoctorId ?? plan.DoctorId ?? Unattributed`.
-     - *Nhiều Refund trên 1 Payment / Refund khác kỳ / Invoice Cancelled*: tái sử dụng logic replay theo thứ tự append của `InvoiceAllocation.PaymentAllocations` (trừ hoàn tiền theo `RefundedPaymentId` tại ngày `Refund.PaidAt` thực tế, kể cả trên hóa đơn `Cancelled`). Lưu ý `InvoiceAllocation` trừ từ dòng cuối lên dòng đầu (xem Open Question #1).
+     - *Nhiều Refund trên 1 Payment / Refund khác kỳ / Invoice Cancelled*: tái sử dụng `InvoiceAllocation.PaymentAllocations(invoice)` (reverse-order từ dòng cuối lên dòng đầu theo thứ tự append của `Payments`), trừ vào `CollectedAmount` và cộng vào `RefundAmount` của bác sĩ nhận payment gốc tại ngày `Refund.PaidAt` thực tế (kể cả trên hóa đơn `Cancelled`).
 
 4. **Đối soát bắt buộc**:
    - $\sum_{\text{all doctors + unattributed}} \text{InvoicedAmount} == \text{FinancialDashboard.InvoicedRevenue}$
