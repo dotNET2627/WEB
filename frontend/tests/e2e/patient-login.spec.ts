@@ -203,6 +203,8 @@ test("Bệnh nhân tự tạo hồ sơ rồi thấy badge chưa xác minh", asyn
   await page.route("**/api/portal/prescriptions?*", route => route.fulfill({
     json: { items: [], page: 1, pageSize: 20, totalCount: 0 }
   }));
+  await page.route("**/api/portal/medical-history", route => route.fulfill({ json: [] }));
+  await page.route("**/api/portal/odontogram", route => route.fulfill({ json: [] }));
 
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/portal/dashboard");
@@ -227,6 +229,8 @@ test("Bệnh nhân tự tạo hồ sơ rồi thấy badge chưa xác minh", asyn
     phoneNumber: "0901234567",
     consent: true
   });
+  // Wait for PortalOnboarding's onCreated() -> window.location.reload() on /portal/booking to complete
+  await expect(page.getByRole("heading", { level: 1, name: "Đặt lịch khám" })).toBeVisible();
   await page.goto("/portal/records");
   await expect(page.getByText(/Chưa xác minh/)).toBeVisible();
 });
