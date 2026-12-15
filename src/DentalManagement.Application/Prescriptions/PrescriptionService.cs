@@ -162,8 +162,14 @@ public sealed class PrescriptionService(
         return await transactions.ExecuteAsync(async token =>
         {
             var prescription = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
-            if (prescription is null || !prescription.CanEditDraft(actor.UserId, doctor?.Id))
+            if (prescription is null)
                 return NotFound();
+            if (prescription.Status == PrescriptionStatus.Draft
+                ? !prescription.CanEditDraft(actor.UserId, doctor?.Id)
+                : prescription.DoctorId != doctor?.Id)
+                return NotFound();
+            if (prescription.Status != PrescriptionStatus.Draft)
+                return Result.Failure("prescription.invalid_state", "Chỉ có thể sửa đơn nháp.");
             if (request.AppointmentId is { } appointmentId && appointmentId != prescription.AppointmentId)
                 return Result.Failure("prescription.invalid", "Không thể đổi ca khám của đơn thuốc.");
             if (doctor is not null && prescription.DoctorId is null &&

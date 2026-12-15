@@ -38,22 +38,53 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
 
     const tag = `DR-E2E-${Date.now()}`;
 
+    const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
+
     try {
-      // 1. Login via UI
+      // 1. Authenticate API client and ensure an active Clinic exists BEFORE UI login (fresh Staging DB has no clinics)
+      const loginRes = await request.post(`${API_BASE}/api/v1/auth/login`, {
+        data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+      });
+      expect(loginRes.ok()).toBeTruthy();
+      let token: string = (await loginRes.json()).accessToken;
+      let headers = { Authorization: `Bearer ${token}` };
+
+      const meRes = await request.get(`${API_BASE}/api/v1/auth/me`, { headers });
+      expect(meRes.ok()).toBeTruthy();
+      let clinicId: string | null = (await meRes.json()).activeClinicId ?? null;
+      if (!clinicId || clinicId === EMPTY_GUID) {
+        const clinicRes = await request.post(`${API_BASE}/api/v1/clinics`, {
+          headers,
+          data: { name: `${tag} Clinic`, address: "E2E fixture" },
+        });
+        expect(clinicRes.ok()).toBeTruthy();
+        clinicId = (await clinicRes.json()).id as string;
+        runMongosh(`db.users.updateOne({ email: ${JSON.stringify(ADMIN_EMAIL.toLowerCase())} }, { $set: { defaultClinicId: UUID("${clinicId}") } });`);
+        const switchRes = await request.post(`${API_BASE}/api/v1/auth/switch-clinic`, {
+          headers,
+          data: { targetClinicId: clinicId },
+        });
+        expect(switchRes.ok()).toBeTruthy();
+        token = (await switchRes.json()).accessToken;
+        headers = { Authorization: `Bearer ${token}` };
+      }
+      expect(clinicId && clinicId !== EMPTY_GUID).toBeTruthy();
+
+      // 2. Login via UI (active clinic now exists in DB)
       await page.goto("/login");
       await page.getByLabel(/Email/i).fill(ADMIN_EMAIL);
       await page.getByRole("textbox", { name: /Mật khẩu/i }).fill(ADMIN_PASSWORD);
       await page.getByRole("button", { name: /Đăng nhập/i }).click();
       await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
 
-      // 2. Navigate to Doctor Revenue page via sidebar
+      // 3. Navigate to Doctor Revenue page via sidebar
       await page.getByRole("button", { name: "Tài chính" }).click();
       await page.getByRole("link", { name: /Doanh thu y bác sĩ/i }).first().click();
       await page.waitForURL((url) => url.pathname.includes("/reports/doctor-revenue"), { timeout: 15_000 });
       await expect(page.getByRole("heading", { name: /Doanh thu y bác sĩ/i })).toBeVisible();
       await expect(page.getByText("Giá trị điều trị")).toBeVisible({ timeout: 15_000 });
 
-      // 3. Rapid preset changes + invalid custom range check
+      // 4. Rapid preset changes + invalid custom range check
       for (const preset of ["Hôm nay", "7 ngày qua", "Tháng trước", "Năm nay", "Tháng này"]) {
         await page.getByRole("button", { name: preset }).click();
       }
@@ -67,34 +98,7 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
       await page.getByLabel("Đến ngày").fill(today);
       await expect(page.getByText("Giá trị điều trị")).toBeVisible({ timeout: 15_000 });
 
-      // 4. Provision Clinic + Doctor + Patient fixtures via API
-      const loginRes = await request.post(`${API_BASE}/api/v1/auth/login`, {
-        data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-      });
-      expect(loginRes.ok()).toBeTruthy();
-      let token: string = (await loginRes.json()).accessToken;
-      let headers = { Authorization: `Bearer ${token}` };
-
-      const meRes = await request.get(`${API_BASE}/api/v1/auth/me`, { headers });
-      expect(meRes.ok()).toBeTruthy();
-      let clinicId: string | null = (await meRes.json()).activeClinicId ?? null;
-      if (!clinicId) {
-        const clinicRes = await request.post(`${API_BASE}/api/v1/clinics`, {
-          headers,
-          data: { name: `${tag} Clinic`, code: tag.slice(-10) },
-        });
-        expect(clinicRes.ok()).toBeTruthy();
-        clinicId = (await clinicRes.json()).id as string;
-        const switchRes = await request.post(`${API_BASE}/api/v1/auth/switch-clinic`, {
-          headers,
-          data: { targetClinicId: clinicId },
-        });
-        expect(switchRes.ok()).toBeTruthy();
-        token = (await switchRes.json()).accessToken;
-        headers = { Authorization: `Bearer ${token}` };
-      }
-      expect(clinicId).toBeTruthy();
-
+      // 5. Provision Patient fixture via API
       const patientRes = await request.post(`${API_BASE}/api/v1/patients`, {
         headers,
         data: { fullName: `${tag} Patient`, patientCode: `DR-${tag.slice(-8)}` },

@@ -36,43 +36,10 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
     }
     const tag = `E2E-${Date.now()}`;
 
+    const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
+
     try {
-      // 1. Authenticate via UI /login against real backend API
-      await page.goto("/login");
-      await page.getByLabel(/Email/i).fill(ADMIN_EMAIL);
-      await page.getByRole("textbox", { name: /Mật khẩu/i }).fill(ADMIN_PASSWORD);
-      await page.getByRole("button", { name: /Đăng nhập/i }).click();
-      await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
-
-      // 2. Navigate to Financial Dashboard via sidebar (preserves in-memory access token just like a real user)
-      await page.getByRole("button", { name: "Tài chính" }).click();
-      await page.getByRole("link", { name: /Báo cáo tài chính/i }).first().click();
-      await page.waitForURL((url) => url.pathname.includes("/reports/financial"), { timeout: 15_000 });
-      await expect(page.getByRole("heading", { name: /Báo cáo tài chính/i })).toBeVisible();
-
-      // Default preset is "Tháng này"
-      await expect(page.getByRole("button", { name: "Tháng này" })).toBeVisible();
-      await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
-
-      // 3. Test all supported presets + rapid filter changes
-      for (const preset of ["Hôm nay", "7 ngày qua", "Tháng trước", "Năm nay", "Tháng này"]) {
-        await page.getByRole("button", { name: preset }).click();
-      }
-      await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(/Không thể tải báo cáo tài chính/i)).toHaveCount(0);
-
-      // 4. Test invalid custom date range (From > To)
-      const today = todayLocalIso();
-      await page.getByLabel("Từ ngày").fill("2099-12-31");
-      await page.getByLabel("Đến ngày").fill("2020-01-01");
-      await expect(page.getByText("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.")).toBeVisible();
-
-      // Reset to valid custom range (From = To = today)
-      await page.getByLabel("Từ ngày").fill(today);
-      await page.getByLabel("Đến ngày").fill(today);
-      await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
-
-      // 5. Authenticate API client, ensure isolated Clinic + Patient fixtures exist
+      // 1. Authenticate API client and ensure an active Clinic exists BEFORE UI login (fresh Staging DB has no clinics)
       const loginRes = await request.post(`${API_BASE}/api/v1/auth/login`, {
         data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
       });
@@ -85,13 +52,14 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
       expect(meRes.ok()).toBeTruthy();
       let clinicId: string | null = (await meRes.json()).activeClinicId ?? null;
 
-      if (!clinicId) {
+      if (!clinicId || clinicId === EMPTY_GUID) {
         const clinicRes = await request.post(`${API_BASE}/api/v1/clinics`, {
           headers,
-          data: { name: `${tag} Clinic`, code: tag.slice(-10) },
+          data: { name: `${tag} Clinic`, address: "E2E fixture" },
         });
         expect(clinicRes.ok()).toBeTruthy();
         clinicId = (await clinicRes.json()).id as string;
+        runMongosh(`db.users.updateOne({ email: ${JSON.stringify(ADMIN_EMAIL.toLowerCase())} }, { $set: { defaultClinicId: UUID("${clinicId}") } });`);
         const switchRes = await request.post(`${API_BASE}/api/v1/auth/switch-clinic`, {
           headers,
           data: { targetClinicId: clinicId },
@@ -100,8 +68,44 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
         token = (await switchRes.json()).accessToken;
         headers = { Authorization: `Bearer ${token}` };
       }
-      expect(clinicId).toBeTruthy();
+      expect(clinicId && clinicId !== EMPTY_GUID).toBeTruthy();
 
+      // 2. Authenticate via UI /login against real backend API (active clinic now exists in DB)
+      await page.goto("/login");
+      await page.getByLabel(/Email/i).fill(ADMIN_EMAIL);
+      await page.getByRole("textbox", { name: /Mật khẩu/i }).fill(ADMIN_PASSWORD);
+      await page.getByRole("button", { name: /Đăng nhập/i }).click();
+      await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
+
+      // 3. Navigate to Financial Dashboard via sidebar (preserves in-memory access token just like a real user)
+      await page.getByRole("button", { name: "Tài chính" }).click();
+      await page.getByRole("link", { name: /Báo cáo tài chính/i }).first().click();
+      await page.waitForURL((url) => url.pathname.includes("/reports/financial"), { timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: /Báo cáo tài chính/i })).toBeVisible();
+
+      // Default preset is "Tháng này"
+      await expect(page.getByRole("button", { name: "Tháng này" })).toBeVisible();
+      await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
+
+      // 4. Test all supported presets + rapid filter changes
+      for (const preset of ["Hôm nay", "7 ngày qua", "Tháng trước", "Năm nay", "Tháng này"]) {
+        await page.getByRole("button", { name: preset }).click();
+      }
+      await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/Không thể tải báo cáo tài chính/i)).toHaveCount(0);
+
+      // 5. Test invalid custom date range (From > To)
+      const today = todayLocalIso();
+      await page.getByLabel("Từ ngày").fill("2099-12-31");
+      await page.getByLabel("Đến ngày").fill("2020-01-01");
+      await expect(page.getByText("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.")).toBeVisible();
+
+      // Reset to valid custom range (From = To = today)
+      await page.getByLabel("Từ ngày").fill(today);
+      await page.getByLabel("Đến ngày").fill(today);
+      await expect(page.getByText("Doanh thu hóa đơn")).toBeVisible({ timeout: 15_000 });
+
+      // 6. Provision Patient fixture via API
       const patientRes = await request.post(`${API_BASE}/api/v1/patients`, {
         headers,
         data: { fullName: `${tag} Patient`, patientCode: `E2E-${tag.slice(-8)}` },

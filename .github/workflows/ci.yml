@@ -89,6 +89,15 @@ jobs:
             tail -100 clinic-integration.log
             exit 1
           fi
+          # Restart API so in-memory auth-login rate limit (5/min per IP) resets between independent suites
+          kill "$api_pid" 2>/dev/null || true
+          wait "$api_pid" 2>/dev/null || true
+          dotnet src/DentalManagement.Api/bin/Release/net10.0/DentalManagement.Api.dll > clinic-integration.log 2>&1 &
+          api_pid=$!
+          if ! timeout 45 bash -c 'until curl -fsS "$DENTAL_SMOKE_URL/health" >/dev/null 2>&1; do sleep 1; done'; then
+            tail -100 clinic-integration.log
+            exit 1
+          fi
           # Also run global-patient-flow test
           if ! node tests/integration/global-patient-flow.mjs; then
             tail -100 clinic-integration.log
@@ -210,6 +219,7 @@ jobs:
           ASPNETCORE_URLS: http://127.0.0.1:5260
           MongoDb__ConnectionString: mongodb://127.0.0.1:27017/?replicaSet=rs0
           MongoDb__DatabaseName: DentalManagementE2E
+          Redis__ConnectionString: 127.0.0.1:6379
           Bootstrap__AdminEmail: ${{ vars.E2E_ADMIN_EMAIL }}
           Bootstrap__AdminPassword: ${{ secrets.E2E_ADMIN_PASSWORD }}
           Jwt__SecretKey: DentalManagement-Integration-Fixtures-Only
@@ -222,11 +232,12 @@ jobs:
           cleanup() {
             if [ -n "${api_pid:-}" ]; then kill "$api_pid" 2>/dev/null || true; fi
             if [ -n "${fe_pid:-}" ]; then kill "$fe_pid" 2>/dev/null || true; fi
-            docker rm -f dental-e2e-mongo >/dev/null 2>&1 || true
+            docker rm -f dental-e2e-mongo dental-e2e-redis >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
 
           docker run --detach --rm --name dental-e2e-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          docker run --detach --rm --name dental-e2e-redis -p 127.0.0.1:6379:6379 redis:7.4-alpine
           timeout 45 bash -c 'until docker exec dental-e2e-mongo mongosh --quiet --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)" >/dev/null 2>&1; do sleep 1; done'
           docker exec dental-e2e-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
           timeout 45 bash -c 'until docker exec dental-e2e-mongo mongosh --quiet --eval "quit(db.hello().isWritablePrimary ? 0 : 1)" >/dev/null 2>&1; do sleep 1; done'
