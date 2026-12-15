@@ -11,15 +11,31 @@ Trong codebase hiện tại (`TreatmentPlan`, `TreatmentStep`, `Invoice`, `Invoi
 |---|---|---|---|
 | **1. Completed Treatment Value** *(Giá trị điều trị hoàn thành)* | Tổng giá trị hạng mục điều trị do bác sĩ thực hiện đã hoàn thành trong kỳ | `TreatmentStep.Cost` (`Status == Completed`, `CompletedAt` trong kỳ), bác sĩ lấy từ `TreatmentStep.DoctorId ?? TreatmentPlan.DoctorId` | Không phải doanh thu kế toán vì chưa trừ giảm giá hóa đơn (`Invoice.DiscountValue`) và chưa chắc đã lập hóa đơn hoặc thu tiền. `TreatmentPlan.EstimatedCost` chỉ là dự toán ban đầu, không dùng để tính doanh thu. |
 | **2. Invoiced Amount by Doctor** *(Doanh thu hóa đơn theo bác sĩ)* | Tổng giá trị ròng trên hóa đơn hợp lệ (`Status != Cancelled`, `IssuedAt` trong kỳ) phân bổ cho từng bác sĩ | `InvoiceLine` + `InvoiceAllocation.NetAmounts(...)` | Chỉ tính được chính xác cho các dòng có `TreatmentStepId` (liên kết `TreatmentStep.DoctorId ?? TreatmentPlan.DoctorId`) hoặc `DoctorId` trên dòng/phiếu thu. Các dòng tự do / legacy không có `TreatmentStepId` và không có `DoctorId` phải xếp vào nhóm **"Chưa phân bổ bác sĩ" (Unattributed)**, **không tự suy đoán**. |
-| **3. Collected Amount by Doctor** *(Thực thu theo bác sĩ)* | Tiền thực thu (đã trừ hoàn tiền) trong kỳ (`Payment.PaidAt` trong kỳ) phân bổ cho từng bác sĩ | `Payment.Receipt.Allocations` (`DoctorId`, `Amount`) và `InvoiceAllocation.PaymentAllocations(invoice)` | Nguồn ưu tiên 1: `ReceiptAllocation.DoctorId` (do thu ngân chọn trực tiếp khi lập phiếu thu trong `PatientFinance`). Nguồn ưu tiên 2 (khi `Receipt == null`, ví dụ thanh toán VietQR/trực tiếp): phân bổ theo tỷ lệ dòng qua `InvoiceAllocation` nếu `InvoiceLine` gắn `TreatmentStepId`/`DoctorId`. Phần không xác định được bác sĩ đưa vào **Unattributed**, không bịa dữ liệu. |
+- **3. Collected & Refund Amount by Doctor** *(Thực thu & Hoàn tiền theo bác sĩ)*:
+  - `CollectedAmount`: tổng `Payment.Amount` trong kỳ (`Payment.PaidAt` trong `[from, to]`, đã trừ `Refund` có `Amount < 0`) phân bổ cho bác sĩ.
+  - `RefundAmount`: tổng giá trị hoàn tiền (`-Refund.Amount >= 0`) có `Refund.PaidAt` trong kỳ gắn với bác sĩ.
+  - Nguồn phân bổ: ưu tiên `Receipt.Allocations` (`DoctorId`, `Amount`); nếu `Receipt == null` thì dùng `InvoiceAllocation.PaymentAllocations(invoice)` kết hợp `InvoiceLine` -> `TreatmentStep`. Phần không xác định được bác sĩ đưa vào **Unattributed**.
 | **4. Doctor Compensation / Commission** *(Hoa hồng / Chi trả bác sĩ)* | Tỷ lệ % hoặc mức thù lao trả cho bác sĩ | **Chưa có trong Domain** (`Doctor` chưa có trường tỷ lệ hoa hồng/bảng lương) | **Ngoài phạm vi Phase 3** nếu chưa có quy tắc tính hoa hồng được phê duyệt. Không tự định nghĩa công thức hoa hồng. |
 
-## 3. Quy tắc chống tính trùng (Anti-Double-Counting)
-- Một `TreatmentStep` chỉ thuộc tối đa 1 bác sĩ chính (`TreatmentStep.DoctorId ?? TreatmentPlan.DoctorId`).
-- Một `InvoiceLine` có `NetAmount` duy nhất (tính bằng `InvoiceAllocation.NetAmounts` sau giảm giá hóa đơn). Tổng `InvoicedAmount` của tất cả bác sĩ + `Unattributed` **phải bằng đúng** `InvoicedRevenue` của Phase 2 (`Invoice.TotalAmount` của hóa đơn `Status != Cancelled`).
-- Một `Payment` có `Amount` duy nhất; tổng `CollectedAmount` của tất cả bác sĩ + `Unattributed` **phải bằng đúng** `CollectedRevenue` của Phase 2 (`sum(Payment.Amount)` trong kỳ).
-- **Refund** (`Payment.Amount < 0`, `RefundedPaymentId != null`): trừ trực tiếp vào bác sĩ đã nhận phần thanh toán gốc (qua `RefundedPaymentId` -> phân bổ của `Payment` gốc) tại ngày `PaidAt` của giao dịch hoàn tiền.
-- Hóa đơn `Cancelled`: loại khỏi `InvoicedAmount` và `TreatmentCount` (nếu step bị hủy), nhưng `Payment`/`Refund` thực tế vẫn giữ nhất quán theo chuẩn cash-flow của Phase 2 (hoặc hiển thị rõ phần Unattributed/Cancelled nếu có).
+## 3. Phân biệt trạng thái `TreatmentStep` vs `Invoice` & Chống tính trùng
+
+- **`TreatmentCount` và `CompletedTreatmentValue` độc lập với trạng thái `Invoice`**:
+  - `TreatmentCount` đếm số `TreatmentStep` có `Status == Completed` và `CompletedAt` trong kỳ, **không tự động loại** nếu `Invoice` liên quan bị `Cancelled` (vì bác sĩ đã thực hiện xong thủ thuật lâm sàng; việc hủy hóa đơn là sự kiện tài chính riêng).
+  - `CompletedTreatmentValue` = $\sum \text{TreatmentStep.Cost}$ của các step `Completed` đó.
+- **`InvoicedAmount` theo trạng thái `Invoice`**:
+  - Chỉ tính trên `Invoice` có `Status != Cancelled` và `IssuedAt` trong kỳ, dùng `InvoiceAllocation.NetAmounts` (đã trừ chiết khấu hóa đơn).
+- **`CollectedAmount` & `RefundAmount` (Cash-flow-based, nhất quán Phase 2)**:
+  - Tính trên tất cả `Payment` / `Refund` có `PaidAt` trong kỳ (kể cả `Invoice` sau đó bị `Cancelled`), không cộng trùng `Invoice.PaidAmount`.
+- **Chống tính trùng**:
+  - Một `TreatmentStep` chỉ gán cho tối đa 1 bác sĩ chính (`TreatmentStep.DoctorId ?? TreatmentPlan.DoctorId`).
+  - Tổng `InvoicedAmount` (tất cả bác sĩ + `Unattributed`) == `FinancialDashboard.InvoicedRevenue`.
+  - Tổng `CollectedAmount` (tất cả bác sĩ + `Unattributed`) == `FinancialDashboard.CollectedRevenue`.
+
+## 4. Phạm vi đối soát với `unallocatedReceipts` (Từ Phase 2)
+
+- Qua kiểm tra `IInvoiceRepository`, `MongoInvoiceRepository` và `PatientFinance`: các khoản tiền thu chưa phân bổ vào hóa đơn được lưu riêng trong collection `unallocatedReceipts` (`UnallocatedReceipt`), **không nằm trong `invoices`**.
+- `MongoInvoiceRepository.GetForFinancialReportAsync()` và `GetFinancialDashboardHandler` (Phase 2) **không** đọc `unallocatedReceipts`, nên `FinancialDashboard.CollectedRevenue` hiện chỉ tính tiền đã ghi nhận trên `Invoice.Payments`.
+- Do đó, Phase 3 cũng chỉ tổng hợp `CollectedAmount` từ `Invoice.Payments` để khớp 100% với `FinancialDashboard.CollectedRevenue`, và ghi nhận rõ `unallocatedReceipts` nằm ngoài phạm vi đối soát hiện tại cho tới khi được phân bổ vào hóa đơn (hoặc có quy tắc báo cáo tiền tạm ứng riêng).
 
 ## 4. Yêu cầu chức năng Phase 3
 - **Chỉ số theo từng bác sĩ**:
@@ -39,3 +55,8 @@ Trong codebase hiện tại (`TreatmentPlan`, `TreatmentStep`, `Invoice`, `Invoi
 ## 5. Giới hạn dữ liệu lịch sử (Historical Data Limitations)
 - Các hóa đơn legacy (`TreatmentStepId == null` trên `InvoiceLine` và `Receipt == null` trên `Payment`) không lưu `DoctorId` trực tiếp.
 - **Nguyên tắc**: Không tự nội suy lịch sử bằng tên dịch vụ hay đoán bác sĩ. Các giao dịch lịch sử thiếu liên kết sẽ được gom minh bạch vào mục **Unattributed** và ghi chú rõ trên UI.
+
+## 6. Open Questions (Cần xác nhận nghiệp vụ trước khi code)
+1. **Phân bổ Refund một phần trên hóa đơn nhiều bác sĩ**: `InvoiceAllocation.Replay` hiện trừ hoàn tiền theo thứ tự ngược từ dòng cuối lên dòng đầu (`i = remaining.Length - 1` xuống `0`). Có giữ nguyên quy tắc này cho Phase 3, hay cần chia theo tỷ lệ đóng góp của từng bác sĩ trên `Payment` gốc?
+2. **Hiển thị `unallocatedReceipts` (tiền thu tạm ứng chưa phân bổ)**: Có cần thêm một dòng thông tin tham khảo "Tiền chưa phân bổ trên phiếu thu" (từ `unallocatedReceipts`) tách biệt khỏi `TotalCollected`, hay giữ hoàn toàn ngoài báo cáo Phase 3 như Phase 2?
+3. **Thống nhất `CompletedAt` khi hoàn thành `TreatmentStep`**: Trong `TreatmentStep.ChangeStatus`, `CompletedAt` dùng `DateTimeOffset.UtcNow`. Khi truy vấn theo kỳ phòng khám (UTC+7), dùng `AppointmentSchedule.ClinicOffset` thống nhất với `IssuedAt` và `PaidAt`.

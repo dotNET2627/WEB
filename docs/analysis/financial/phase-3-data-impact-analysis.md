@@ -11,10 +11,17 @@
    - `Payment`: `Id`, `Amount`, `Method`, `PaidAt`, `RefundedPaymentId`, `Receipt` (`ReceiptDetail?`).
    - `ReceiptDetail.Allocations`: `ReceiptAllocation(LineIndex, Amount, Note, DoctorId, DoctorName, CatalogSale)`.
 
-### 1.2 Khoảng trống dữ liệu (Data Gaps)
+### 1.2 Khoảng trống dữ liệu & Edge Cases (Data Gaps)
 1. **Hóa đơn tạo trực tiếp (`POST /api/v1/invoices`) hoặc dòng dịch vụ lẻ**: `InvoiceLine` chỉ có `TreatmentStepId?`; nếu tạo hóa đơn không qua `TreatmentStep`, không có chỗ lưu bác sĩ thực hiện trên `InvoiceLine`.
 2. **Thanh toán trực tiếp (`RecordPaymentHandler` / VietQR) không có `ReceiptDetail`**: Khi `Payment.Receipt == null`, việc quy đổi tiền thu về bác sĩ phải dựa vào `InvoiceLine.TreatmentStepId` (hoặc `InvoiceLine.DoctorId` nếu có).
-3. **Truy vấn `ITreatmentStepRepository` theo Clinic + Khoảng thời gian**: Hiện tại `ITreatmentStepRepository` chỉ có `GetByIdAsync` và `GetByTreatmentPlanIdAsync`; chưa có hàm truy vấn các `TreatmentStep` `Completed` theo `ClinicId` và `CompletedAt` trong khoảng `[from, to]`.
+3. **`unallocatedReceipts` tách khỏi `invoices`**: Khi một phiếu thu (`PatientFinance`) chỉ phân bổ một phần hoặc chưa phân bổ (`UnallocatedReceipt`), phần tiền dư nằm ở collection `unallocatedReceipts` và **không** được `MongoInvoiceRepository.GetForFinancialReportAsync()` trả về.
+4. **Một Receipt phân bổ nhiều Invoice**: Trong `PatientFinance`, một `ReceiptId` tạo nhiều `Payment` trên nhiều `Invoice` khác nhau, mỗi `Payment` chỉ chứa phần `Amount` và `Allocations` thuộc hóa đơn đó -> không bị tính trùng khi duyệt `Invoice.Payments`.
+5. **Tổng phân bổ không khớp `Payment.Amount` hoặc `ReceiptAllocation.DoctorId == null`**: `InvoiceAllocation.Replay` đánh dấu `valid = false` khi `applied.Sum() != payment.Amount`; handler Phase 3 phải đưa phần chênh lệch (nếu dương) hoặc phần thiếu `DoctorId` vào `Unattributed` để bảo toàn tổng đối soát.
+6. **Truy vấn `ITreatmentStepRepository` theo Clinic + Khoảng thời gian**: Hiện tại `ITreatmentStepRepository` chỉ có `GetByIdAsync` và `GetByTreatmentPlanIdAsync`; chưa có hàm truy vấn các `TreatmentStep` `Completed` theo `ClinicId` và `CompletedAt` trong khoảng `[from, to]`.
+
+### 1.3 Đồng bộ Timezone (UTC+7 vs UTC)
+- `TreatmentStep.CompletedAt`, `Invoice.IssuedAt`, `Payment.PaidAt`, và `Refund.PaidAt` đều lưu `DateTimeOffset` ở UTC trong MongoDB.
+- Quy tắc thống nhất Backend & Frontend: mọi preset/ngày lọc tính theo `AppointmentSchedule.ClinicOffset` (`+07:00`), chuyển sang UTC để lọc `[from, to]`, và chuyển ngược về `+07:00` khi gom nhóm biểu đồ theo ngày/tháng.
 
 ## 2. Đề xuất mở rộng tối thiểu & an toàn (Minimal Safe Extension)
 

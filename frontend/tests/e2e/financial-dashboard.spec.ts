@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5260";
-const MONGO_URI = "mongodb://localhost:27017/dental_e2e_test";
-const ADMIN_EMAIL = "admin@clinic.vn";
-const ADMIN_PASSWORD = "Password123!";
+const MONGO_URI = process.env.E2E_MONGO_URI || "mongodb://localhost:27017/dental_e2e_test";
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "";
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "";
 
 function todayLocalIso(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -19,6 +19,10 @@ test.describe("Financial Dashboard E2E (Real API + MongoDB)", () => {
     page,
     request,
   }) => {
+    test.skip(
+      !ADMIN_EMAIL || !ADMIN_PASSWORD,
+      "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD environment variables to run this E2E test."
+    );
     const tag = `E2E-${Date.now()}`;
 
     try {

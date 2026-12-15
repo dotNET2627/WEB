@@ -21,8 +21,12 @@ Với kỳ lọc `[from, to]` (tính theo `AppointmentSchedule.ClinicOffset` UTC
      - Nếu là **Payment dương** (`Amount > 0`):
        - Nếu `payment.Receipt?.Allocations` có phần tử: phân bổ từng `alloc.Amount` cho `alloc.DoctorId ?? lineDoctorId(alloc.LineIndex) ?? Unattributed`. (Phần dư chưa phân bổ nếu có -> `Unattributed`).
        - Nếu `payment.Receipt == null`: dùng `InvoiceAllocation.PaymentAllocations(invoice)[payment.Id]` để lấy số tiền phân bổ cho từng dòng `i`, gán vào `lineDoctorId(i) ?? Unattributed`.
-     - Nếu là **Refund** (`Amount < 0`, `RefundedPaymentId != null`):
-       - Lấy phân bổ theo bác sĩ của `Payment` gốc (`RefundedPaymentId`) và phân bổ `-payment.Amount` theo đúng thứ tự/tỷ lệ (tương tự `InvoiceAllocation.Replay`), trừ vào `CollectedAmount` và cộng vào `RefundAmount` của bác sĩ tương ứng tại ngày `payment.PaidAt`.
+   - **Edge cases xử lý Payment & Refund**:
+     - *1 Receipt nhiều Invoice*: mỗi `Invoice.Payment` chỉ giữ `Amount` và `Receipt.Allocations` của riêng hóa đơn đó -> cộng trực tiếp không bị trùng.
+     - *Receipt có phần chưa phân bổ (`unallocatedReceipts`)*: không nằm trong `Invoice.Payments`, nhất quán loại trừ giống Phase 2 (`CollectedRevenue`).
+     - *Tổng `Receipt.Allocations` != `Payment.Amount`*: nếu `allocatedSum < payment.Amount`, phần dư đưa vào `Unattributed`; nếu `allocatedSum > payment.Amount`, chuẩn hóa theo tỷ lệ hoặc fallback `InvoiceAllocation` để tổng luôn bằng `payment.Amount`.
+     - *`ReceiptAllocation.DoctorId == null`*: fallback `line.DoctorId ?? step.DoctorId ?? plan.DoctorId ?? Unattributed`.
+     - *Nhiều Refund trên 1 Payment / Refund khác kỳ / Invoice Cancelled*: tái sử dụng logic replay theo thứ tự append của `InvoiceAllocation.PaymentAllocations` (trừ hoàn tiền theo `RefundedPaymentId` tại ngày `Refund.PaidAt` thực tế, kể cả trên hóa đơn `Cancelled`). Lưu ý `InvoiceAllocation` trừ từ dòng cuối lên dòng đầu (xem Open Question #1).
 
 4. **Đối soát bắt buộc**:
    - $\sum_{\text{all doctors + unattributed}} \text{InvoicedAmount} == \text{FinancialDashboard.InvoicedRevenue}$
@@ -52,6 +56,8 @@ Với kỳ lọc `[from, to]` (tính theo `AppointmentSchedule.ClinicOffset` UTC
 
 1. **Nhiều bác sĩ trong cùng 1 hóa đơn**: 1 `Invoice` có 2 `InvoiceLine` thuộc 2 bác sĩ khác nhau + giảm giá toàn hóa đơn -> tổng `InvoicedAmount` và `CollectedAmount` không bị nhân đôi, khớp `Invoice.TotalAmount` và `Invoice.PaidAmount`.
 2. **Payment & Refund khác kỳ**: Thanh toán ở kỳ trước, hoàn tiền ở kỳ hiện tại -> kỳ hiện tại ghi nhận `RefundAmount` dương và `CollectedAmount` âm đúng cho bác sĩ nhận tiền gốc.
-3. **Hóa đơn/dòng không gắn bác sĩ (`Unattributed`)**: Không tự gán bừa, không làm lệch tổng đối soát với Phase 2.
-4. **Clinic isolation**: Dữ liệu của phòng khám khác bị loại hoàn toàn.
-5. **Test layers**: Unit tests (`DoctorRevenueTests`), MongoDB integration test (`DoctorRevenueRepositoryTests`), và Playwright E2E test.
+3. **Hóa đơn/dòng không gắn bác sĩ (`Unattributed`) hoặc tổng allocation lệch `Payment.Amount`**: Không tự gán bừa, không làm lệch tổng đối soát với Phase 2.
+4. **Một Receipt nhiều Invoice & Nhiều Refund trên một Payment**: Không tính trùng, tổng hợp đúng từng phần trên mỗi hóa đơn và trừ hoàn tiền theo đúng `PaidAt` của từng refund.
+5. **Invoice Cancelled nhưng vẫn có Payment/Refund & TreatmentStep Completed**: `TreatmentCount` giữ nguyên theo `TreatmentStep.CompletedAt`, `InvoicedAmount = 0`, `CollectedAmount`/`RefundAmount` phản ánh đúng dòng tiền thực tế.
+6. **Clinic isolation & Timezone UTC+7**: Dữ liệu của phòng khám khác bị loại hoàn toàn; ranh giới ngày `00:00..23:59 +07:00` nhất quán trên `CompletedAt`, `IssuedAt`, `PaidAt`.
+7. **Test layers**: Unit tests (`DoctorRevenueTests`), MongoDB integration test (`DoctorRevenueRepositoryTests`), và Playwright E2E test.
