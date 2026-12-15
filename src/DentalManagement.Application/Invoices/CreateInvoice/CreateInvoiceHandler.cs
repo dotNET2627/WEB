@@ -14,16 +14,18 @@ public sealed class CreateInvoiceHandler
     private readonly IAppointmentRepository _appointments;
     private readonly IDiscountPromoRepository _promotions;
     private readonly IServiceRepository _services;
+    private readonly IDoctorRepository _doctors;
     private readonly ITransactionRunner _tx;
 
     public CreateInvoiceHandler(IInvoiceRepository invoices, IPatientRepository patients, IAppointmentRepository appointments,
-        IDiscountPromoRepository promotions, IServiceRepository services, ITransactionRunner tx)
+        IDiscountPromoRepository promotions, IServiceRepository services, IDoctorRepository doctors, ITransactionRunner tx)
     {
         _invoices = invoices;
         _patients = patients;
         _appointments = appointments;
         _promotions = promotions;
         _services = services;
+        _doctors = doctors;
         _tx = tx;
     }
 
@@ -40,6 +42,27 @@ public sealed class CreateInvoiceHandler
             var appointment = await _appointments.GetByIdAsync(appointmentId, cancellationToken);
             if (appointment is null || appointment.ClinicId != command.ClinicId || appointment.PatientId != command.PatientId)
                 return Result<Guid>.Failure("appointment.not_found", "Không tìm thấy lịch hẹn của bệnh nhân trong phòng khám.");
+        }
+
+        // Validate DoctorId on invoice lines when provided (must exist and belong to the current clinic)
+        var requestedDoctorIds = command.Lines
+            .Select(l => l.DoctorId)
+            .OfType<Guid>()
+            .Distinct()
+            .ToArray();
+        if (requestedDoctorIds.Length > 0)
+        {
+            if (requestedDoctorIds.Any(id => id == Guid.Empty))
+                return Result<Guid>.Failure("invoice.invalid_doctor", "Mã bác sĩ không hợp lệ.");
+
+            var doctors = await _doctors.GetByIdsAsync(requestedDoctorIds, cancellationToken);
+            var validClinicDoctorIds = doctors
+                .Where(d => d.IsAssignedTo(command.ClinicId))
+                .Select(d => d.Id)
+                .ToHashSet();
+
+            if (requestedDoctorIds.Any(id => !validClinicDoctorIds.Contains(id)))
+                return Result<Guid>.Failure("invoice.invalid_doctor", "Bác sĩ không tồn tại hoặc không thuộc chi nhánh hiện tại.");
         }
 
         var promoCode = command.PromoCode?.Trim();

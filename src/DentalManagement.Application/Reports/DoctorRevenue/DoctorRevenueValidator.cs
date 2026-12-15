@@ -12,8 +12,12 @@ public sealed class DoctorRevenueValidator : AbstractValidator<GetDoctorRevenueQ
         RuleFor(x => x)
             .Custom((query, context) =>
             {
-                if (query.Preset == "custom" && (!query.From.HasValue || !query.To.HasValue))
+                var hasDateOnly = query.FromDate.HasValue && query.ToDate.HasValue;
+                var hasOffsets = query.From.HasValue && query.To.HasValue;
+                if (query.Preset == "custom" && !hasDateOnly && !hasOffsets)
                     context.AddFailure("From and To are required when preset is 'custom'.");
+                if (query.FromDate.HasValue && query.ToDate.HasValue && query.FromDate > query.ToDate)
+                    context.AddFailure("From must be less than or equal to To.");
                 if (query.From.HasValue && query.To.HasValue && query.From > query.To)
                     context.AddFailure("From must be less than or equal to To.");
                 if (query.DoctorId.HasValue && query.DoctorId.Value == Guid.Empty)

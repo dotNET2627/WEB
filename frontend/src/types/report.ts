@@ -136,6 +136,8 @@ export interface DoctorRevenueSummaryDto {
   totalInvoiced: number;
   totalCollected: number;
   totalRefunded: number;
+  unattributedTreatmentCount: number;
+  unattributedCompletedValue: number;
   unattributedInvoiced: number;
   unattributedCollected: number;
   unattributedRefunded: number;

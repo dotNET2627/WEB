@@ -102,11 +102,11 @@ public sealed class GetDoctorRevenueHandler
             : new Dictionary<Guid, TreatmentPlan>();
 
         var accumulators = clinicDoctorIds.ToDictionary(id => id, _ => new DoctorAccumulator());
+        int unattributedTreatmentCount = 0;
+        decimal unattributedCompletedValue = 0m;
         decimal unattributedInvoiced = 0m;
         decimal unattributedCollected = 0m;
         decimal unattributedRefunded = 0m;
-        int totalCompletedTreatments = 0;
-        decimal totalCompletedValue = 0m;
         int warningsCount = 0;
 
         var invoicedChartEvents = new List<(DateTimeOffset At, decimal Amount)>();
@@ -126,13 +126,16 @@ public sealed class GetDoctorRevenueHandler
         {
             planMap.TryGetValue(step.TreatmentPlanId, out var plan);
             var docId = ResolveValidDoctor(step.DoctorId ?? plan?.DoctorId);
-            totalCompletedTreatments++;
-            totalCompletedValue += step.Cost;
 
             if (docId is { } validDocId)
             {
                 accumulators[validDocId].TreatmentCount++;
                 accumulators[validDocId].CompletedTreatmentValue += step.Cost;
+            }
+            else
+            {
+                unattributedTreatmentCount++;
+                unattributedCompletedValue += step.Cost;
             }
         }
 
@@ -176,6 +179,7 @@ public sealed class GetDoctorRevenueHandler
             var cumulativeLinePaid = new decimal[netLines.Length];
             var paymentLineRemaining = new Dictionary<Guid, decimal[]>();
             var paymentLineDoctors = new Dictionary<Guid, Guid?[]>();
+            var paymentUnattributedRemaining = new Dictionary<Guid, decimal>();
 
             foreach (var p in inv.Payments)
             {
@@ -183,7 +187,8 @@ public sealed class GetDoctorRevenueHandler
 
                 if (p.Amount < 0)
                 {
-                    // Refund: reverse-order deduction matching InvoiceAllocation.Replay
+                    // Refund: reverse-order deduction across InvoiceLines 0..N-1 (matching InvoiceAllocation.Replay),
+                    // then Unattributed remainder if any.
                     var refundLeft = -p.Amount;
                     if (p.RefundedPaymentId is { } origId &&
                         paymentLineRemaining.TryGetValue(origId, out var rem) &&
@@ -194,8 +199,7 @@ public sealed class GetDoctorRevenueHandler
                             var take = Math.Min(refundLeft, rem[i]);
                             if (take <= 0) continue;
                             rem[i] -= take;
-                            if (i < cumulativeLinePaid.Length)
-                                cumulativeLinePaid[i] = Math.Max(0m, cumulativeLinePaid[i] - take);
+                            cumulativeLinePaid[i] = Math.Max(0m, cumulativeLinePaid[i] - take);
                             refundLeft -= take;
 
                             if (inPeriod)
@@ -215,6 +219,28 @@ public sealed class GetDoctorRevenueHandler
                                 if (!query.DoctorId.HasValue || docId == query.DoctorId)
                                     collectedChartEvents.Add((p.PaidAt, -take));
                             }
+                        }
+
+                        if (refundLeft > 0 &&
+                            paymentUnattributedRemaining.TryGetValue(origId, out var unattrRem) &&
+                            unattrRem > 0)
+                        {
+                            var take = Math.Min(refundLeft, unattrRem);
+                            paymentUnattributedRemaining[origId] = unattrRem - take;
+                            refundLeft -= take;
+
+                            if (inPeriod)
+                            {
+                                unattributedCollected -= take;
+                                unattributedRefunded += take;
+                                if (!query.DoctorId.HasValue)
+                                    collectedChartEvents.Add((p.PaidAt, -take));
+                            }
+                        }
+
+                        if (refundLeft > 0)
+                        {
+                            warningsCount++;
                         }
                     }
 
@@ -270,23 +296,12 @@ public sealed class GetDoctorRevenueHandler
                         p.Amount, netLines, cumulativeLinePaid, lineDoctors, allocatedAmounts, allocatedDocs);
                 }
 
-                // Store full payment breakdown including unattributed slot at index = inv.Lines.Count so Refunds can reverse-order deduct
+                // Store line-level allocations (0..N-1) and unattributed remainder separately to match cumulativeLinePaid indices 1-to-1
                 if (p.Id is { } pid)
                 {
-                    var remWithUnattributed = new decimal[inv.Lines.Count + 1];
-                    var docsWithUnattributed = new Guid?[inv.Lines.Count + 1];
-                    // Reverse-order refund deducts Unattributed remainder (index 0? or last?):
-                    // Put unattributedPart at index 0 if line allocations are at 1..N, or keep lines 0..N-1 and unattributed at N:
-                    // Wait: InvoiceAllocation.Replay only tracks line indices 0..N-1; putting unattributed at N means unattributed is refunded first if over/unallocated, or at 0 means lines refunded first. Putting unattributed at index 0 preserves line reverse-order when all is line-allocated!
-                    remWithUnattributed[0] = unattributedPart;
-                    docsWithUnattributed[0] = null;
-                    for (int i = 0; i < inv.Lines.Count; i++)
-                    {
-                        remWithUnattributed[i + 1] = allocatedAmounts[i];
-                        docsWithUnattributed[i + 1] = allocatedDocs[i];
-                    }
-                    paymentLineRemaining[pid] = remWithUnattributed;
-                    paymentLineDoctors[pid] = docsWithUnattributed;
+                    paymentLineRemaining[pid] = allocatedAmounts;
+                    paymentLineDoctors[pid] = allocatedDocs;
+                    paymentUnattributedRemaining[pid] = unattributedPart;
                 }
 
                 if (inPeriod)
@@ -337,11 +352,13 @@ public sealed class GetDoctorRevenueHandler
             .ToList();
 
         var summary = new DoctorRevenueSummaryDto(
-            query.DoctorId.HasValue ? doctorItems.Sum(d => d.TreatmentCount) : totalCompletedTreatments,
-            query.DoctorId.HasValue ? doctorItems.Sum(d => d.CompletedTreatmentValue) : totalCompletedValue,
+            doctorItems.Sum(d => d.TreatmentCount) + (query.DoctorId.HasValue ? 0 : unattributedTreatmentCount),
+            doctorItems.Sum(d => d.CompletedTreatmentValue) + (query.DoctorId.HasValue ? 0m : unattributedCompletedValue),
             doctorItems.Sum(d => d.InvoicedAmount) + (query.DoctorId.HasValue ? 0m : unattributedInvoiced),
             doctorItems.Sum(d => d.CollectedAmount) + (query.DoctorId.HasValue ? 0m : unattributedCollected),
             doctorItems.Sum(d => d.RefundAmount) + (query.DoctorId.HasValue ? 0m : unattributedRefunded),
+            query.DoctorId.HasValue ? 0 : unattributedTreatmentCount,
+            query.DoctorId.HasValue ? 0m : unattributedCompletedValue,
             query.DoctorId.HasValue ? 0m : unattributedInvoiced,
             query.DoctorId.HasValue ? 0m : unattributedCollected,
             query.DoctorId.HasValue ? 0m : unattributedRefunded,
@@ -387,7 +404,15 @@ public sealed class GetDoctorRevenueHandler
         DateTimeOffset utcNow)
     {
         if (query.Preset == "custom")
+        {
+            if (query.FromDate.HasValue && query.ToDate.HasValue)
+            {
+                var customFromUtc = new DateTimeOffset(query.FromDate.Value.ToDateTime(TimeOnly.MinValue), AppointmentSchedule.ClinicOffset).ToUniversalTime();
+                var customToUtc = new DateTimeOffset(query.ToDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), AppointmentSchedule.ClinicOffset).ToUniversalTime().AddTicks(-1);
+                return (customFromUtc, customToUtc);
+            }
             return (query.From!.Value.ToUniversalTime(), query.To!.Value.ToUniversalTime());
+        }
 
         var localNow = utcNow.ToOffset(AppointmentSchedule.ClinicOffset);
         var localToday = DateOnly.FromDateTime(localNow.DateTime);

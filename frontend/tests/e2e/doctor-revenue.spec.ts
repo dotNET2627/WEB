@@ -101,13 +101,19 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
       expect(patientRes.ok()).toBeTruthy();
       const patientId: string = (await patientRes.json()).id;
 
-      // Seed an isolated Doctor + Completed TreatmentStep + Invoice + Unattributed legacy Invoice in MongoDB
+      // Seed isolated Doctor + Completed TreatmentStep + Unattributed Completed TreatmentStep + Invoices (with Refund) + Clinic B data
       const doctorUserId = crypto.randomUUID();
       const doctorId = crypto.randomUUID();
+      const clinicBId = crypto.randomUUID();
+      const doctorBId = crypto.randomUUID();
       const planId = crypto.randomUUID();
       const stepId = crypto.randomUUID();
+      const stepUnattrId = crypto.randomUUID();
+      const stepClinicBId = crypto.randomUUID();
       const invId = crypto.randomUUID();
+      const payId = crypto.randomUUID();
       const invUnattrId = crypto.randomUUID();
+      const invClinicBId = crypto.randomUUID();
       const nowIso = new Date().toISOString();
 
       runMongosh(`
@@ -124,17 +130,30 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
           createdAt: dto,
           updatedAt: dto
         });
-        db.doctors.insertOne({
-          _id: UUID("${doctorId}"),
-          userId: UUID("${doctorUserId}"),
-          clinicId: UUID("${clinicId}"),
-          medicalLicenseNumber: "${tag}-LIC",
-          yearsOfExperience: 5,
-          specialty: "Phục hình",
-          workSchedules: [],
-          createdAt: dto,
-          updatedAt: dto
-        });
+        db.doctors.insertMany([
+          {
+            _id: UUID("${doctorId}"),
+            userId: UUID("${doctorUserId}"),
+            clinicId: UUID("${clinicId}"),
+            medicalLicenseNumber: "${tag}-LIC",
+            yearsOfExperience: 5,
+            specialty: "Phục hình",
+            workSchedules: [],
+            createdAt: dto,
+            updatedAt: dto
+          },
+          {
+            _id: UUID("${doctorBId}"),
+            userId: UUID("${crypto.randomUUID()}"),
+            clinicId: UUID("${clinicBId}"),
+            medicalLicenseNumber: "${tag}-LIC-B",
+            yearsOfExperience: 5,
+            specialty: "Khác",
+            workSchedules: [],
+            createdAt: dto,
+            updatedAt: dto
+          }
+        ]);
         db.treatmentPlans.insertOne({
           _id: UUID("${planId}"),
           patientId: UUID("${patientId}"),
@@ -150,27 +169,57 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
           createdAt: dto,
           updatedAt: dto
         });
-        db.treatmentSteps.insertOne({
-          _id: UUID("${stepId}"),
-          treatmentPlanId: UUID("${planId}"),
-          clinicId: UUID("${clinicId}"),
-          stepName: "${tag} Step",
-          doctorId: UUID("${doctorId}"),
-          cost: NumberDecimal("750000"),
-          orderIndex: 1,
-          status: "Completed",
-          startedAt: dto,
-          completedAt: dto,
-          createdAt: dto,
-          updatedAt: dto
-        });
+        db.treatmentSteps.insertMany([
+          {
+            _id: UUID("${stepId}"),
+            treatmentPlanId: UUID("${planId}"),
+            clinicId: UUID("${clinicId}"),
+            stepName: "${tag} Step",
+            doctorId: UUID("${doctorId}"),
+            cost: NumberDecimal("750000"),
+            orderIndex: 1,
+            status: "Completed",
+            startedAt: dto,
+            completedAt: dto,
+            createdAt: dto,
+            updatedAt: dto
+          },
+          {
+            _id: UUID("${stepUnattrId}"),
+            treatmentPlanId: UUID("${crypto.randomUUID()}"),
+            clinicId: UUID("${clinicId}"),
+            stepName: "${tag} Step",
+            doctorId: null,
+            cost: NumberDecimal("200000"),
+            orderIndex: 1,
+            status: "Completed",
+            startedAt: dto,
+            completedAt: dto,
+            createdAt: dto,
+            updatedAt: dto
+          },
+          {
+            _id: UUID("${stepClinicBId}"),
+            treatmentPlanId: UUID("${crypto.randomUUID()}"),
+            clinicId: UUID("${clinicBId}"),
+            stepName: "${tag} Step",
+            doctorId: UUID("${doctorBId}"),
+            cost: NumberDecimal("88000000"),
+            orderIndex: 1,
+            status: "Completed",
+            startedAt: dto,
+            completedAt: dto,
+            createdAt: dto,
+            updatedAt: dto
+          }
+        ]);
         db.invoices.insertMany([
           {
             _id: UUID("${invId}"),
             patientId: UUID("${patientId}"),
             clinicId: UUID("${clinicId}"),
             invoiceNumber: "${tag}-1",
-            status: "Paid",
+            status: "PartiallyPaid",
             discountAmount: NumberDecimal("0"),
             discountPercent: NumberDecimal("0"),
             notes: "${tag}",
@@ -178,7 +227,10 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
             createdAt: dto,
             updatedAt: dto,
             lines: [{ Description: "${tag} Step", Quantity: 1, UnitPrice: NumberDecimal("750000"), TreatmentStepId: UUID("${stepId}"), DoctorId: UUID("${doctorId}") }],
-            payments: [{ _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("750000"), Method: "Cash", PaidAt: dto }]
+            payments: [
+              { _id: UUID("${payId}"), Amount: NumberDecimal("750000"), Method: "Cash", PaidAt: dto },
+              { _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("-150000"), Method: "Cash", PaidAt: dto, RefundedPaymentId: UUID("${payId}"), Note: "${tag} Refund" }
+            ]
           },
           {
             _id: UUID("${invUnattrId}"),
@@ -194,16 +246,76 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
             updatedAt: dto,
             lines: [{ Description: "${tag} Legacy", Quantity: 1, UnitPrice: NumberDecimal("120000") }],
             payments: [{ _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("120000"), Method: "Cash", PaidAt: dto }]
+          },
+          {
+            _id: UUID("${invClinicBId}"),
+            patientId: UUID("${patientId}"),
+            clinicId: UUID("${clinicBId}"),
+            invoiceNumber: "${tag}-B",
+            status: "Paid",
+            discountAmount: NumberDecimal("0"),
+            discountPercent: NumberDecimal("0"),
+            notes: "${tag}",
+            issuedAt: dto,
+            createdAt: dto,
+            updatedAt: dto,
+            lines: [{ Description: "${tag} Clinic B", Quantity: 1, UnitPrice: NumberDecimal("88000000"), DoctorId: UUID("${doctorBId}") }],
+            payments: [{ _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("88000000"), Method: "Cash", PaidAt: dto }]
           }
         ]);
       `);
 
-      // 5. Verify UI renders doctor row, Unattributed row, and charts
+      // 5. Verify exact KPI values, Clinic B isolation, Refund, Unattributed, and Phase 2 reconciliation via API
+      const [drRes, fdRes] = await Promise.all([
+        request.get(`${API_BASE}/api/v1/reports/doctor-revenue?preset=today`, { headers }),
+        request.get(`${API_BASE}/api/v1/reports/financial-dashboard?preset=today`, { headers }),
+      ]);
+      expect(drRes.ok()).toBeTruthy();
+      expect(fdRes.ok()).toBeTruthy();
+      const dr = await drRes.json();
+      const fd = await fdRes.json();
+
+      // Exact reconciliation with Phase 2 Financial Dashboard
+      expect(dr.summary.totalInvoiced).toBe(fd.invoicedRevenue);
+      expect(dr.summary.totalCollected).toBe(fd.collectedRevenue);
+
+      // Clinic B (88M) must not leak into Clinic A
+      expect(dr.summary.totalCompletedValue).toBeLessThan(88_000_000);
+      expect(dr.summary.totalInvoiced).toBeLessThan(88_000_000);
+      expect(dr.summary.totalCollected).toBeLessThan(88_000_000);
+
+      // Exact seeded doctor metrics (750k invoiced, 750k - 150k = 600k collected, 150k refunded, 1 treatment 750k)
+      const seededDoctor = dr.doctors.find((d: { doctorId: string }) => d.doctorId === doctorId);
+      expect(seededDoctor).toBeTruthy();
+      expect(seededDoctor.treatmentCount).toBe(1);
+      expect(seededDoctor.completedTreatmentValue).toBe(750_000);
+      expect(seededDoctor.invoicedAmount).toBe(750_000);
+      expect(seededDoctor.collectedAmount).toBe(600_000);
+      expect(seededDoctor.refundAmount).toBe(150_000);
+
+      // Unattributed metrics (1 completed treatment 200k + 120k invoiced/collected)
+      expect(dr.summary.unattributedTreatmentCount).toBeGreaterThanOrEqual(1);
+      expect(dr.summary.unattributedCompletedValue).toBeGreaterThanOrEqual(200_000);
+      expect(dr.summary.unattributedInvoiced).toBeGreaterThanOrEqual(120_000);
+      expect(dr.summary.unattributedCollected).toBeGreaterThanOrEqual(120_000);
+
+      // 6. Verify UI renders exact doctor row, Unattributed row, and charts
       await page.getByRole("button", { name: "7 ngày qua" }).click();
       await page.getByRole("button", { name: "Hôm nay" }).click();
-      await expect(page.getByRole("cell", { name: `${tag} Doctor` })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText("Chưa phân bổ bác sĩ (Unattributed)")).toBeVisible();
+      const doctorRow = page.locator("tr", { hasText: `${tag} Doctor` });
+      await expect(doctorRow).toBeVisible({ timeout: 15_000 });
+      await expect(doctorRow).toContainText("600.000");
+      await expect(doctorRow).toContainText("150.000");
+      const unattrRow = page.locator("tr", { hasText: "Chưa phân bổ bác sĩ (Unattributed)" });
+      await expect(unattrRow).toBeVisible();
+      await expect(unattrRow).toContainText("200.000");
+      await expect(unattrRow).toContainText("120.000");
       await expect(page.locator("svg.recharts-surface").first()).toBeVisible();
+
+      // Verify custom date-only range works without hardcoded frontend timezone offset
+      await page.getByLabel("Từ ngày").fill(today);
+      await page.getByLabel("Đến ngày").fill(today);
+      await expect(page.locator("tr", { hasText: `${tag} Doctor` })).toBeVisible({ timeout: 15_000 });
 
       // Verify API invalid preset returns 400
       const invalidRes = await request.get(`${API_BASE}/api/v1/reports/doctor-revenue?preset=invalid`, { headers });
@@ -214,7 +326,7 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
           db.invoices.deleteMany({ notes: "${tag}" });
           db.treatmentSteps.deleteMany({ stepName: "${tag} Step" });
           db.treatmentPlans.deleteMany({ name: "${tag} Plan" });
-          db.doctors.deleteMany({ medicalLicenseNumber: "${tag}-LIC" });
+          db.doctors.deleteMany({ medicalLicenseNumber: { $in: ["${tag}-LIC", "${tag}-LIC-B"] } });
           db.users.deleteMany({ email: "${tag.toLowerCase()}@clinic.local" });
           db.patients.deleteMany({ fullName: "${tag} Patient" });
         `);

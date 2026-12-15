@@ -60,16 +60,41 @@ public static class ReportEndpoints
 
         // GET /doctor-revenue — Thống kê doanh thu theo y bác sĩ
         group.MapGet("/doctor-revenue", async (
-            DateTimeOffset? from,
-            DateTimeOffset? to,
+            string? from,
+            string? to,
             string? preset,
             Guid? doctorId,
             [FromServices] ICurrentUser user,
             IQueryHandler<GetDoctorRevenueQuery, Result<DoctorRevenueReportDto>> handler,
             CancellationToken ct) =>
         {
+            DateOnly? fromDate = null;
+            DateOnly? toDate = null;
+            DateTimeOffset? fromOffset = null;
+            DateTimeOffset? toOffset = null;
+
+            if (!string.IsNullOrWhiteSpace(from))
+            {
+                if (DateOnly.TryParseExact(from, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d))
+                    fromDate = d;
+                else if (DateTimeOffset.TryParse(from, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var dto))
+                    fromOffset = dto;
+                else
+                    return Results.Problem(statusCode: 400, detail: "Invalid 'from' date format.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(to))
+            {
+                if (DateOnly.TryParseExact(to, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d))
+                    toDate = d;
+                else if (DateTimeOffset.TryParse(to, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var dto))
+                    toOffset = dto;
+                else
+                    return Results.Problem(statusCode: 400, detail: "Invalid 'to' date format.");
+            }
+
             var result = await handler.Handle(
-                new GetDoctorRevenueQuery(user.ClinicId!.Value, from, to, preset ?? "thisMonth", doctorId),
+                new GetDoctorRevenueQuery(user.ClinicId!.Value, fromOffset, toOffset, preset ?? "thisMonth", doctorId, fromDate, toDate),
                 ct);
 
             if (result.IsSuccess)

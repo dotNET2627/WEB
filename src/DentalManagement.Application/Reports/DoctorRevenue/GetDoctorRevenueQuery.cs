@@ -5,4 +5,6 @@ public sealed record GetDoctorRevenueQuery(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     string Preset = "thisMonth",
-    Guid? DoctorId = null);
+    Guid? DoctorId = null,
+    DateOnly? FromDate = null,
+    DateOnly? ToDate = null);

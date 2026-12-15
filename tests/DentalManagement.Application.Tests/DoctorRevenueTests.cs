@@ -1,5 +1,6 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Invoices.CreateInvoice;
 using DentalManagement.Application.Patients;
 using DentalManagement.Application.Reports.DoctorRevenue;
 using DentalManagement.Application.Reports.FinancialDashboard;
@@ -7,6 +8,7 @@ using DentalManagement.Application.Tests.Fakes;
 using DentalManagement.Domain.Billing;
 using DentalManagement.Domain.Doctors;
 using DentalManagement.Domain.Financial;
+using DentalManagement.Domain.Patients;
 using DentalManagement.Domain.Treatments;
 using Xunit;
 
@@ -334,5 +336,171 @@ public class DoctorRevenueTests
         Assert.Equal(250_000m, result.Value.Summary.TotalCollected);
         var point = Assert.Single(result.Value.ChartData);
         Assert.Equal("2026-12-14", point.DateKey);
+    }
+
+    [Fact]
+    public async Task Handler_RefundIndexMapping_MultiplePayments_RefillAfterRefund_ExceedsOriginal_AndUnderAllocation()
+    {
+        var clinicId = Guid.NewGuid();
+        var doc1Id = Guid.NewGuid();
+        var doc2Id = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var t0 = new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.FromHours(7));
+
+        var doc1 = new Doctor(doc1Id, Guid.NewGuid(), "L1", clinicId);
+        var doc2 = new Doctor(doc2Id, Guid.NewGuid(), "L2", clinicId);
+
+        // Case A: Invoice with Line 0 (doc1, 300k) and Line 1 (doc2, 200k).
+        // Pay1 = 300k (fills Line 0), Pay2 = 200k (fills Line 1),
+        // Refund1 = -200k on Pay2 (empties Line 1, index 1),
+        // Refund2 = -100k on Pay1 (reduces Line 0, index 0 from 300k -> 200k),
+        // Pay3 = 150k (sequential fallback MUST refill Line 0 by 100k -> doc1, then Line 1 by 50k -> doc2!)
+        var p1 = Guid.NewGuid();
+        var p2 = Guid.NewGuid();
+        var invA = Invoice.Rehydrate(
+            Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-IDX", null, InvoiceStatus.PartiallyPaid, 0, 0, null,
+            t0, t0, t0,
+            [
+                new InvoiceLine("Line0", 1, 300_000m, DoctorId: doc1Id),
+                new InvoiceLine("Line1", 1, 200_000m, DoctorId: doc2Id)
+            ],
+            [
+                new Payment(300_000m, "Cash", t0, Id: p1),
+                new Payment(200_000m, "Cash", t0.AddMinutes(5), Id: p2),
+                new Payment(-200_000m, "Cash", t0.AddMinutes(10), Id: Guid.NewGuid(), RefundedPaymentId: p2),
+                new Payment(-100_000m, "Cash", t0.AddMinutes(15), Id: Guid.NewGuid(), RefundedPaymentId: p1),
+                new Payment(150_000m, "Cash", t0.AddMinutes(20), Id: Guid.NewGuid())
+            ]);
+
+        // Case B: Under-allocation (Pay = 500k, Receipt allocates 300k to doc1 => 200k Unattributed) + Refund 400k (300k from doc1, 100k from Unattributed)
+        var pUnder = Guid.NewGuid();
+        var invB = Invoice.Rehydrate(
+            Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-UR", null, InvoiceStatus.PartiallyPaid, 0, 0, null,
+            t0, t0, t0,
+            [new InvoiceLine("Line0", 1, 500_000m, DoctorId: doc1Id)],
+            [
+                new Payment(500_000m, "Cash", t0, Id: pUnder, Receipt: new ReceiptDetail(
+                    Guid.NewGuid(), Guid.NewGuid(), null, [new ReceiptAllocation(0, 300_000m, null, DoctorId: doc1Id)], null)),
+                new Payment(-400_000m, "Cash", t0.AddMinutes(30), Id: Guid.NewGuid(), RefundedPaymentId: pUnder)
+            ]);
+
+        // Case C: Refund exceeding original payment (Pay = 100k on doc2, Refund = -150k => 100k from doc2, 50k excess to Unattributed + warning)
+        var pExceed = Guid.NewGuid();
+        var invC = Invoice.Rehydrate(
+            Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-EX", null, InvoiceStatus.Unpaid, 0, 0, null,
+            t0, t0, t0,
+            [new InvoiceLine("Line0", 1, 100_000m, DoctorId: doc2Id)],
+            [
+                new Payment(100_000m, "Cash", t0, Id: pExceed),
+                new Payment(-150_000m, "Cash", t0.AddMinutes(40), Id: Guid.NewGuid(), RefundedPaymentId: pExceed)
+            ]);
+
+        var docRepo = new FakeDoctorRepo([doc1, doc2], new Dictionary<Guid, string> { [doc1Id] = "BS 1", [doc2Id] = "BS 2" });
+        var handler = new GetDoctorRevenueHandler(
+            new FakeInvoiceRepo([invA, invB, invC]), new FakeStepRepo([]), new FakePlanRepo([]),
+            docRepo, docRepo, new StubClock(utcNow), new DoctorRevenueValidator());
+
+        var result = await handler.Handle(new GetDoctorRevenueQuery(clinicId, Preset: "today"), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        var r = result.Value!;
+
+        // doc1: invA (300k - 100k + 100k = 300k, ref 100k) + invB (300k - 300k = 0k, ref 300k) => Collected 300k, Refund 400k
+        var d1 = r.Doctors.Single(d => d.DoctorId == doc1Id);
+        Assert.Equal(300_000m, d1.CollectedAmount);
+        Assert.Equal(400_000m, d1.RefundAmount);
+
+        // doc2: invA (200k - 200k + 50k = 50k, ref 200k) + invC (100k - 100k = 0k, ref 100k) => Collected 50k, Refund 300k
+        var d2 = r.Doctors.Single(d => d.DoctorId == doc2Id);
+        Assert.Equal(50_000m, d2.CollectedAmount);
+        Assert.Equal(300_000m, d2.RefundAmount);
+
+        // Unattributed: invB (+200k - 100k = +100k, ref 100k) + invC (-50k excess, ref 50k) => Collected 50k, Refund 150k
+        Assert.Equal(50_000m, r.Summary.UnattributedCollected);
+        Assert.Equal(150_000m, r.Summary.UnattributedRefunded);
+        Assert.Equal(400_000m, r.Summary.TotalCollected); // 300k + 50k + 50k == exact sum of all payments (350k + 100k - 50k)
+        Assert.True(r.Summary.DataIntegrityWarningsCount >= 1);
+    }
+
+    [Fact]
+    public async Task Handler_TracksUnattributedCompletedTreatments_AndResolvesDateOnlyCustomRange()
+    {
+        var clinicId = Guid.NewGuid();
+        var docId = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 15, 3, 0, 0, TimeSpan.Zero);
+        // 2026-12-13 17:00 UTC == 2026-12-14 00:00 +07:00 (exact clinic day start)
+        var clinicDayStartUtc = new DateTimeOffset(2026, 12, 13, 17, 0, 0, TimeSpan.Zero);
+        // 2026-12-13 16:59:59 UTC == 2026-12-13 23:59:59 +07:00 (previous clinic day, excluded!)
+        var prevClinicDayEndUtc = clinicDayStartUtc.AddSeconds(-1);
+
+        var doc = new Doctor(docId, Guid.NewGuid(), "L1", clinicId);
+        var stepDoctor = MakeStep(Guid.NewGuid(), Guid.NewGuid(), clinicId, docId, 400_000m, clinicDayStartUtc);
+        var stepUnattributed = MakeStep(Guid.NewGuid(), Guid.NewGuid(), clinicId, null, 250_000m, clinicDayStartUtc);
+        var stepOutside = MakeStep(Guid.NewGuid(), Guid.NewGuid(), clinicId, null, 999_000m, prevClinicDayEndUtc);
+
+        var docRepo = new FakeDoctorRepo([doc], new Dictionary<Guid, string> { [docId] = "BS 1" });
+        var handler = new GetDoctorRevenueHandler(
+            new FakeInvoiceRepo([]), new FakeStepRepo([stepDoctor, stepUnattributed, stepOutside]), new FakePlanRepo([]),
+            docRepo, docRepo, new StubClock(utcNow), new DoctorRevenueValidator());
+
+        var result = await handler.Handle(
+            new GetDoctorRevenueQuery(clinicId, Preset: "custom", FromDate: new DateOnly(2026, 12, 14), ToDate: new DateOnly(2026, 12, 14)),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var s = result.Value!.Summary;
+        Assert.Equal(2, s.TotalCompletedTreatments);
+        Assert.Equal(650_000m, s.TotalCompletedValue);
+        Assert.Equal(1, s.UnattributedTreatmentCount);
+        Assert.Equal(250_000m, s.UnattributedCompletedValue);
+    }
+
+    private sealed class PassThroughTx : ITransactionRunner
+    {
+        public Task ExecuteAsync(Func<CancellationToken, Task> action, CancellationToken ct) => action(ct);
+        public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct) => action(ct);
+    }
+
+    [Fact]
+    public async Task CreateInvoiceHandler_ValidatesDoctorIdBelongsToClinic_AndAllowsNullDoctorId()
+    {
+        var clinicA = Guid.NewGuid();
+        var clinicB = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var docAId = Guid.NewGuid();
+        var docBId = Guid.NewGuid();
+
+        var patient = new Patient(patientId, "Patient A", PatientSource.Staff, PatientVerificationStatus.Verified, "BN-A");
+        patient.AddClinic(clinicA, null, null, DateTimeOffset.UtcNow);
+        var patientRepo = new FakePatientRepository();
+        await patientRepo.AddAsync(patient, CancellationToken.None);
+
+        var docA = new Doctor(docAId, Guid.NewGuid(), "LA", clinicA);
+        var docB = new Doctor(docBId, Guid.NewGuid(), "LB", clinicB);
+        var docRepo = new FakeDoctorRepo([docA, docB], new Dictionary<Guid, string>());
+
+        var handler = new CreateInvoiceHandler(
+            new FakeInvoiceRepo([]), patientRepo, null!, null!, null!, docRepo, new PassThroughTx());
+
+        // 1. Legacy flow (DoctorId == null) still succeeds
+        var legacyRes = await handler.Handle(new CreateInvoiceCommand(
+            patientId, clinicA, null, null, 0, 0, [new InvoiceLineRequest("Khám", 1, 100_000m, null, null)]), CancellationToken.None);
+        Assert.True(legacyRes.IsSuccess);
+
+        // 2. Valid clinic doctor succeeds
+        var validRes = await handler.Handle(new CreateInvoiceCommand(
+            patientId, clinicA, null, null, 0, 0, [new InvoiceLineRequest("Trám", 1, 200_000m, null, null, docAId)]), CancellationToken.None);
+        Assert.True(validRes.IsSuccess);
+
+        // 3. Doctor from another clinic fails
+        var otherClinicRes = await handler.Handle(new CreateInvoiceCommand(
+            patientId, clinicA, null, null, 0, 0, [new InvoiceLineRequest("Trám", 1, 200_000m, null, null, docBId)]), CancellationToken.None);
+        Assert.True(otherClinicRes.IsFailure);
+        Assert.Equal("invoice.invalid_doctor", otherClinicRes.Error!.Code);
+
+        // 4. Non-existent doctor fails
+        var unknownRes = await handler.Handle(new CreateInvoiceCommand(
+            patientId, clinicA, null, null, 0, 0, [new InvoiceLineRequest("Trám", 1, 200_000m, null, null, Guid.NewGuid())]), CancellationToken.None);
+        Assert.True(unknownRes.IsFailure);
+        Assert.Equal("invoice.invalid_doctor", unknownRes.Error!.Code);
     }
 }

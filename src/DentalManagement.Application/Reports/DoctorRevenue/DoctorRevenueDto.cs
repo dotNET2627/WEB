@@ -6,6 +6,8 @@ public sealed record DoctorRevenueSummaryDto(
     decimal TotalInvoiced,
     decimal TotalCollected,
     decimal TotalRefunded,
+    int UnattributedTreatmentCount,
+    decimal UnattributedCompletedValue,
     decimal UnattributedInvoiced,
     decimal UnattributedCollected,
     decimal UnattributedRefunded,

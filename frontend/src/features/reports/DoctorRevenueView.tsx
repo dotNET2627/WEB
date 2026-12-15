@@ -97,14 +97,11 @@ export function DoctorRevenueView({ clinicId }: DoctorRevenueViewProps) {
     setLoading(true);
     setError(null);
 
-    const fromIso = new Date(`${fromDate}T00:00:00.000+07:00`).toISOString();
-    const toIso = new Date(`${toDate}T23:59:59.999+07:00`).toISOString();
-
     reportService
       .getDoctorRevenue(
         {
           preset: dateFilter,
-          ...(dateFilter === "custom" ? { from: fromIso, to: toIso } : {}),
+          ...(dateFilter === "custom" ? { from: fromDate, to: toDate } : {}),
           ...(selectedDoctorId ? { doctorId: selectedDoctorId } : {}),
         },
         controller.signal
@@ -132,7 +129,9 @@ export function DoctorRevenueView({ clinicId }: DoctorRevenueViewProps) {
 
   const hasUnattributed = Boolean(
     data &&
-      (data.summary.unattributedInvoiced !== 0 ||
+      (data.summary.unattributedTreatmentCount > 0 ||
+        data.summary.unattributedCompletedValue !== 0 ||
+        data.summary.unattributedInvoiced !== 0 ||
         data.summary.unattributedCollected !== 0 ||
         data.summary.unattributedRefunded !== 0)
   );
@@ -305,7 +304,9 @@ export function DoctorRevenueView({ clinicId }: DoctorRevenueViewProps) {
                 {formatVND(data.summary.unattributedCollected)}
               </p>
               <p className="mt-1 text-[11px] text-amber-700">
-                Hóa đơn: {formatVND(data.summary.unattributedInvoiced)}
+                HĐ: {formatVND(data.summary.unattributedInvoiced)} · ĐT:{" "}
+                {formatVND(data.summary.unattributedCompletedValue)} (
+                {data.summary.unattributedTreatmentCount} ca)
               </p>
             </div>
           </div>
@@ -497,8 +498,12 @@ export function DoctorRevenueView({ clinicId }: DoctorRevenueViewProps) {
                       <tr className="bg-amber-50/50 font-medium text-amber-900">
                         <td className="px-5 py-3">Chưa phân bổ bác sĩ (Unattributed)</td>
                         <td className="px-4 py-3 text-xs text-amber-700">Dữ liệu chưa gắn bác sĩ</td>
-                        <td className="px-4 py-3 text-right tabular-nums">—</td>
-                        <td className="px-4 py-3 text-right tabular-nums">—</td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {data.summary.unattributedTreatmentCount}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          {formatVND(data.summary.unattributedCompletedValue)}
+                        </td>
                         <td className="px-4 py-3 text-right tabular-nums">
                           {formatVND(data.summary.unattributedInvoiced)}
                         </td>
