@@ -114,3 +114,14 @@ Hệ thống tách bạch rõ ràng giữa **chỉ số theo hóa đơn (Invoice
   - Phase 3 – Doctor Revenue Statistics.
   - Phase 4 – Patient Debt Management (trang riêng).
   - Phase 5 – Receipt Management.
+
+## 10. Phase 2 Closure & Sign-Off
+
+- **Trạng thái**: **COMPLETED** (đóng Phase 2 để chuyển sang Phase 3).
+- **Xác minh trước khi đóng**:
+  - Branch: `quocBao`, commit mới nhất `69cc44b`.
+  - Backend: Domain (`151/151`), Application (`151/151`), Api (`28/28`), Infrastructure MongoDB integration (`FinancialDashboardRepositoryTests`: `1/1` pass với `FINANCE_TEST_MONGO`).
+  - Frontend: `npm ci` (`0`), `npm run lint` (`0`), `npm run typecheck` (`0`), `npm run build` (`0`), Playwright E2E `financial-dashboard.spec.ts` (`1/1` pass trên Edge + live API + MongoDB).
+  - Bảo mật: Không có credential production hardcode (`financial-dashboard.spec.ts` chỉ dùng tài khoản mẫu môi trường Development từ `DatabaseSeedHostedService`).
+- **Technical Debt (không chặn Phase 3)**:
+  - Trên môi trường MongoDB standalone (chưa bật replica set), các endpoint ghi dùng `MongoTransactionRunner` không chạy trực tiếp qua HTTP nên E2E seed hóa đơn qua `mongosh`. Nâng cấp local MongoDB lên single-node replica set sẽ cho phép E2E gọi trực tiếp `POST /api/v1/invoices`.
