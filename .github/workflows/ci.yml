@@ -246,7 +246,7 @@ jobs:
             exit 1
           fi
 
-          (cd frontend && npx playwright test tests/e2e/financial-dashboard.spec.ts)
+          (cd frontend && npx playwright test tests/e2e/financial-dashboard.spec.ts tests/e2e/doctor-revenue.spec.ts)
 
   # ── 3. Docker Smoke Build (API + Frontend images) ───────────────────────────
   docker-smoke-test:

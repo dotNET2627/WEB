@@ -1,0 +1,226 @@
+import { execFileSync } from "node:child_process";
+import { expect, test } from "@playwright/test";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5260";
+const MONGO_URI = process.env.E2E_MONGO_URI || "mongodb://localhost:27017/dental_e2e_test";
+const MONGO_DOCKER_CONTAINER = process.env.E2E_MONGO_DOCKER_CONTAINER || "";
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "";
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "";
+
+function todayLocalIso(): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+}
+
+function runMongosh(script: string): void {
+  if (MONGO_DOCKER_CONTAINER) {
+    execFileSync(
+      "docker",
+      ["exec", "-i", MONGO_DOCKER_CONTAINER, "mongosh", MONGO_URI, "--quiet", "--eval", script],
+      { stdio: "pipe" }
+    );
+    return;
+  }
+  execFileSync("mongosh", [MONGO_URI, "--quiet", "--eval", script], { stdio: "pipe" });
+}
+
+test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
+  test("verifies date filters, KPIs, charts, doctor table, unattributed, and clinic isolation", async ({
+    page,
+    request,
+  }) => {
+    if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+      if (process.env.CI) {
+        throw new Error("E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD must be configured in CI.");
+      }
+      test.skip(true, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD environment variables to run locally.");
+    }
+
+    const tag = `DR-E2E-${Date.now()}`;
+
+    try {
+      // 1. Login via UI
+      await page.goto("/login");
+      await page.getByLabel(/Email/i).fill(ADMIN_EMAIL);
+      await page.getByRole("textbox", { name: /Mật khẩu/i }).fill(ADMIN_PASSWORD);
+      await page.getByRole("button", { name: /Đăng nhập/i }).click();
+      await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
+
+      // 2. Navigate to Doctor Revenue page via sidebar
+      await page.getByRole("button", { name: "Tài chính" }).click();
+      await page.getByRole("link", { name: /Doanh thu y bác sĩ/i }).first().click();
+      await page.waitForURL((url) => url.pathname.includes("/reports/doctor-revenue"), { timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: /Doanh thu y bác sĩ/i })).toBeVisible();
+      await expect(page.getByText("Giá trị điều trị")).toBeVisible({ timeout: 15_000 });
+
+      // 3. Rapid preset changes + invalid custom range check
+      for (const preset of ["Hôm nay", "7 ngày qua", "Tháng trước", "Năm nay", "Tháng này"]) {
+        await page.getByRole("button", { name: preset }).click();
+      }
+      await expect(page.getByText(/Không thể tải thống kê doanh thu bác sĩ/i)).toHaveCount(0);
+
+      const today = todayLocalIso();
+      await page.getByLabel("Từ ngày").fill("2099-12-31");
+      await page.getByLabel("Đến ngày").fill("2020-01-01");
+      await expect(page.getByText("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.")).toBeVisible();
+      await page.getByLabel("Từ ngày").fill(today);
+      await page.getByLabel("Đến ngày").fill(today);
+      await expect(page.getByText("Giá trị điều trị")).toBeVisible({ timeout: 15_000 });
+
+      // 4. Provision Clinic + Doctor + Patient fixtures via API
+      const loginRes = await request.post(`${API_BASE}/api/v1/auth/login`, {
+        data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+      });
+      expect(loginRes.ok()).toBeTruthy();
+      let token: string = (await loginRes.json()).accessToken;
+      let headers = { Authorization: `Bearer ${token}` };
+
+      const meRes = await request.get(`${API_BASE}/api/v1/auth/me`, { headers });
+      expect(meRes.ok()).toBeTruthy();
+      let clinicId: string | null = (await meRes.json()).activeClinicId ?? null;
+      if (!clinicId) {
+        const clinicRes = await request.post(`${API_BASE}/api/v1/clinics`, {
+          headers,
+          data: { name: `${tag} Clinic`, code: tag.slice(-10) },
+        });
+        expect(clinicRes.ok()).toBeTruthy();
+        clinicId = (await clinicRes.json()).id as string;
+        const switchRes = await request.post(`${API_BASE}/api/v1/auth/switch-clinic`, {
+          headers,
+          data: { targetClinicId: clinicId },
+        });
+        expect(switchRes.ok()).toBeTruthy();
+        token = (await switchRes.json()).accessToken;
+        headers = { Authorization: `Bearer ${token}` };
+      }
+      expect(clinicId).toBeTruthy();
+
+      const patientRes = await request.post(`${API_BASE}/api/v1/patients`, {
+        headers,
+        data: { fullName: `${tag} Patient`, patientCode: `DR-${tag.slice(-8)}` },
+      });
+      expect(patientRes.ok()).toBeTruthy();
+      const patientId: string = (await patientRes.json()).id;
+
+      // Seed an isolated Doctor + Completed TreatmentStep + Invoice + Unattributed legacy Invoice in MongoDB
+      const doctorUserId = crypto.randomUUID();
+      const doctorId = crypto.randomUUID();
+      const planId = crypto.randomUUID();
+      const stepId = crypto.randomUUID();
+      const invId = crypto.randomUUID();
+      const invUnattrId = crypto.randomUUID();
+      const nowIso = new Date().toISOString();
+
+      runMongosh(`
+        const now = new Date("${nowIso}");
+        const ticks = NumberLong((BigInt(now.getTime()) * 10000n + 621355968000000000n).toString());
+        const dto = { DateTime: now, Ticks: ticks, Offset: NumberInt(0) };
+        db.users.insertOne({
+          _id: UUID("${doctorUserId}"),
+          email: "${tag.toLowerCase()}@clinic.local",
+          fullName: "${tag} Doctor",
+          passwordHash: "e2e-unused",
+          defaultClinicId: UUID("${clinicId}"),
+          isActive: true,
+          createdAt: dto,
+          updatedAt: dto
+        });
+        db.doctors.insertOne({
+          _id: UUID("${doctorId}"),
+          userId: UUID("${doctorUserId}"),
+          clinicId: UUID("${clinicId}"),
+          medicalLicenseNumber: "${tag}-LIC",
+          yearsOfExperience: 5,
+          specialty: "Phục hình",
+          workSchedules: [],
+          createdAt: dto,
+          updatedAt: dto
+        });
+        db.treatmentPlans.insertOne({
+          _id: UUID("${planId}"),
+          patientId: UUID("${patientId}"),
+          clinicId: UUID("${clinicId}"),
+          doctorId: UUID("${doctorId}"),
+          name: "${tag} Plan",
+          estimatedCost: NumberDecimal("750000"),
+          startDate: dto,
+          status: "InProgress",
+          totalOriginalCost: NumberDecimal("750000"),
+          discountAmount: NumberDecimal("0"),
+          finalAmount: NumberDecimal("750000"),
+          createdAt: dto,
+          updatedAt: dto
+        });
+        db.treatmentSteps.insertOne({
+          _id: UUID("${stepId}"),
+          treatmentPlanId: UUID("${planId}"),
+          clinicId: UUID("${clinicId}"),
+          stepName: "${tag} Step",
+          doctorId: UUID("${doctorId}"),
+          cost: NumberDecimal("750000"),
+          orderIndex: 1,
+          status: "Completed",
+          startedAt: dto,
+          completedAt: dto,
+          createdAt: dto,
+          updatedAt: dto
+        });
+        db.invoices.insertMany([
+          {
+            _id: UUID("${invId}"),
+            patientId: UUID("${patientId}"),
+            clinicId: UUID("${clinicId}"),
+            invoiceNumber: "${tag}-1",
+            status: "Paid",
+            discountAmount: NumberDecimal("0"),
+            discountPercent: NumberDecimal("0"),
+            notes: "${tag}",
+            issuedAt: dto,
+            createdAt: dto,
+            updatedAt: dto,
+            lines: [{ Description: "${tag} Step", Quantity: 1, UnitPrice: NumberDecimal("750000"), TreatmentStepId: UUID("${stepId}"), DoctorId: UUID("${doctorId}") }],
+            payments: [{ _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("750000"), Method: "Cash", PaidAt: dto }]
+          },
+          {
+            _id: UUID("${invUnattrId}"),
+            patientId: UUID("${patientId}"),
+            clinicId: UUID("${clinicId}"),
+            invoiceNumber: "${tag}-U",
+            status: "Paid",
+            discountAmount: NumberDecimal("0"),
+            discountPercent: NumberDecimal("0"),
+            notes: "${tag}",
+            issuedAt: dto,
+            createdAt: dto,
+            updatedAt: dto,
+            lines: [{ Description: "${tag} Legacy", Quantity: 1, UnitPrice: NumberDecimal("120000") }],
+            payments: [{ _id: UUID("${crypto.randomUUID()}"), Amount: NumberDecimal("120000"), Method: "Cash", PaidAt: dto }]
+          }
+        ]);
+      `);
+
+      // 5. Verify UI renders doctor row, Unattributed row, and charts
+      await page.getByRole("button", { name: "7 ngày qua" }).click();
+      await page.getByRole("button", { name: "Hôm nay" }).click();
+      await expect(page.getByRole("cell", { name: `${tag} Doctor` })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Chưa phân bổ bác sĩ (Unattributed)")).toBeVisible();
+      await expect(page.locator("svg.recharts-surface").first()).toBeVisible();
+
+      // Verify API invalid preset returns 400
+      const invalidRes = await request.get(`${API_BASE}/api/v1/reports/doctor-revenue?preset=invalid`, { headers });
+      expect(invalidRes.status()).toBe(400);
+    } finally {
+      try {
+        runMongosh(`
+          db.invoices.deleteMany({ notes: "${tag}" });
+          db.treatmentSteps.deleteMany({ stepName: "${tag} Step" });
+          db.treatmentPlans.deleteMany({ name: "${tag} Plan" });
+          db.doctors.deleteMany({ medicalLicenseNumber: "${tag}-LIC" });
+          db.users.deleteMany({ email: "${tag.toLowerCase()}@clinic.local" });
+          db.patients.deleteMany({ fullName: "${tag} Patient" });
+        `);
+      } catch (cleanupErr) {
+        console.error("DoctorRevenue E2E cleanup warning:", cleanupErr);
+      }
+    }
+  });
+});

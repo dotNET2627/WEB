@@ -73,7 +73,7 @@ public static class InvoiceEndpoints
                 req.PatientId, user.ClinicId!.Value, req.AppointmentId,
                 req.Notes, req.DiscountAmount, req.DiscountPercent,
                 req.Lines.Select(l => new InvoiceLineRequest(
-                    l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber)).ToList(),
+                    l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber, l.DoctorId)).ToList(),
                 req.PromoCode);
 
             var result = await handler.Handle(command, ct);
@@ -212,7 +212,8 @@ public sealed record CreateInvoiceLineRequest(
     int Quantity,
     decimal UnitPrice,
     Guid? ServiceId,
-    string? ToothNumber);
+    string? ToothNumber,
+    Guid? DoctorId = null);
 
 public sealed record RecordPaymentRequest(
     decimal Amount,

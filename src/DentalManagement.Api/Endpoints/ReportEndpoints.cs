@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Invoices.Reports.GetFinancialReport;
 using DentalManagement.Application.Reports;
+using DentalManagement.Application.Reports.DoctorRevenue;
 using DentalManagement.Application.Reports.FinancialDashboard;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
@@ -55,6 +56,29 @@ public static class ReportEndpoints
             return Results.Problem(statusCode: statusCode, detail: result.Error.Message);
         })
         .WithName("GetFinancialDashboard")
+        .RequireAuthorization(DefaultPermissions.System.ViewReports);
+
+        // GET /doctor-revenue — Thống kê doanh thu theo y bác sĩ
+        group.MapGet("/doctor-revenue", async (
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            string? preset,
+            Guid? doctorId,
+            [FromServices] ICurrentUser user,
+            IQueryHandler<GetDoctorRevenueQuery, Result<DoctorRevenueReportDto>> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.Handle(
+                new GetDoctorRevenueQuery(user.ClinicId!.Value, from, to, preset ?? "thisMonth", doctorId),
+                ct);
+
+            if (result.IsSuccess)
+                return Results.Ok(result.Value);
+
+            var statusCode = result.Error!.Code == "doctor_revenue.invalid_query" ? 400 : 500;
+            return Results.Problem(statusCode: statusCode, detail: result.Error.Message);
+        })
+        .WithName("GetDoctorRevenue")
         .RequireAuthorization(DefaultPermissions.System.ViewReports);
 
         group.MapGet("/dashboard", async (DateOnly from, DateOnly to, string unit,

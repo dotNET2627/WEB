@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api-client";
 import type {
   ClinicReport,
   DashboardRange,
+  DoctorRevenueReportDto,
   FinancialDashboardDto,
   FinancialDashboardPreset,
   FinancialReportDto,
@@ -41,6 +42,25 @@ export const reportService = {
     if (params.from) q.set("from", params.from);
     if (params.to) q.set("to", params.to);
     return apiClient.get(`${BASE}/financial-dashboard?${q.toString()}`, {
+      signal,
+      cache: "no-store",
+    });
+  },
+
+  getDoctorRevenue: (
+    params: {
+      preset: FinancialDashboardPreset;
+      from?: string;
+      to?: string;
+      doctorId?: string;
+    },
+    signal?: AbortSignal
+  ): Promise<DoctorRevenueReportDto> => {
+    const q = new URLSearchParams({ preset: params.preset });
+    if (params.from) q.set("from", params.from);
+    if (params.to) q.set("to", params.to);
+    if (params.doctorId) q.set("doctorId", params.doctorId);
+    return apiClient.get(`${BASE}/doctor-revenue?${q.toString()}`, {
       signal,
       cache: "no-store",
     });

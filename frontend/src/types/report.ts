@@ -129,3 +129,43 @@ export interface FinancialDashboardDto {
   transactions: FinancialPaymentTransactionDto[];
   debtors: PatientDebtSummaryDto[];
 }
+
+export interface DoctorRevenueSummaryDto {
+  totalCompletedTreatments: number;
+  totalCompletedValue: number;
+  totalInvoiced: number;
+  totalCollected: number;
+  totalRefunded: number;
+  unattributedInvoiced: number;
+  unattributedCollected: number;
+  unattributedRefunded: number;
+  dataIntegrityWarningsCount: number;
+}
+
+export interface DoctorRevenueItemDto {
+  doctorId: string;
+  doctorName: string;
+  specialty?: string | null;
+  treatmentCount: number;
+  completedTreatmentValue: number;
+  invoicedAmount: number;
+  collectedAmount: number;
+  refundAmount: number;
+}
+
+export interface DoctorRevenueChartPointDto {
+  dateKey: string;
+  invoicedAmount: number;
+  collectedAmount: number;
+}
+
+export interface DoctorRevenueReportDto {
+  clinicId: string;
+  from: string;
+  to: string;
+  preset: string;
+  doctorId?: string | null;
+  summary: DoctorRevenueSummaryDto;
+  doctors: DoctorRevenueItemDto[];
+  chartData: DoctorRevenueChartPointDto[];
+}

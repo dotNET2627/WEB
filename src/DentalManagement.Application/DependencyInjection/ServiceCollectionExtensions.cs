@@ -170,6 +170,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQueryHandler<DentalManagement.Application.Invoices.VietQr.GetInvoiceVietQrQuery, Result<DentalManagement.Application.Invoices.VietQr.InvoiceVietQrDto>>, DentalManagement.Application.Invoices.VietQr.GetInvoiceVietQrHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Invoices.Reports.GetFinancialReport.GetFinancialReportQuery, Result<DentalManagement.Application.Invoices.Reports.GetFinancialReport.FinancialReportDto>>, DentalManagement.Application.Invoices.Reports.GetFinancialReport.GetFinancialReportHandler>();
         services.AddScoped<IQueryHandler<DentalManagement.Application.Reports.FinancialDashboard.GetFinancialDashboardQuery, Result<DentalManagement.Application.Reports.FinancialDashboard.FinancialDashboardDto>>, DentalManagement.Application.Reports.FinancialDashboard.GetFinancialDashboardHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Reports.DoctorRevenue.GetDoctorRevenueQuery, Result<DentalManagement.Application.Reports.DoctorRevenue.DoctorRevenueReportDto>>, DentalManagement.Application.Reports.DoctorRevenue.GetDoctorRevenueHandler>();
 
         // Insurance Claim handlers
         services.AddScoped<ICommandHandler<DentalManagement.Application.Insurance.CreateClaim.CreateInsuranceClaimCommand, Result<Guid>>, DentalManagement.Application.Insurance.CreateClaim.CreateInsuranceClaimHandler>();

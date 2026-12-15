@@ -54,7 +54,7 @@ public sealed class CreateInvoiceHandler
             foreach (var line in command.Lines)
             {
                 var added = invoice.AddLine(new InvoiceLine(
-                    line.Description, line.Quantity, line.UnitPrice, line.ServiceId, line.ToothNumber));
+                    line.Description, line.Quantity, line.UnitPrice, line.ServiceId, line.ToothNumber, DoctorId: line.DoctorId));
                 if (added.IsFailure) return Result<Guid>.Failure(added.Error!.Code, added.Error.Message);
             }
 
