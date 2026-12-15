@@ -74,6 +74,8 @@ public class DoctorRevenueTests
     {
         public Task<Doctor?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(doctors.FirstOrDefault(d => d.Id == id));
         public Task<IReadOnlyList<Doctor>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken) => Task.FromResult(doctors);
+        public Task<IReadOnlyList<Doctor>> GetByClinicAsync(Guid clinicId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Doctor>>(doctors.Where(d => d.IsAssignedTo(clinicId)).ToList());
         public Task<Doctor?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<Doctor?>(null);
         public Task<Doctor?> GetByLicenseNumberAsync(string licenseNumber, CancellationToken cancellationToken) => Task.FromResult<Doctor?>(null);
         public Task<bool> LicenseNumberExistsAsync(string licenseNumber, Guid? excludeId, CancellationToken cancellationToken) => Task.FromResult(false);
@@ -502,5 +504,71 @@ public class DoctorRevenueTests
             patientId, clinicA, null, null, 0, 0, [new InvoiceLineRequest("Trám", 1, 200_000m, null, null, Guid.NewGuid())]), CancellationToken.None);
         Assert.True(unknownRes.IsFailure);
         Assert.Equal("invoice.invalid_doctor", unknownRes.Error!.Code);
+    }
+
+    [Fact]
+    public async Task Handler_OrphanedRefundWithoutOriginalPayment_AttributesToUnattributed_AndIncrementsWarning()
+    {
+        var clinicId = Guid.NewGuid();
+        var docId = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var today = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.FromHours(7));
+
+        var doc = new Doctor(docId, Guid.NewGuid(), "L1", clinicId);
+        // Refund references a missing original payment ID (not present in invoice.Payments)
+        var inv = Invoice.Rehydrate(
+            Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-ORPHAN", null, InvoiceStatus.Unpaid, 0, 0, null,
+            today, today, today,
+            [new InvoiceLine("Line0", 1, 300_000m, DoctorId: docId)],
+            [new Payment(-120_000m, "Cash", today, Id: Guid.NewGuid(), RefundedPaymentId: Guid.NewGuid())]);
+
+        var docRepo = new FakeDoctorRepo([doc], new Dictionary<Guid, string> { [docId] = "BS 1" });
+        var handler = new GetDoctorRevenueHandler(
+            new FakeInvoiceRepo([inv]), new FakeStepRepo([]), new FakePlanRepo([]),
+            docRepo, docRepo, new StubClock(utcNow), new DoctorRevenueValidator());
+
+        var result = await handler.Handle(new GetDoctorRevenueQuery(clinicId, Preset: "today"), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+
+        var d1 = Assert.Single(result.Value!.Doctors);
+        Assert.Equal(0m, d1.CollectedAmount);
+        Assert.Equal(0m, d1.RefundAmount);
+        Assert.Equal(-120_000m, result.Value.Summary.UnattributedCollected);
+        Assert.Equal(120_000m, result.Value.Summary.UnattributedRefunded);
+        Assert.Equal(1, result.Value.Summary.DataIntegrityWarningsCount);
+    }
+
+    [Fact]
+    public async Task Handler_SupportsMoreThan1000Doctors_WithoutFallingBackToUnattributed()
+    {
+        var clinicId = Guid.NewGuid();
+        var utcNow = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+        var today = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.FromHours(7));
+
+        var doctors = Enumerable.Range(0, 1005)
+            .Select(i => new Doctor(Guid.NewGuid(), Guid.NewGuid(), $"LIC-{i:D4}", clinicId))
+            .ToList();
+        var doctor1005 = doctors[^1];
+        var names = doctors.ToDictionary(d => d.Id, d => d.MedicalLicenseNumber);
+
+        var inv = Invoice.Rehydrate(
+            Guid.NewGuid(), Guid.NewGuid(), clinicId, "HD-1005", null, InvoiceStatus.Paid, 0, 0, null,
+            today, today, today,
+            [new InvoiceLine("Line", 1, 450_000m, DoctorId: doctor1005.Id)],
+            [new Payment(450_000m, "Cash", today, Id: Guid.NewGuid())]);
+
+        var docRepo = new FakeDoctorRepo(doctors, names);
+        var handler = new GetDoctorRevenueHandler(
+            new FakeInvoiceRepo([inv]), new FakeStepRepo([]), new FakePlanRepo([]),
+            docRepo, docRepo, new StubClock(utcNow), new DoctorRevenueValidator());
+
+        var result = await handler.Handle(new GetDoctorRevenueQuery(clinicId, Preset: "today"), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1005, result.Value!.Doctors.Count);
+        var d1005 = result.Value.Doctors.Single(d => d.DoctorId == doctor1005.Id);
+        Assert.Equal(450_000m, d1005.InvoicedAmount);
+        Assert.Equal(450_000m, d1005.CollectedAmount);
+        Assert.Equal(0m, result.Value.Summary.UnattributedInvoiced);
+        Assert.Equal(0m, result.Value.Summary.UnattributedCollected);
     }
 }

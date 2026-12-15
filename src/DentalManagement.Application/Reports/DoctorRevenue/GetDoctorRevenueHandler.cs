@@ -65,12 +65,12 @@ public sealed class GetDoctorRevenueHandler
 
         var completedStepsTask = _steps.GetCompletedByClinicAsync(query.ClinicId, from, to, cancellationToken);
         var invoicesTask = _invoices.GetForFinancialReportAsync(query.ClinicId, from, to, cancellationToken);
-        var doctorsTask = _doctors.GetPagedAsync(1, 1000, query.ClinicId, null, null, cancellationToken);
+        var doctorsTask = _doctors.GetByClinicAsync(query.ClinicId, cancellationToken);
         await Task.WhenAll(completedStepsTask, invoicesTask, doctorsTask);
 
         var completedSteps = await completedStepsTask;
         var allInvoices = await invoicesTask;
-        var clinicDoctors = (await doctorsTask).Items;
+        var clinicDoctors = await doctorsTask;
         var clinicDoctorMap = clinicDoctors.ToDictionary(d => d.Id);
         var clinicDoctorIds = clinicDoctorMap.Keys.ToHashSet();
 
@@ -242,6 +242,10 @@ public sealed class GetDoctorRevenueHandler
                         {
                             warningsCount++;
                         }
+                    }
+                    else if (p.RefundedPaymentId.HasValue)
+                    {
+                        warningsCount++;
                     }
 
                     if (refundLeft > 0 && inPeriod)

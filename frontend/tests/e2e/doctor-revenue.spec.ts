@@ -28,6 +28,7 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
     page,
     request,
   }) => {
+    test.setTimeout(60_000);
     if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
       if (process.env.CI) {
         throw new Error("E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD must be configured in CI.");
@@ -100,6 +101,11 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
       });
       expect(patientRes.ok()).toBeTruthy();
       const patientId: string = (await patientRes.json()).id;
+
+      // Capture baseline snapshot before seeding to assert exact deltas (not just LessThan)
+      const beforeDrRes = await request.get(`${API_BASE}/api/v1/reports/doctor-revenue?preset=today`, { headers });
+      expect(beforeDrRes.ok()).toBeTruthy();
+      const beforeDr = await beforeDrRes.json();
 
       // Seed isolated Doctor + Completed TreatmentStep + Unattributed Completed TreatmentStep + Invoices (with Refund) + Clinic B data
       const doctorUserId = crypto.randomUUID();
@@ -279,10 +285,13 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
       expect(dr.summary.totalInvoiced).toBe(fd.invoicedRevenue);
       expect(dr.summary.totalCollected).toBe(fd.collectedRevenue);
 
-      // Clinic B (88M) must not leak into Clinic A
-      expect(dr.summary.totalCompletedValue).toBeLessThan(88_000_000);
-      expect(dr.summary.totalInvoiced).toBeLessThan(88_000_000);
-      expect(dr.summary.totalCollected).toBeLessThan(88_000_000);
+      // Clinic B (88M, doctorBId) must NOT appear in Clinic A doctors, totals, or Unattributed
+      expect(dr.doctors.find((d: { doctorId: string }) => d.doctorId === doctorBId)).toBeUndefined();
+      expect(dr.summary.totalCompletedTreatments).toBe(beforeDr.summary.totalCompletedTreatments + 2);
+      expect(dr.summary.totalCompletedValue).toBe(beforeDr.summary.totalCompletedValue + 950_000);
+      expect(dr.summary.totalInvoiced).toBe(beforeDr.summary.totalInvoiced + 870_000);
+      expect(dr.summary.totalCollected).toBe(beforeDr.summary.totalCollected + 720_000);
+      expect(dr.summary.totalRefunded).toBe(beforeDr.summary.totalRefunded + 150_000);
 
       // Exact seeded doctor metrics (750k invoiced, 750k - 150k = 600k collected, 150k refunded, 1 treatment 750k)
       const seededDoctor = dr.doctors.find((d: { doctorId: string }) => d.doctorId === doctorId);
@@ -293,11 +302,11 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
       expect(seededDoctor.collectedAmount).toBe(600_000);
       expect(seededDoctor.refundAmount).toBe(150_000);
 
-      // Unattributed metrics (1 completed treatment 200k + 120k invoiced/collected)
-      expect(dr.summary.unattributedTreatmentCount).toBeGreaterThanOrEqual(1);
-      expect(dr.summary.unattributedCompletedValue).toBeGreaterThanOrEqual(200_000);
-      expect(dr.summary.unattributedInvoiced).toBeGreaterThanOrEqual(120_000);
-      expect(dr.summary.unattributedCollected).toBeGreaterThanOrEqual(120_000);
+      // Exact Unattributed deltas (1 completed treatment 200k + 120k invoiced/collected; 0 from Clinic B)
+      expect(dr.summary.unattributedTreatmentCount).toBe(beforeDr.summary.unattributedTreatmentCount + 1);
+      expect(dr.summary.unattributedCompletedValue).toBe(beforeDr.summary.unattributedCompletedValue + 200_000);
+      expect(dr.summary.unattributedInvoiced).toBe(beforeDr.summary.unattributedInvoiced + 120_000);
+      expect(dr.summary.unattributedCollected).toBe(beforeDr.summary.unattributedCollected + 120_000);
 
       // 6. Verify UI renders exact doctor row, Unattributed row, and charts
       await page.getByRole("button", { name: "7 ngày qua" }).click();
