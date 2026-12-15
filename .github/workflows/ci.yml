@@ -150,6 +150,9 @@ jobs:
       - name: Run Financial E2E config tests
         run: node --test tests/unit/financial-e2e-config.test.mjs
 
+      - name: Run Portal Origin tests
+        run: node --test tests/unit/portal-origin.test.mjs
+
       - name: Production build
         run: npm run build
         env:

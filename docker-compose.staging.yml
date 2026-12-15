@@ -130,6 +130,8 @@ services:
     environment:
       NODE_ENV: production
       ENABLE_DEV_PATIENT_AUTH: "true"
+      PORTAL_TRUST_PROXY: "true"
+      PORTAL_API_BASE_URL: http://api:8080
       PORT: 3000
       HOSTNAME: "0.0.0.0"
     depends_on:

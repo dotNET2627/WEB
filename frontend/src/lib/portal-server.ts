@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { PORTAL_COOKIE } from "@/lib/portal-auth";
+import { isSamePortalOrigin } from "@/lib/portal-origin";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -9,7 +10,7 @@ export function portalProblem(status: number, detail: string) {
 }
 
 export function sameOrigin(request: NextRequest) {
-  return request.headers.get("origin") === (process.env.PORTAL_ORIGIN || request.nextUrl.origin);
+  return isSamePortalOrigin(request);
 }
 
 export async function portalBackend(path: string, init?: RequestInit) {
