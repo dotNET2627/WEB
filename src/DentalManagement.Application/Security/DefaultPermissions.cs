@@ -74,6 +74,14 @@ public static class DefaultPermissions
         public const string Update = "insurance.update";
     }
 
+    public static class Expenses
+    {
+        public const string Read = "expenses.read";
+        public const string Create = "expenses.create";
+        public const string Update = "expenses.update";
+        public const string Delete = "expenses.delete";
+    }
+
     public static class CashierShifts
     {
         public const string Read = "shifts.read";
@@ -98,6 +106,7 @@ public static class DefaultPermissions
         Inventory.Read, Inventory.Import, Inventory.Export, Inventory.Adjust,
         Insurance.Read, Insurance.Create, Insurance.Update,
         CashierShifts.Read, CashierShifts.Manage,
+        Expenses.Read, Expenses.Create, Expenses.Update, Expenses.Delete,
         System.ViewReports, System.ManageSettings
     ];
 }

@@ -73,7 +73,7 @@ public static class InvoiceEndpoints
                 req.PatientId, user.ClinicId!.Value, req.AppointmentId,
                 req.Notes, req.DiscountAmount, req.DiscountPercent,
                 req.Lines.Select(l => new InvoiceLineRequest(
-                    l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber)).ToList(),
+                    l.Description, l.Quantity, l.UnitPrice, l.ServiceId, l.ToothNumber, l.DoctorId)).ToList(),
                 req.PromoCode);
 
             var result = await handler.Handle(command, ct);
@@ -190,6 +190,7 @@ public static class InvoiceEndpoints
         "invoice.cancelled"   => Results.Problem(statusCode: 422, title: "Hóa đơn đã hủy", detail: error.Message),
         "invoice.overpayment" => Results.Problem(statusCode: 422, title: "Thanh toán vượt mức", detail: error.Message),
         "invoice.no_balance" => Results.Problem(statusCode: 422, detail: error.Message),
+        "invoice.invalid_doctor" => Results.Problem(statusCode: 422, title: "Bác sĩ không hợp lệ", detail: error.Message),
         "vietqr.not_configured" => Results.Problem(statusCode: 503, detail: error.Message),
         "patient.not_found" => Results.Problem(statusCode: 404, detail: error.Message),
         "appointment.not_found" => Results.Problem(statusCode: 404, detail: error.Message),
@@ -212,7 +213,8 @@ public sealed record CreateInvoiceLineRequest(
     int Quantity,
     decimal UnitPrice,
     Guid? ServiceId,
-    string? ToothNumber);
+    string? ToothNumber,
+    Guid? DoctorId = null);
 
 public sealed record RecordPaymentRequest(
     decimal Amount,

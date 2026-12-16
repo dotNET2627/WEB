@@ -48,7 +48,8 @@ public sealed record InvoiceLineDocument(
     decimal UnitPrice,
     Guid? ServiceId,
     string? ToothNumber,
-    [property: BsonIgnoreIfNull] Guid? TreatmentStepId = null);
+    [property: BsonIgnoreIfNull] Guid? TreatmentStepId = null,
+    [property: BsonIgnoreIfNull] Guid? DoctorId = null);
 
 public sealed record PaymentDocument(
     decimal Amount,

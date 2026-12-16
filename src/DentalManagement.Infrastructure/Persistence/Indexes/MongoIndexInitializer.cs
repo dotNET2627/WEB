@@ -104,10 +104,13 @@ public sealed class MongoIndexInitializer
                     })
             ], cancellationToken: cancellationToken);
 
-        await _context.Invoices.Indexes.CreateOneAsync(
-            new CreateIndexModel<InvoiceDocument>(Builders<InvoiceDocument>.IndexKeys.Ascending(doc => doc.ClinicId)
-                .Ascending("payments.reference"), new CreateIndexOptions { Name = "ix_invoice_transfer_reference" }),
-            cancellationToken: cancellationToken);
+        await _context.Invoices.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<InvoiceDocument>(Builders<InvoiceDocument>.IndexKeys.Ascending(doc => doc.ClinicId)
+                    .Ascending("payments.reference"), new CreateIndexOptions { Name = "ix_invoice_transfer_reference" }),
+                new CreateIndexModel<InvoiceDocument>(Builders<InvoiceDocument>.IndexKeys.Ascending(doc => doc.ClinicId)
+                    .Descending(doc => doc.IssuedAt), new CreateIndexOptions { Name = "ix_invoices_clinic_issued_at" })
+            ], cancellationToken: cancellationToken);
 
         await _context.Suppliers.Indexes.CreateOneAsync(
             new CreateIndexModel<SupplierDocument>(Builders<SupplierDocument>.IndexKeys
@@ -269,6 +272,16 @@ public sealed class MongoIndexInitializer
             new CreateIndexModel<TreatmentPlanDocument>(
                 Builders<TreatmentPlanDocument>.IndexKeys.Ascending(document => document.PatientId),
                 new CreateIndexOptions { Name = "ix_treatment_plans_patient_id" }),
+            cancellationToken: cancellationToken);
+
+        // Treatment Steps (Doctor Revenue & Clinic Dashboard reporting)
+        await _context.TreatmentSteps.Indexes.CreateOneAsync(
+            new CreateIndexModel<TreatmentStepDocument>(
+                Builders<TreatmentStepDocument>.IndexKeys
+                    .Ascending(document => document.ClinicId)
+                    .Ascending(document => document.Status)
+                    .Descending(document => document.CompletedAt),
+                new CreateIndexOptions { Name = "ix_treatment_steps_clinic_status_completed_at" }),
             cancellationToken: cancellationToken);
     }
 }

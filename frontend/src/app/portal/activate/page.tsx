@@ -9,7 +9,9 @@ export const metadata: Metadata = {
   description: "Nhập mã một lần do phòng khám cấp để mở sổ khám trực tuyến."
 };
 
-export default async function ActivatePage({ searchParams }: PageProps<"/portal/activate">) {
+export default async function ActivatePage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const returnUrl = portalDestination((await searchParams).returnUrl);
 
   return (

@@ -69,6 +69,7 @@ const allSections: NavItem[] = [
     children: [
       { href: "/invoices", label: "Hóa đơn & Thu ngân", icon: Receipt, requiredPermission: "invoices.read" },
       { href: "/reports/financial", label: "Báo cáo tài chính", icon: FileChartColumn, requiredPermission: "reports.view" },
+      { href: "/reports/doctor-revenue", label: "Doanh thu y bác sĩ", icon: Stethoscope, requiredPermission: "reports.view" },
     ],
   },
   {

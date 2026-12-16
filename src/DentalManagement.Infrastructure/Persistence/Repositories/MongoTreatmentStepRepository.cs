@@ -28,9 +28,44 @@ public sealed class MongoTreatmentStepRepository : ITreatmentStepRepository
         return doc is null ? null : TreatmentStepDocumentMapper.ToDomain(doc);
     }
 
+    public async Task<IReadOnlyList<TreatmentStep>> GetByIdsAsync(Guid clinicId, IEnumerable<Guid> ids, CancellationToken cancellationToken)
+    {
+        var stepIds = ids.Distinct().ToArray();
+        if (stepIds.Length == 0) return [];
+
+        var filter = Builders<TreatmentStepDocument>.Filter.And(
+            Builders<TreatmentStepDocument>.Filter.Eq(d => d.ClinicId, clinicId),
+            Builders<TreatmentStepDocument>.Filter.In(d => d.Id, stepIds));
+
+        var docs = _sessionAccessor.Current is { } session
+            ? await _context.TreatmentSteps.Find(session, filter).ToListAsync(cancellationToken)
+            : await _context.TreatmentSteps.Find(filter).ToListAsync(cancellationToken);
+
+        return docs.Select(TreatmentStepDocumentMapper.ToDomain).ToList();
+    }
+
     public async Task<IReadOnlyList<TreatmentStep>> GetByTreatmentPlanIdAsync(Guid clinicId, Guid treatmentPlanId, CancellationToken cancellationToken)
     {
         var filter = Builders<TreatmentStepDocument>.Filter.Where(d => d.ClinicId == clinicId && d.TreatmentPlanId == treatmentPlanId);
+
+        var docs = _sessionAccessor.Current is { } session
+            ? await _context.TreatmentSteps.Find(session, filter).ToListAsync(cancellationToken)
+            : await _context.TreatmentSteps.Find(filter).ToListAsync(cancellationToken);
+
+        return docs.Select(TreatmentStepDocumentMapper.ToDomain).ToList();
+    }
+
+    public async Task<IReadOnlyList<TreatmentStep>> GetCompletedByClinicAsync(
+        Guid clinicId,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var builder = Builders<TreatmentStepDocument>.Filter;
+        var filter = builder.Eq(d => d.ClinicId, clinicId)
+            & builder.Eq(d => d.Status, nameof(TreatmentStepStatus.Completed))
+            & builder.Gte(d => d.CompletedAt, from)
+            & builder.Lte(d => d.CompletedAt, to);
 
         var docs = _sessionAccessor.Current is { } session
             ? await _context.TreatmentSteps.Find(session, filter).ToListAsync(cancellationToken)
