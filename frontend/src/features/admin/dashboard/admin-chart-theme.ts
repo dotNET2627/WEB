@@ -82,3 +82,45 @@ export function percentChange(current: number, previous: number): number | null 
   const rounded = Math.round(((current - previous) / previous) * 1000) / 10;
   return Object.is(rounded, -0) ? 0 : rounded;
 }
+
+const BRANCH_SEPARATOR = /\s+[-–—]\s+/;
+
+function truncateLabel(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+/**
+ * Nhãn trục X ngắn, phân biệt được cho tên chi nhánh dài/trùng tiền tố.
+ * Ưu tiên phần hậu tố sau dấu phân cách cuối (` - `, `–`, `—`); nếu trùng hoặc quá dài thì
+ * rút gọn từ tên đầy đủ và thêm hậu tố `(2)`, `(3)`… để không đè nhãn.
+ */
+export function buildBranchShortNames(
+  clinicNames: ReadonlyArray<string>,
+  maxLength = 16
+): string[] {
+  const normalized = clinicNames.map((name) => name.replace(/\s+/g, " ").trim());
+  const baseLabels = normalized.map((name) => {
+    const parts = name.split(BRANCH_SEPARATOR).filter(Boolean);
+    const suffix = parts.length > 1 ? parts[parts.length - 1].trim() : name;
+    return truncateLabel(suffix || name || "—", maxLength);
+  });
+  const baseCounts = new Map<string, number>();
+  for (const label of baseLabels) baseCounts.set(label, (baseCounts.get(label) ?? 0) + 1);
+
+  const used = new Set<string>();
+  return normalized.map((name, index) => {
+    let candidate = baseLabels[index];
+    if ((baseCounts.get(candidate) ?? 0) > 1) {
+      candidate = truncateLabel(name || "—", maxLength);
+    }
+    if (used.has(candidate)) {
+      const stem = truncateLabel(candidate, Math.max(1, maxLength - 4));
+      let suffix = 2;
+      while (used.has(`${stem} (${suffix})`)) suffix += 1;
+      candidate = `${stem} (${suffix})`;
+    }
+    used.add(candidate);
+    return candidate;
+  });
+}

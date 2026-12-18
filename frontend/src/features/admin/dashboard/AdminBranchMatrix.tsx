@@ -120,7 +120,7 @@ function StatusMatrix({
           <tbody>
             {branches.length === 0 ? (
               <tr>
-                <td colSpan={8} className={emptyCellClass}>
+                <td colSpan={9} className={emptyCellClass}>
                   Chưa có dữ liệu chi nhánh.
                 </td>
               </tr>

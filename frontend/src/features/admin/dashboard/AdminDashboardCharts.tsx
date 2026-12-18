@@ -29,6 +29,7 @@ import {
   ADMIN_APPOINTMENT_STATUSES,
   ADMIN_CHART_COLORS,
   ADMIN_STATUS_LABELS,
+  buildBranchShortNames,
   formatChartDate,
   formatChartDateFull,
   formatChartNumber,
@@ -701,9 +702,10 @@ export function BranchRevenueColumnChart({ branches }: { branches: AdminBranchOv
   const animate = useChartAnimation();
   const totalCollected = branches.reduce((sum, branch) => sum + branch.totalCollected, 0);
   const totalOutstanding = branches.reduce((sum, branch) => sum + branch.outstandingAmount, 0);
-  const data: BranchDatum[] = branches.map((branch) => ({
+  const branchShortNames = buildBranchShortNames(branches.map((branch) => branch.clinicName));
+  const data: BranchDatum[] = branches.map((branch, index) => ({
     ...branch,
-    shortName: branch.clinicName.length > 12 ? `${branch.clinicName.slice(0, 11)}…` : branch.clinicName
+    shortName: branchShortNames[index] ?? branch.clinicName
   }));
   const isEmpty = branches.length === 0;
 
