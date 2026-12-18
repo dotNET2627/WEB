@@ -274,6 +274,13 @@ public sealed class MongoIndexInitializer
                 new CreateIndexOptions { Name = "ix_treatment_plans_patient_id" }),
             cancellationToken: cancellationToken);
 
+        // Payroll
+        await _context.StaffSalaries.Indexes.CreateOneAsync(
+            new CreateIndexModel<StaffSalaryDocument>(
+                Builders<StaffSalaryDocument>.IndexKeys.Ascending(document => document.UserId),
+                new CreateIndexOptions { Unique = true, Name = "ix_staff_salaries_userId" }),
+            cancellationToken: cancellationToken);
+
         // Treatment Steps (Doctor Revenue & Clinic Dashboard reporting)
         await _context.TreatmentSteps.Indexes.CreateOneAsync(
             new CreateIndexModel<TreatmentStepDocument>(

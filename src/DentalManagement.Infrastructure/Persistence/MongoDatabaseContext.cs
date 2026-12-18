@@ -47,6 +47,10 @@ public sealed class MongoDatabaseContext
     public IMongoCollection<PatientOtpChallengeDocument> PatientOtpChallenges =>
         Database.GetCollection<PatientOtpChallengeDocument>(CollectionNames.PatientOtpChallenges);
     public IMongoCollection<ExpenseDocument> Expenses => Database.GetCollection<ExpenseDocument>(CollectionNames.Expenses);
+    public IMongoCollection<StaffSalaryDocument> StaffSalaries =>
+        Database.GetCollection<StaffSalaryDocument>(CollectionNames.StaffSalaries);
+    public IMongoCollection<StaffBonusDocument> StaffBonuses =>
+        Database.GetCollection<StaffBonusDocument>(CollectionNames.StaffBonuses);
 
     public IMongoCollection<MedicalImageDocument> MedicalImages => Database.GetCollection<MedicalImageDocument>(CollectionNames.MedicalImages);
     public IMongoCollection<AppointmentDocument> Appointments => Database.GetCollection<AppointmentDocument>(CollectionNames.Appointments);

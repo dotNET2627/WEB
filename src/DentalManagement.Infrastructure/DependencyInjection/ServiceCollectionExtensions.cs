@@ -93,6 +93,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInsuranceClaimRepository, MongoInsuranceClaimRepository>();
         services.AddScoped<ICashierShiftRepository, MongoCashierShiftRepository>();
         services.AddScoped<IExpenseRepository, MongoExpenseRepository>();
+        services.AddScoped<IStaffSalaryRepository, MongoStaffSalaryRepository>();
+        services.AddScoped<IStaffBonusRepository, MongoStaffBonusRepository>();
 
         services.AddScoped<ITransactionRunner, MongoTransactionRunner>();
         services.AddSingleton<ITreatmentPlanPdfGenerator, DentalManagement.Infrastructure.Services.Pdf.QuestPdfTreatmentPlanGenerator>();
