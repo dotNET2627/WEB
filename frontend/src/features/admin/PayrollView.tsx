@@ -2,20 +2,78 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Plus } from "lucide-react";
-import { clinicDate, formatDateTime, formatVND } from "@/lib/format";
+import { ApiClientError } from "@/lib/api-client";
+import { clinicDate, formatDate, formatDateTime, formatVND } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
-import { payrollService, type PayrollBonusRow, type PayrollStaffRow } from "@/services/payroll-service";
+import {
+  payrollService,
+  type BonusCategory,
+  type BonusStatus,
+  type PayrollBonusRow,
+  type PayrollPeriod,
+  type PayrollPeriodItem,
+  type PayrollPeriodStatus,
+  type PayrollStaffRow,
+  type StaffSalaryHistoryEntry
+} from "@/services/payroll-service";
 import { staffAdminService, type StaffClinic, type StaffRole } from "@/services/staff-admin-service";
 import type { PagedResponse } from "@/types/api";
 import { AdminActionDialog, AdminAlert, AdminPageHeader, AdminPanel } from "@/components/admin/admin-ui";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { StatusTag } from "@/components/ui/status-tag";
+import { StatusTag, type StatusVariant } from "@/components/ui/status-tag";
 import { useToast } from "@/components/ui/toast";
 import { adminButton, adminField, adminPrimary } from "@/features/staff-admin/controls";
 
-type Tab = "salary" | "bonus";
+type Tab = "salary" | "bonus" | "period";
+
+const TAB_LIST: { id: Tab; label: string }[] = [
+  { id: "salary", label: "Lương" },
+  { id: "bonus", label: "Thưởng" },
+  { id: "period", label: "Bảng lương" }
+];
+
+const BONUS_CATEGORIES: { value: BonusCategory; label: string }[] = [
+  { value: "overtime", label: "Tăng ca" },
+  { value: "performance", label: "Thành tích" },
+  { value: "holiday", label: "Lễ" },
+  { value: "other", label: "Khác" }
+];
+
+const BONUS_STATUS_META: Record<BonusStatus, { label: string; variant: StatusVariant }> = {
+  pending: { label: "Chờ duyệt", variant: "warning" },
+  approved: { label: "Đã duyệt", variant: "info" },
+  paid: { label: "Đã chi", variant: "success" },
+  void: { label: "Đã hủy", variant: "neutral" }
+};
+
+const PERIOD_STATUS_META: Record<PayrollPeriodStatus, { label: string; variant: StatusVariant }> = {
+  draft: { label: "Nháp", variant: "neutral" },
+  locked: { label: "Đã khóa", variant: "warning" },
+  paid: { label: "Đã chi", variant: "success" }
+};
+
+type BonusActionKind = "approve" | "pay" | "void";
+type PeriodActionKind = "generate" | "lock" | "pay";
+
+function currentPeriod(): string {
+  return clinicDate().slice(0, 7);
+}
+
+function formatDay(value: string | null | undefined): string {
+  if (!value) return "—";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : formatDate(value);
+}
+
+function categoryLabel(value: string): string {
+  return BONUS_CATEGORIES.find((entry) => entry.value === value)?.label ?? value;
+}
+
+function bonusStatusMeta(value: BonusStatus) {
+  return BONUS_STATUS_META[value] ?? { label: value, variant: "neutral" as const };
+}
 
 export function PayrollView() {
   const { showToast } = useToast();
@@ -27,7 +85,13 @@ export function PayrollView() {
   const [lookupsError, setLookupsError] = useState("");
 
   const [salaryResult, setSalaryResult] = useState<PagedResponse<PayrollStaffRow>>();
-  const [salaryParams, setSalaryParams] = useState(() => new URLSearchParams({ pageSize: String(readAdminPreferences().pageSize) }));
+  const [salaryParams, setSalaryParams] = useState(
+    () =>
+      new URLSearchParams({
+        pageSize: String(readAdminPreferences().pageSize),
+        period: currentPeriod()
+      })
+  );
   const [salaryRevision, setSalaryRevision] = useState(0);
   const [salaryError, setSalaryError] = useState("");
 
@@ -37,10 +101,22 @@ export function PayrollView() {
   const [bonusError, setBonusError] = useState("");
 
   const [salaryEdit, setSalaryEdit] = useState<PayrollStaffRow>();
+  const [salaryHistoryTarget, setSalaryHistoryTarget] = useState<PayrollStaffRow>();
   const [bonusEdit, setBonusEdit] = useState<PayrollBonusRow | "new">();
-  const [deleteTarget, setDeleteTarget] = useState<PayrollBonusRow>();
+  const [bonusAction, setBonusAction] = useState<{ kind: BonusActionKind; row: PayrollBonusRow }>();
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+
+  const [periodInput, setPeriodInput] = useState(() => currentPeriod());
+  const [viewedPeriod, setViewedPeriod] = useState(() => currentPeriod());
+  const [periodData, setPeriodData] = useState<PayrollPeriod | null>(null);
+  const [periodMissing, setPeriodMissing] = useState(false);
+  const [periodLoading, setPeriodLoading] = useState(true);
+  const [periodError, setPeriodError] = useState("");
+  const [periodRevision, setPeriodRevision] = useState(0);
+  const [periodAction, setPeriodAction] = useState<PeriodActionKind>();
+  const [periodActionBusy, setPeriodActionBusy] = useState(false);
+  const [periodActionError, setPeriodActionError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,6 +160,30 @@ export function PayrollView() {
     return () => controller.abort();
   }, [bonusParams, bonusRevision]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setPeriodLoading(true);
+    setPeriodError("");
+    setPeriodMissing(false);
+    setPeriodData(null);
+    payrollService.getPeriod(viewedPeriod, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setPeriodData(data);
+        setPeriodLoading(false);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setPeriodLoading(false);
+        if (cause instanceof ApiClientError && cause.status === 404) {
+          setPeriodMissing(true);
+          return;
+        }
+        setPeriodError(cause instanceof Error ? cause.message : "Không tải được bảng lương.");
+      });
+    return () => controller.abort();
+  }, [viewedPeriod, periodRevision]);
+
   const reloadSalaries = useCallback((query?: URLSearchParams) => {
     setSalaryResult(undefined);
     setSalaryError("");
@@ -98,11 +198,16 @@ export function PayrollView() {
     else setBonusRevision((value) => value + 1);
   }, []);
 
+  const reloadPeriod = useCallback(() => setPeriodRevision((value) => value + 1), []);
+
   function searchSalaries(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const term = String(new FormData(event.currentTarget).get("search") ?? "").trim();
+    const form = new FormData(event.currentTarget);
+    const term = String(form.get("search") ?? "").trim();
+    const month = String(form.get("period") ?? "").trim();
     const next = new URLSearchParams();
     if (term) next.set("search", term);
+    if (month) next.set("period", month);
     next.set("page", "1");
     next.set("pageSize", salaryParams.get("pageSize") ?? String(preferences.pageSize));
     reloadSalaries(next);
@@ -110,14 +215,23 @@ export function PayrollView() {
 
   function clearSalaryFilters() {
     salaryFilterRef.current?.reset();
-    reloadSalaries(new URLSearchParams({ page: "1", pageSize: salaryParams.get("pageSize") ?? String(preferences.pageSize) }));
+    reloadSalaries(
+      new URLSearchParams({
+        page: "1",
+        pageSize: salaryParams.get("pageSize") ?? String(preferences.pageSize),
+        period: currentPeriod()
+      })
+    );
   }
 
   function searchBonuses(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const term = String(new FormData(event.currentTarget).get("search") ?? "").trim();
+    const form = new FormData(event.currentTarget);
     const next = new URLSearchParams();
-    if (term) next.set("search", term);
+    for (const key of ["search", "period", "status", "category"]) {
+      const value = String(form.get(key) ?? "").trim();
+      if (value) next.set(key, value);
+    }
     next.set("page", "1");
     next.set("pageSize", bonusParams.get("pageSize") ?? String(preferences.pageSize));
     reloadBonuses(next);
@@ -128,10 +242,27 @@ export function PayrollView() {
     reloadBonuses(new URLSearchParams({ page: "1", pageSize: bonusParams.get("pageSize") ?? String(preferences.pageSize) }));
   }
 
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  function viewPeriod(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next: Tab = tab === "salary" ? "bonus" : "salary";
+    const next = periodInput.trim();
+    if (!/^\d{4}-\d{2}$/.test(next)) {
+      setPeriodError("Vui lòng chọn tháng hợp lệ (YYYY-MM).");
+      return;
+    }
+    if (next === viewedPeriod) reloadPeriod();
+    else setViewedPeriod(next);
+  }
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const index = TAB_LIST.findIndex((entry) => entry.id === tab);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % TAB_LIST.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + TAB_LIST.length) % TAB_LIST.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = TAB_LIST.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = TAB_LIST[nextIndex].id;
     setTab(next);
     document.getElementById(`payroll-tab-${next}`)?.focus();
   }
@@ -158,17 +289,24 @@ export function PayrollView() {
       },
       {
         key: "baseSalary",
-        header: "Lương cơ bản",
+        header: "Lương hiện tại",
         align: "right",
         render: (row) => (
-          <span className={row.baseSalary == null ? "text-[length:var(--text-sm)] text-[var(--color-text-muted)]" : "whitespace-nowrap text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"}>
-            {row.baseSalary == null ? "Chưa thiết lập" : formatVND(row.baseSalary)}
-          </span>
+          <div className="space-y-0.5">
+            <p className={row.baseSalary == null ? "text-[length:var(--text-sm)] text-[var(--color-text-muted)]" : "whitespace-nowrap text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"}>
+              {row.baseSalary == null ? "Chưa thiết lập" : formatVND(row.baseSalary)}
+            </p>
+            {row.baseSalary != null && row.salaryEffectiveFrom && (
+              <p className="whitespace-nowrap text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
+                Từ {formatDay(row.salaryEffectiveFrom)}
+              </p>
+            )}
+          </div>
         )
       },
       {
         key: "totalBonus",
-        header: "Tổng thưởng",
+        header: "Tổng thưởng tháng",
         align: "right",
         render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] text-[var(--color-text)]">{formatVND(row.totalBonus)}</span>
       },
@@ -177,13 +315,22 @@ export function PayrollView() {
         header: "Thao tác",
         align: "right",
         render: (row) => (
-          <button
-            type="button"
-            className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
-            onClick={() => setSalaryEdit(row)}
-          >
-            Sửa lương
-          </button>
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <button
+              type="button"
+              className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
+              onClick={() => setSalaryEdit(row)}
+            >
+              Sửa lương
+            </button>
+            <button
+              type="button"
+              className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
+              onClick={() => setSalaryHistoryTarget(row)}
+            >
+              Lịch sử
+            </button>
+          </div>
         )
       }
     ],
@@ -203,10 +350,20 @@ export function PayrollView() {
         )
       },
       {
+        key: "period",
+        header: "Kỳ",
+        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] tabular-nums text-[var(--color-text)]">{row.period}</span>
+      },
+      {
         key: "amount",
         header: "Số tiền",
         align: "right",
         render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">{formatVND(row.amount)}</span>
+      },
+      {
+        key: "category",
+        header: "Loại",
+        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] text-[var(--color-text)]">{categoryLabel(row.category)}</span>
       },
       {
         key: "reason",
@@ -214,9 +371,24 @@ export function PayrollView() {
         render: (row) => <p className="min-w-48 whitespace-pre-wrap break-words text-[length:var(--text-sm)] text-[var(--color-text)]">{row.reason}</p>
       },
       {
+        key: "status",
+        header: "Trạng thái",
+        render: (row) => {
+          const meta = bonusStatusMeta(row.status);
+          return (
+            <div className="space-y-1">
+              <StatusTag variant={meta.variant}>{meta.label}</StatusTag>
+              {row.status === "void" && row.voidReason && (
+                <p className="max-w-56 whitespace-normal break-words text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{row.voidReason}</p>
+              )}
+            </div>
+          );
+        }
+      },
+      {
         key: "awardedAt",
         header: "Ngày thưởng",
-        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-xs)] tabular-nums text-[var(--color-text-muted)]">{formatDateTime(row.awardedAt)}</span>
+        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-xs)] tabular-nums text-[var(--color-text-muted)]">{formatDay(row.awardedAt)}</span>
       },
       {
         key: "actions",
@@ -224,20 +396,42 @@ export function PayrollView() {
         align: "right",
         render: (row) => (
           <div className="flex flex-wrap justify-end gap-1.5">
-            <button
-              type="button"
-              className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
-              onClick={() => setBonusEdit(row)}
-            >
-              Sửa
-            </button>
-            <button
-              type="button"
-              className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
-              onClick={() => { setActionError(""); setDeleteTarget(row); }}
-            >
-              Xóa
-            </button>
+            {(row.status === "pending" || row.status === "approved") && (
+              <button
+                type="button"
+                className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
+                onClick={() => setBonusEdit(row)}
+              >
+                Sửa
+              </button>
+            )}
+            {row.status === "pending" && (
+              <button
+                type="button"
+                className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
+                onClick={() => { setActionError(""); setBonusAction({ kind: "approve", row }); }}
+              >
+                Duyệt
+              </button>
+            )}
+            {row.status === "approved" && (
+              <button
+                type="button"
+                className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
+                onClick={() => { setActionError(""); setBonusAction({ kind: "pay", row }); }}
+              >
+                Đã chi
+              </button>
+            )}
+            {row.status !== "void" && (
+              <button
+                type="button"
+                className="ui-button border-[var(--color-danger)] px-2.5 py-1.5 text-[length:var(--text-xs)] text-[var(--color-danger)] hover:bg-[var(--status-danger-bg)]"
+                onClick={() => { setActionError(""); setBonusAction({ kind: "void", row }); }}
+              >
+                Hủy
+              </button>
+            )}
           </div>
         )
       }
@@ -245,51 +439,145 @@ export function PayrollView() {
     []
   );
 
+  const periodColumns: Column<PayrollPeriodItem>[] = useMemo(
+    () => [
+      {
+        key: "staff",
+        header: "Nhân sự",
+        render: (row) => (
+          <div className="min-w-0 space-y-1">
+            <p className="font-semibold text-[var(--color-text)]">{row.fullName || "—"}</p>
+            <p className="break-all text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{row.email}</p>
+          </div>
+        )
+      },
+      {
+        key: "baseSalary",
+        header: "Lương",
+        align: "right",
+        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] text-[var(--color-text)]">{formatVND(row.baseSalary)}</span>
+      },
+      {
+        key: "totalBonus",
+        header: "Thưởng",
+        align: "right",
+        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] text-[var(--color-text)]">{formatVND(row.totalBonus)}</span>
+      },
+      {
+        key: "netPay",
+        header: "Tổng",
+        align: "right",
+        render: (row) => <span className="whitespace-nowrap text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">{formatVND(row.netPay)}</span>
+      },
+      {
+        key: "bonuses",
+        header: "Chi tiết thưởng",
+        render: (row) =>
+          row.bonuses.length === 0 ? (
+            <span className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">—</span>
+          ) : (
+            <ul className="min-w-56 space-y-1.5">
+              {row.bonuses.map((bonus) => (
+                <li key={bonus.bonusId} className="text-[length:var(--text-xs)] leading-relaxed text-[var(--color-text)]">
+                  <span className="font-medium">{categoryLabel(bonus.category)}</span>
+                  {" · "}
+                  <span className="whitespace-nowrap font-semibold tabular-nums">{formatVND(bonus.amount)}</span>
+                  {" · "}
+                  <span className="tabular-nums text-[var(--color-text-muted)]">{formatDay(bonus.awardedAt)}</span>
+                  <span className="block whitespace-pre-wrap break-words text-[var(--color-text-muted)]">{bonus.reason}</span>
+                </li>
+              ))}
+            </ul>
+          )
+      }
+    ],
+    []
+  );
+
+  const bonusActionMeta = bonusAction ? bonusDialogMeta(bonusAction.kind, bonusAction.row) : undefined;
+  const periodStatus = periodData ? PERIOD_STATUS_META[periodData.status] ?? { label: periodData.status, variant: "neutral" as const } : undefined;
+  const salaryIsFiltered = Boolean(salaryParams.get("search")) || salaryParams.get("period") !== currentPeriod();
+  const bonusIsFiltered = ["search", "period", "status", "category"].some((key) => Boolean(bonusParams.get(key)));
+
+  async function confirmBonusAction(input: { reason: string; password: string }) {
+    if (!bonusAction) return;
+    setActionBusy(true);
+    setActionError("");
+    try {
+      const { kind, row } = bonusAction;
+      if (kind === "approve") await payrollService.approveBonus(row.id, input.reason, input.password);
+      else if (kind === "pay") await payrollService.payBonus(row.id, input.reason, input.password);
+      else await payrollService.voidBonus(row.id, input.reason, input.password);
+      setBonusAction(undefined);
+      showToast(bonusActionMeta?.done ?? "Đã cập nhật khoản thưởng.", "success");
+      reloadSalaries();
+      reloadBonuses();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Không thực hiện được thao tác.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function confirmPeriodAction(input: { reason: string; password: string }) {
+    if (!periodAction) return;
+    setPeriodActionBusy(true);
+    setPeriodActionError("");
+    try {
+      if (periodAction === "generate") {
+        await payrollService.generatePeriod(viewedPeriod, input.reason, input.password);
+      } else if (periodAction === "lock") {
+        await payrollService.lockPeriod(viewedPeriod, input.reason, input.password);
+      } else {
+        await payrollService.payPeriod(viewedPeriod, input.reason, input.password);
+      }
+      const message = periodAction === "generate"
+        ? `Đã tạo bảng lương kỳ ${viewedPeriod}.`
+        : periodAction === "lock"
+          ? `Đã khóa kỳ lương ${viewedPeriod}.`
+          : `Đã đánh dấu kỳ lương ${viewedPeriod} đã chi.`;
+      setPeriodAction(undefined);
+      showToast(message, "success");
+      reloadPeriod();
+      reloadSalaries();
+    } catch (cause) {
+      setPeriodActionError(cause instanceof Error ? cause.message : "Không thực hiện được thao tác.");
+    } finally {
+      setPeriodActionBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
         eyebrow="Quản trị lương"
         title="Lương & Thưởng"
-        description="Thiết lập lương cơ bản và ghi nhận các khoản thưởng cho nhân sự."
+        description="Quản lý lịch sử lương, duyệt thưởng theo kỳ và chốt bảng lương tháng."
       />
 
       {lookupsError && <AdminAlert tone="danger">{lookupsError}</AdminAlert>}
 
-      <div role="tablist" aria-label="Lương và thưởng" className="flex gap-1 border-b border-[var(--color-border)]">
-        <button
-          type="button"
-          role="tab"
-          id="payroll-tab-salary"
-          aria-selected={tab === "salary"}
-          aria-controls="payroll-panel-salary"
-          tabIndex={tab === "salary" ? 0 : -1}
-          onClick={() => setTab("salary")}
-          onKeyDown={onTabKeyDown}
-          className={`-mb-px border-b-2 px-4 py-2.5 text-[length:var(--text-sm)] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] ${
-            tab === "salary"
-              ? "border-[var(--color-primary)] text-[var(--color-primary)]"
-              : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-          }`}
-        >
-          Lương
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="payroll-tab-bonus"
-          aria-selected={tab === "bonus"}
-          aria-controls="payroll-panel-bonus"
-          tabIndex={tab === "bonus" ? 0 : -1}
-          onClick={() => setTab("bonus")}
-          onKeyDown={onTabKeyDown}
-          className={`-mb-px border-b-2 px-4 py-2.5 text-[length:var(--text-sm)] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] ${
-            tab === "bonus"
-              ? "border-[var(--color-primary)] text-[var(--color-primary)]"
-              : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-          }`}
-        >
-          Thưởng
-        </button>
+      <div role="tablist" aria-label="Lương và thưởng" className="flex gap-1 overflow-x-auto border-b border-[var(--color-border)]">
+        {TAB_LIST.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            id={`payroll-tab-${entry.id}`}
+            aria-selected={tab === entry.id}
+            aria-controls={`payroll-panel-${entry.id}`}
+            tabIndex={tab === entry.id ? 0 : -1}
+            onClick={() => setTab(entry.id)}
+            onKeyDown={onTabKeyDown}
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-[length:var(--text-sm)] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] ${
+              tab === entry.id
+                ? "border-[var(--color-primary)] text-[var(--color-primary)]"
+                : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            }`}
+          >
+            {entry.label}
+          </button>
+        ))}
       </div>
 
       <section
@@ -300,10 +588,14 @@ export function PayrollView() {
         className="space-y-4"
       >
         <AdminPanel padding="compact">
-          <form ref={salaryFilterRef} className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={searchSalaries}>
+          <form ref={salaryFilterRef} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end" onSubmit={searchSalaries}>
             <label className="min-w-0 flex-1 space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               <span>Tìm nhân sự</span>
               <input type="search" name="search" autoComplete="off" maxLength={200} className={adminField} placeholder="Tên hoặc email…" />
+            </label>
+            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] sm:w-48">
+              <span>Tháng thưởng</span>
+              <input type="month" name="period" defaultValue={currentPeriod()} className={adminField} />
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={adminButton}>Tìm</button>
@@ -329,9 +621,9 @@ export function PayrollView() {
           }}
           emptyTitle="Chưa có tài khoản nhân sự"
           emptyDescription="Danh sách lương hiển thị theo tài khoản nhân sự hiện có."
-          isFiltered={Boolean(salaryParams.get("search"))}
+          isFiltered={salaryIsFiltered}
           onClearFilter={clearSalaryFilters}
-          minWidth="60rem"
+          minWidth="66rem"
           density={preferences.density}
         />
       </section>
@@ -344,11 +636,33 @@ export function PayrollView() {
         className="space-y-4"
       >
         <AdminPanel padding="compact">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-            <form ref={bonusFilterRef} className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-end" onSubmit={searchBonuses}>
-              <label className="min-w-0 flex-1 space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
+            <form ref={bonusFilterRef} className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end" onSubmit={searchBonuses}>
+              <label className="min-w-48 flex-1 space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
                 <span>Tìm khoản thưởng</span>
                 <input type="search" name="search" autoComplete="off" maxLength={200} className={adminField} placeholder="Tên, email hoặc lý do…" />
+              </label>
+              <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] sm:w-44">
+                <span>Kỳ</span>
+                <input type="month" name="period" className={adminField} />
+              </label>
+              <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] sm:w-40">
+                <span>Trạng thái</span>
+                <select name="status" defaultValue="" className={adminField}>
+                  <option value="">Tất cả</option>
+                  {(Object.keys(BONUS_STATUS_META) as BonusStatus[]).map((status) => (
+                    <option key={status} value={status}>{BONUS_STATUS_META[status].label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] sm:w-36">
+                <span>Loại</span>
+                <select name="category" defaultValue="" className={adminField}>
+                  <option value="">Tất cả</option>
+                  {BONUS_CATEGORIES.map((entry) => (
+                    <option key={entry.value} value={entry.value}>{entry.label}</option>
+                  ))}
+                </select>
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={adminButton}>Tìm</button>
@@ -378,9 +692,111 @@ export function PayrollView() {
           }}
           emptyTitle="Chưa có khoản thưởng"
           emptyDescription="Thêm khoản thưởng đầu tiên để bắt đầu ghi nhận."
-          isFiltered={Boolean(bonusParams.get("search"))}
+          isFiltered={bonusIsFiltered}
           onClearFilter={clearBonusFilters}
-          minWidth="52rem"
+          minWidth="76rem"
+          density={preferences.density}
+        />
+      </section>
+
+      <section
+        role="tabpanel"
+        id="payroll-panel-period"
+        aria-labelledby="payroll-tab-period"
+        hidden={tab !== "period"}
+        className="space-y-4"
+      >
+        <AdminPanel padding="compact">
+          <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={viewPeriod}>
+            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] sm:w-56">
+              <span>Tháng lương</span>
+              <input
+                type="month"
+                name="period"
+                value={periodInput}
+                onChange={(event) => setPeriodInput(event.target.value)}
+                className={adminField}
+                required
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className={adminButton} disabled={periodLoading}>Xem bảng lương</button>
+            </div>
+          </form>
+        </AdminPanel>
+
+        {periodData && periodStatus && (
+          <AdminPanel padding="compact" className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[18px] font-semibold text-[var(--color-text)]">Kỳ lương {periodData.period}</h2>
+                  <StatusTag variant={periodStatus.variant}>{periodStatus.label}</StatusTag>
+                </div>
+                <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
+                  {periodData.itemCount} nhân sự
+                  {periodData.generatedAt && ` · Tạo lúc ${formatDateTime(periodData.generatedAt)}`}
+                  {periodData.lockedAt && ` · Khóa lúc ${formatDateTime(periodData.lockedAt)}`}
+                  {periodData.paidAt && ` · Đã chi lúc ${formatDateTime(periodData.paidAt)}`}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {periodData.status === "draft" && (
+                  <>
+                    <button
+                      type="button"
+                      className={adminButton}
+                      onClick={() => { setPeriodActionError(""); setPeriodAction("generate"); }}
+                    >
+                      Tạo lại bảng lương
+                    </button>
+                    <button
+                      type="button"
+                      className={adminButton}
+                      onClick={() => { setPeriodActionError(""); setPeriodAction("lock"); }}
+                    >
+                      Khóa kỳ
+                    </button>
+                  </>
+                )}
+                {periodData.status === "locked" && (
+                  <button
+                    type="button"
+                    className={adminPrimary}
+                    onClick={() => { setPeriodActionError(""); setPeriodAction("pay"); }}
+                  >
+                    Đánh dấu đã chi
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <SummaryCard label="Tổng lương" value={formatVND(periodData.totalSalary)} />
+              <SummaryCard label="Tổng thưởng" value={formatVND(periodData.totalBonus)} />
+              <SummaryCard label="Tổng chi" value={formatVND(periodData.totalNetPay)} />
+            </div>
+          </AdminPanel>
+        )}
+
+        <DataTable<PayrollPeriodItem>
+          columns={periodColumns}
+          data={periodData?.items ?? []}
+          keyExtractor={(row) => row.id}
+          isLoading={periodLoading}
+          error={periodError}
+          onRetry={reloadPeriod}
+          emptyTitle={periodMissing ? `Chưa có bảng lương kỳ ${viewedPeriod}` : "Bảng lương chưa có dữ liệu"}
+          emptyDescription="Tạo bảng lương để chốt lương hiệu lực cuối kỳ và tổng thưởng đã duyệt/đã chi."
+          emptyAction={
+            <button
+              type="button"
+              className={adminPrimary}
+              onClick={() => { setPeriodActionError(""); setPeriodAction("generate"); }}
+            >
+              Tạo bảng lương
+            </button>
+          }
+          minWidth="64rem"
           density={preferences.density}
         />
       </section>
@@ -398,6 +814,14 @@ export function PayrollView() {
         />
       )}
 
+      {salaryHistoryTarget && (
+        <SalaryHistoryDrawer
+          key={salaryHistoryTarget.userId}
+          row={salaryHistoryTarget}
+          onClose={() => setSalaryHistoryTarget(undefined)}
+        />
+      )}
+
       {bonusEdit && (
         <BonusDrawer
           key={bonusEdit === "new" ? "new" : bonusEdit.id}
@@ -412,38 +836,100 @@ export function PayrollView() {
         />
       )}
 
-      {deleteTarget && (
+      {bonusAction && bonusActionMeta && (
         <AdminActionDialog
           isOpen
-          title="Xóa khoản thưởng"
-          description={`${deleteTarget.fullName} · ${deleteTarget.reason} · ${formatVND(deleteTarget.amount)}`}
-          confirmLabel="Xóa khoản thưởng"
-          destructive
+          title={bonusActionMeta.title}
+          description={bonusActionMeta.description}
+          confirmLabel={bonusActionMeta.confirmLabel}
+          destructive={bonusActionMeta.destructive}
           busy={actionBusy}
           error={actionError}
           onClose={() => {
-            setDeleteTarget(undefined);
+            setBonusAction(undefined);
             setActionError("");
           }}
-          onConfirm={async (input) => {
-            setActionBusy(true);
-            setActionError("");
-            try {
-              await payrollService.deleteBonus(deleteTarget.id, input.reason, input.password);
-              setDeleteTarget(undefined);
-              showToast("Đã xóa khoản thưởng.", "success");
-              reloadSalaries();
-              reloadBonuses();
-            } catch (cause) {
-              setActionError(cause instanceof Error ? cause.message : "Không xóa được khoản thưởng.");
-            } finally {
-              setActionBusy(false);
-            }
+          onConfirm={confirmBonusAction}
+        />
+      )}
+
+      {periodAction && (
+        <AdminActionDialog
+          isOpen
+          title={periodDialogMeta(periodAction, viewedPeriod).title}
+          description={periodDialogMeta(periodAction, viewedPeriod).description}
+          confirmLabel={periodDialogMeta(periodAction, viewedPeriod).confirmLabel}
+          busy={periodActionBusy}
+          error={periodActionError}
+          onClose={() => {
+            setPeriodAction(undefined);
+            setPeriodActionError("");
           }}
+          onConfirm={confirmPeriodAction}
         />
       )}
     </div>
   );
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
+      <p className="text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)]">{label}</p>
+      <p className="mt-1 break-words text-[18px] font-semibold tabular-nums text-[var(--color-text)]">{value}</p>
+    </div>
+  );
+}
+
+function bonusDialogMeta(kind: BonusActionKind, row: PayrollBonusRow) {
+  const summary = `${row.fullName || "—"} · ${row.period} · ${categoryLabel(row.category)} · ${formatVND(row.amount)}`;
+  if (kind === "approve") {
+    return {
+      title: "Duyệt khoản thưởng",
+      description: `${summary} · ${row.reason}`,
+      confirmLabel: "Duyệt khoản thưởng",
+      destructive: false,
+      done: "Đã duyệt khoản thưởng."
+    };
+  }
+  if (kind === "pay") {
+    return {
+      title: "Xác nhận đã chi khoản thưởng",
+      description: `${summary} · ${row.reason}`,
+      confirmLabel: "Đánh dấu đã chi",
+      destructive: false,
+      done: "Đã đánh dấu khoản thưởng đã chi."
+    };
+  }
+  return {
+    title: "Hủy khoản thưởng",
+    description: `${summary} · ${row.reason}`,
+    confirmLabel: "Hủy khoản thưởng",
+    destructive: true,
+    done: "Đã hủy khoản thưởng."
+  };
+}
+
+function periodDialogMeta(kind: PeriodActionKind, period: string) {
+  if (kind === "generate") {
+    return {
+      title: "Tạo bảng lương",
+      description: `Tạo/cập nhật bảng lương nháp kỳ ${period} từ lương hiệu lực cuối kỳ và thưởng đã duyệt/đã chi.`,
+      confirmLabel: "Tạo bảng lương"
+    };
+  }
+  if (kind === "lock") {
+    return {
+      title: "Khóa kỳ lương",
+      description: `Khóa kỳ ${period}? Sau khi khóa không thể sửa bảng lương hoặc thay đổi thưởng trong kỳ.`,
+      confirmLabel: "Khóa kỳ"
+    };
+  }
+  return {
+    title: "Đánh dấu đã chi",
+    description: `Xác nhận kỳ lương ${period} đã được chi trả?`,
+    confirmLabel: "Đánh dấu đã chi"
+  };
 }
 
 function Assignments({ assignments, lookups }: {
@@ -483,6 +969,8 @@ function SalaryDrawer({ row, onClose, onSaved }: {
   onSaved: (message: string) => void;
 }) {
   const [baseSalary, setBaseSalary] = useState(row.baseSalary != null ? String(row.baseSalary) : "");
+  const [effectiveFrom, setEffectiveFrom] = useState(() => clinicDate());
+  const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
@@ -494,8 +982,12 @@ function SalaryDrawer({ row, onClose, onSaved }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (baseSalary.trim() === "" || !Number.isFinite(numericSalary) || numericSalary < 0) {
-      setError("Vui lòng nhập lương cơ bản hợp lệ (từ 0 trở lên).");
+    if (baseSalary.trim() === "" || !Number.isFinite(numericSalary) || numericSalary < 0 || numericSalary > 1_000_000_000_000) {
+      setError("Vui lòng nhập lương cơ bản hợp lệ (từ 0 đến 1.000.000.000.000).");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom.trim())) {
+      setError("Vui lòng chọn ngày hiệu lực hợp lệ.");
       return;
     }
     if (!reason.trim()) {
@@ -509,7 +1001,16 @@ function SalaryDrawer({ row, onClose, onSaved }: {
     setSaving(true);
     setError("");
     try {
-      await payrollService.setSalary(row.userId, numericSalary, reason.trim(), password);
+      await payrollService.setSalary(
+        row.userId,
+        {
+          baseSalary: numericSalary,
+          effectiveFrom: effectiveFrom.trim(),
+          note: note.trim() || null,
+          reason: reason.trim()
+        },
+        password
+      );
       onSaved("Đã cập nhật lương cơ bản.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không cập nhật được lương cơ bản.");
@@ -550,6 +1051,34 @@ function SalaryDrawer({ row, onClose, onSaved }: {
             </p>
           </div>
           <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+            <span>Ngày hiệu lực <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
+            <input
+              className={adminField}
+              type="date"
+              name="effectiveFrom"
+              autoComplete="off"
+              required
+              value={effectiveFrom}
+              onChange={(event) => { setEffectiveFrom(event.target.value); if (error) setError(""); }}
+            />
+            {row.salaryEffectiveFrom && (
+              <span className="block text-[length:var(--text-xs)] font-normal text-[var(--color-text-muted)]">
+                Mốc hiện tại: từ {formatDay(row.salaryEffectiveFrom)}. Không chọn ngày trước mốc này.
+              </span>
+            )}
+          </label>
+          <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+            <span>Ghi chú</span>
+            <textarea
+              className="ui-field min-h-16 resize-y"
+              name="note"
+              autoComplete="off"
+              maxLength={500}
+              value={note}
+              onChange={(event) => { setNote(event.target.value); if (error) setError(""); }}
+            />
+          </label>
+          <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Lý do thay đổi <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
             <textarea
               className="ui-field min-h-20 resize-y"
@@ -585,6 +1114,65 @@ function SalaryDrawer({ row, onClose, onSaved }: {
   );
 }
 
+function SalaryHistoryDrawer({ row, onClose }: {
+  row: PayrollStaffRow;
+  onClose: () => void;
+}) {
+  const [entries, setEntries] = useState<StaffSalaryHistoryEntry[]>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    payrollService.salaryHistory(row.userId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setEntries(data);
+      })
+      .catch((cause: Error) => {
+        if (!controller.signal.aborted) setError(cause.message);
+      });
+    return () => controller.abort();
+  }, [row.userId]);
+
+  return (
+    <Drawer
+      isOpen
+      onClose={onClose}
+      title="Lịch sử lương"
+      description={`${row.fullName} · ${row.email}`}
+      placement="right"
+    >
+      {error ? (
+        <AdminAlert tone="danger">{error}</AdminAlert>
+      ) : !entries ? (
+        <p role="status" className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">Đang tải lịch sử lương…</p>
+      ) : entries.length === 0 ? (
+        <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">Chưa có lịch sử lương.</p>
+      ) : (
+        <ol className="space-y-3">
+          {entries.map((entry) => (
+            <li key={entry.id} className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-[length:var(--text-base)] font-semibold tabular-nums text-[var(--color-text)]">{formatVND(entry.baseSalary)}</p>
+                <p className="text-[length:var(--text-xs)] tabular-nums text-[var(--color-text-muted)]">
+                  Từ {formatDay(entry.effectiveFrom)}
+                  {entry.effectiveTo ? ` đến ${formatDay(entry.effectiveTo)}` : " · Hiện tại"}
+                </p>
+              </div>
+              {entry.note && (
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-[length:var(--text-sm)] text-[var(--color-text)]">{entry.note}</p>
+              )}
+              <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">Ghi nhận lúc {formatDateTime(entry.createdAt)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="flex justify-end pt-4">
+        <button type="button" className="ui-button" onClick={onClose}>Đóng</button>
+      </div>
+    </Drawer>
+  );
+}
+
 function BonusDrawer({ bonus, onClose, onSaved }: {
   bonus?: PayrollBonusRow;
   onClose: () => void;
@@ -592,8 +1180,10 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
 }) {
   const [userId, setUserId] = useState(bonus?.userId ?? "");
   const [amount, setAmount] = useState(bonus ? String(bonus.amount) : "");
+  const [category, setCategory] = useState<BonusCategory | "">(bonus?.category ?? "");
+  const [period, setPeriod] = useState(bonus?.period ?? currentPeriod());
   const [reason, setReason] = useState(bonus?.reason ?? "");
-  const [awardedDate, setAwardedDate] = useState(() => (bonus ? clinicDate(new Date(bonus.awardedAt)) : clinicDate()));
+  const [awardedDate, setAwardedDate] = useState(() => (bonus ? bonus.awardedAt.slice(0, 10) : clinicDate()));
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -617,16 +1207,23 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
       setError("Vui lòng chọn nhân sự.");
       return;
     }
-    if (amount.trim() === "" || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError("Số tiền thưởng phải lớn hơn 0.");
+    if (amount.trim() === "" || !Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 1_000_000_000_000) {
+      setError("Số tiền thưởng phải lớn hơn 0 và không vượt quá 1.000.000.000.000.");
+      return;
+    }
+    if (!category) {
+      setError("Vui lòng chọn loại thưởng.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}$/.test(period.trim())) {
+      setError("Vui lòng chọn kỳ thưởng hợp lệ (YYYY-MM).");
       return;
     }
     if (!reason.trim()) {
       setError("Vui lòng nhập lý do thưởng.");
       return;
     }
-    const date = new Date(`${awardedDate}T00:00:00`);
-    if (!awardedDate || Number.isNaN(date.getTime())) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(awardedDate.trim())) {
       setError("Vui lòng chọn ngày thưởng hợp lệ.");
       return;
     }
@@ -637,7 +1234,13 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
     setSaving(true);
     setError("");
     try {
-      const payload = { amount: numericAmount, reason: reason.trim(), awardedAt: date.toISOString() };
+      const payload = {
+        amount: numericAmount,
+        category,
+        reason: reason.trim(),
+        period: period.trim(),
+        awardedAt: awardedDate.trim()
+      };
       if (bonus) await payrollService.updateBonus(bonus.id, payload, password);
       else await payrollService.createBonus({ ...payload, userId }, password);
       onSaved(bonus ? "Đã cập nhật khoản thưởng." : "Đã thêm khoản thưởng.");
@@ -653,13 +1256,15 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
       isOpen
       onClose={onClose}
       title={bonus ? "Sửa khoản thưởng" : "Thêm khoản thưởng"}
-      description={bonus ? `${bonus.fullName} · ${bonus.email}` : "Chọn nhân sự, số tiền và lý do thưởng."}
+      description={bonus ? `${bonus.fullName} · ${bonus.email}` : "Chọn nhân sự, số tiền, loại và kỳ thưởng."}
       placement="right"
     >
       <form className="space-y-4" onSubmit={(event) => void submit(event)} aria-busy={saving}>
         <fieldset disabled={saving} className="space-y-4">
-          <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
-            <span className="block">Nhân sự <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
+          <div className="space-y-1">
+            <span className="block text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+              Nhân sự <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span>
+            </span>
             <SearchableSelect
               value={userId}
               onChange={(value) => { if (bonus) return; setUserId(value); if (error) setError(""); }}
@@ -670,7 +1275,7 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
               getOptionLabel={(option) => option.label}
               getOptionKey={(option) => option.value}
             />
-          </label>
+          </div>
           <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Số tiền (VNĐ) <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
             <input
@@ -681,11 +1286,40 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
               autoComplete="off"
               min={1}
               max={1_000_000_000_000}
+              step={1000}
               required
               value={amount}
               onChange={(event) => { setAmount(event.target.value); if (error) setError(""); }}
             />
           </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+              <span>Loại thưởng <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
+              <select
+                className={adminField}
+                name="category"
+                required
+                value={category}
+                onChange={(event) => { setCategory(event.target.value as BonusCategory | ""); if (error) setError(""); }}
+              >
+                <option value="">Chọn loại</option>
+                {BONUS_CATEGORIES.map((entry) => (
+                  <option key={entry.value} value={entry.value}>{entry.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+              <span>Kỳ thưởng <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
+              <input
+                className={adminField}
+                type="month"
+                name="period"
+                required
+                value={period}
+                onChange={(event) => { setPeriod(event.target.value); if (error) setError(""); }}
+              />
+            </label>
+          </div>
           <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Lý do thưởng <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
             <textarea
