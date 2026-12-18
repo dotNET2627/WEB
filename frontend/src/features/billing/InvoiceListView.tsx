@@ -8,6 +8,7 @@ import type { InvoiceStatus, InvoiceSummaryDto } from "@/types/invoice";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import { CreateInvoiceModal } from "./CreateInvoiceModal";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDate, formatVND } from "@/lib/format";
 
 interface InvoiceListViewProps {
@@ -17,6 +18,9 @@ interface InvoiceListViewProps {
 export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { hasPermission } = useAuth();
+  const canCreate = hasPermission("invoices.create");
+  const canPay = hasPermission("invoices.pay");
   const [invoices, setInvoices] = useState<InvoiceSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,14 +67,14 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
   // Pre-fill the create form when arriving from an appointment
   useEffect(() => {
     const patientId = searchParams.get("patientId");
-    if (!patientId) return;
+    if (!patientId || !canCreate) return;
     setPrefill({
       patientId,
       patientName: searchParams.get("patientName") ?? undefined,
       appointmentId: searchParams.get("appointmentId") ?? undefined,
     });
     setShowCreateModal(true);
-  }, [searchParams]);
+  }, [searchParams, canCreate]);
 
   // Filter client-side by search term and status
   const filteredInvoices = useMemo(() => {
@@ -115,15 +119,17 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
             Quản lý hóa đơn dịch vụ, thanh toán và công nợ bệnh nhân
           </p>
         </div>
-        <button
-          onClick={() => {
-            setPrefill({});
-            setShowCreateModal(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors"
-        >
-          <span>+</span> Tạo hóa đơn mới
-        </button>
+        {canCreate && (
+          <button
+            onClick={() => {
+              setPrefill({});
+              setShowCreateModal(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors"
+          >
+            <span>+</span> Tạo hóa đơn mới
+          </button>
+        )}
       </div>
 
       {/* Stats Cards */}
@@ -260,7 +266,7 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
                 <tr key={inv.id} className="hover:bg-gray-50 transition-colors">
                   <td className="whitespace-nowrap px-4 py-3.5 font-medium text-blue-600">
                     <Link
-                      href={`/invoices/${inv.id}`}
+                      href={`/dental/invoices/${inv.id}`}
                       className="hover:underline"
                     >
                       {inv.invoiceNumber}
@@ -292,7 +298,7 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
                   </td>
                   <td className="px-4 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                      {(inv.status === "Unpaid" ||
+                      {canPay && (inv.status === "Unpaid" ||
                         inv.status === "PartiallyPaid") && (
                         <button
                           onClick={() =>
@@ -309,7 +315,7 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
                         </button>
                       )}
                       <Link
-                        href={`/invoices/${inv.id}`}
+                        href={`/dental/invoices/${inv.id}`}
                         className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 transition-colors"
                       >
                         Chi tiết
@@ -329,7 +335,7 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
       </div>
 
       {/* Create Modal */}
-      {showCreateModal && (
+      {showCreateModal && canCreate && (
         <CreateInvoiceModal
           clinicId={clinicId}
           patientId={prefill.patientId}
@@ -339,13 +345,13 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
           onSuccess={(newId) => {
             setShowCreateModal(false);
             fetchInvoices();
-            router.push(`/invoices/${newId}`);
+            router.push(`/dental/invoices/${newId}`);
           }}
         />
       )}
 
       {/* Record Payment Modal */}
-      {paymentTarget && (
+      {paymentTarget && canPay && (
         <RecordPaymentModal
           invoiceId={paymentTarget.id}
           invoiceNumber={paymentTarget.invoiceNumber}

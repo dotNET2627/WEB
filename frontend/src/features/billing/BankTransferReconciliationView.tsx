@@ -94,7 +94,7 @@ function ResolveTransfer({ receipt, onResolved }: { receipt: BankTransferReceipt
       {confirmed && (
         <div className="space-y-3">
           <p className="text-sm">
-            <Link className="font-semibold text-teal-900 underline" href={`/invoices/${confirmed.id}`}>{confirmed.invoiceNumber}</Link>
+            <Link className="font-semibold text-teal-900 underline" href={`/dental/invoices/${confirmed.id}`}>{confirmed.invoiceNumber}</Link>
             {" · "}{confirmed.patientName}{" · Còn phải thu "}<strong>{formatVND(confirmed.outstandingAmount)}</strong>
           </p>
           <label className="block space-y-1 text-sm font-semibold">
@@ -183,7 +183,7 @@ export function BankTransferReconciliationView() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {receipt.invoiceId && (
-                    <Link href={`/invoices/${receipt.invoiceId}`} className={button}>Xem hóa đơn</Link>
+                    <Link href={`/dental/invoices/${receipt.invoiceId}`} className={button}>Xem hóa đơn</Link>
                   )}
                   {receipt.status === "NeedsReview" && (
                     <button type="button" aria-expanded={active === receipt.id} className={button}

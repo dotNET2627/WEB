@@ -40,10 +40,12 @@ const branches = [
     clinicId: clinic.id,
     clinicName: clinic.name,
     isActive: true,
-    appointments: { Pending: 3, Confirmed: 2, Completed: 7 },
+    appointments: { Pending: 3, Confirmed: 2, CheckedIn: 1, InProgress: 2, Completed: 7, Cancelled: 1, NoShow: 0 },
+    totalAppointments: 16,
     totalCollected: 12_500_000,
     completedVisits: 7,
     cancelledAppointments: 1,
+    noShowAppointments: 0,
     inProgress: 2,
     lowStockItems: 3,
     expiringBatches: 1,
@@ -53,16 +55,53 @@ const branches = [
     clinicId: "22222222-2222-2222-2222-222222222222",
     clinicName: "Nha khoa Cầu Giấy",
     isActive: false,
-    appointments: { Pending: 1, Completed: 2 },
+    appointments: { Pending: 1, Confirmed: 0, CheckedIn: 0, InProgress: 0, Completed: 2, Cancelled: 0, NoShow: 0 },
+    totalAppointments: 3,
     totalCollected: 3_000_000,
     completedVisits: 2,
     cancelledAppointments: 0,
+    noShowAppointments: 0,
     inProgress: 0,
     lowStockItems: 0,
     expiringBatches: 0,
     outstandingAmount: 500_000
   }
 ];
+
+const dashboardOverview = (from: string, to: string) => ({
+  from,
+  to,
+  updatedAt: "2026-12-12T08:30:00Z",
+  totals: {
+    totalAppointments: 19,
+    completedVisits: 9,
+    cancelledAppointments: 1,
+    noShowAppointments: 0,
+    inProgress: 2,
+    totalCollected: 15_500_000,
+    outstandingAmount: 2_500_000,
+    lowStockItems: 3,
+    expiringBatches: 1,
+    activeClinics: 1,
+    totalClinics: 2
+  },
+  previousTotals: {
+    totalAppointments: 10,
+    completedVisits: 4,
+    cancelledAppointments: 2,
+    noShowAppointments: 1,
+    totalCollected: 10_000_000
+  },
+  branches,
+  trend: [{
+    dateKey: to,
+    appointments: 19,
+    completedVisits: 9,
+    cancelledVisits: 1,
+    noShowVisits: 0,
+    totalCollected: 15_500_000
+  }]
+});
 
 const staffAccount = {
   id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
@@ -128,9 +167,11 @@ async function mockAdminApi(page: Page) {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: adminUser }));
   await page.route("**/api/v1/auth/revoke-token", (route) => route.fulfill({ status: 204 }));
 
-  await page.route("**/api/v1/admin/dashboard/summary?*", (route) => {
-    const date = new URL(route.request().url()).searchParams.get("date") ?? "2026-12-12";
-    return route.fulfill({ json: { date, updatedAt: "2026-12-12T08:30:00Z", branches } });
+  await page.route("**/api/v1/admin/dashboard/overview?*", (route) => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from") ?? "2026-12-06";
+    const to = url.searchParams.get("to") ?? "2026-12-12";
+    return route.fulfill({ json: dashboardOverview(from, to) });
   });
   await page.route("**/api/v1/admin/users?*", (route) => route.fulfill({
     json: { items: [staffAccount], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 }
@@ -164,8 +205,8 @@ test("Admin shell và dashboard dùng ngôn ngữ quản trị mới", async ({ 
   await expect(nav.getByText("Hệ thống", { exact: true })).toBeVisible();
   await expect(page.getByText("Toàn chuỗi", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tổng quan toàn chuỗi" })).toBeVisible();
-  await expect(page.getByText("Thực thu trong ngày")).toBeVisible();
-  await expect(page.getByRole("cell", { name: clinic.name, exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Thực thu", exact: true })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: clinic.name, exact: true })).toBeVisible();
 });
 
 test("Users dùng bảng, filter và drawer tạo tài khoản", async ({ page }) => {

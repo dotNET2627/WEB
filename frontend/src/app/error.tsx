@@ -49,7 +49,7 @@ export default function RootError({
           </button>
 
           <Link
-            href="/dashboard"
+            href="/dental/dashboard"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
           >
             <Home className="w-4 h-4 text-[var(--color-text-muted)]" />

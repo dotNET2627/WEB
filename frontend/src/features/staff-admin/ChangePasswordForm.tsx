@@ -27,7 +27,7 @@ export function ChangePasswordForm() {
     try {
       await apiClient.post<void, { currentPassword: string; newPassword: string }>("/api/v1/auth/change-password", { currentPassword, newPassword });
       form.reset();
-      await logout("/login?passwordChanged=1");
+      await logout("/dental/login?passwordChanged=1");
     } catch (cause) {
       form.reset();
       setError(cause instanceof Error ? cause.message : "Không đổi được mật khẩu.");

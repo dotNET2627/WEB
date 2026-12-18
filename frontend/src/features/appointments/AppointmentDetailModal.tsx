@@ -167,13 +167,13 @@ export function AppointmentDetailModal({ appointment, onClose, onChanged }: Prop
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Thao tác nhanh</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {hasPermission("patients.read") && (
-            <Link href={`/patients/${appointment.patientId}`} className={linkClass}>
+            <Link href={`/dental/patients/${appointment.patientId}`} className={linkClass}>
               Mở hồ sơ bệnh nhân
             </Link>
           )}
           {canPrescribe && (
             <Link
-              href={`/prescriptions?patientId=${appointment.patientId}&appointmentId=${appointment.id}`}
+              href={`/dental/prescriptions?patientId=${appointment.patientId}&appointmentId=${appointment.id}`}
               className={linkClass}
             >
               Kê đơn thuốc
@@ -181,7 +181,7 @@ export function AppointmentDetailModal({ appointment, onClose, onChanged }: Prop
           )}
           {canInvoice && (
             <Link
-              href={`/invoices?patientId=${appointment.patientId}&appointmentId=${appointment.id}${
+              href={`/dental/invoices?patientId=${appointment.patientId}&appointmentId=${appointment.id}${
                 appointment.patientName ? `&patientName=${encodeURIComponent(appointment.patientName)}` : ""
               }`}
               className={linkClass}

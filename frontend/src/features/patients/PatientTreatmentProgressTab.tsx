@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import Image from "next/image";
+import { FileImage, Pencil, Plus, Search, Trash2, UploadCloud, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/hooks/useAuth";
 import { clinicDate } from "@/lib/format";
+import {
+  MAX_PROGRESS_IMAGES,
+  formatFileSize,
+  normalizeMedicalImageFile,
+  validateMedicalImageFile
+} from "@/lib/treatment-images";
 import { doctorService } from "@/services/doctor-service";
 import { patientService } from "@/services/patient-service";
 import {
@@ -21,6 +28,8 @@ const displayDate = (date: string) => date.split("-").reverse().join("/");
 const albumName = (value: Entry["album"]) => IMAGE_TYPES.find(t => t.type === value)?.label;
 const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 type Panel = { mode: "form"; entry?: Entry } | { mode: "delete"; entry: Entry };
+
+type PendingUpload = { id: string; file: File; preview: string | null };
 
 export function ProgressForm({ patient, entry, onClose, onSaved }: {
   patient: PatientDetail; entry?: Entry; onClose: () => void; onSaved: (entry: Entry) => void;
@@ -43,7 +52,24 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
     nextTreatment: entry?.nextTreatment ?? "",
   }));
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [savedEntry, setSavedEntry] = useState<Entry | undefined>(entry);
+  const [uploads, setUploads] = useState<PendingUpload[]>([]);
+  const [uploadError, setUploadError] = useState("");
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadsRef = useRef<PendingUpload[]>([]);
+
+  useEffect(() => {
+    uploadsRef.current = uploads;
+  }, [uploads]);
+
+  useEffect(() => () => {
+    uploadsRef.current.forEach((item) => {
+      if (item.preview) URL.revokeObjectURL(item.preview);
+    });
+  }, []);
 
   useEffect(() => {
     if (!clinicId || !canList) return;
@@ -61,15 +87,95 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
     return () => { current = false; };
   }, [clinicId, canList]);
 
+  function addFiles(incoming: File[]) {
+    if (!incoming.length || busy) return;
+    const next = [...uploads];
+    let message = "";
+    for (const raw of incoming) {
+      if (next.length >= MAX_PROGRESS_IMAGES) {
+        message = `Mỗi lần điều trị chỉ đính kèm tối đa ${MAX_PROGRESS_IMAGES} ảnh.`;
+        break;
+      }
+      const validation = validateMedicalImageFile(raw);
+      if (!validation.ok) {
+        message = `${raw.name}: ${validation.error}`;
+        continue;
+      }
+      const file = normalizeMedicalImageFile(raw);
+      if (next.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified)) continue;
+      next.push({
+        id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+        file,
+        preview: validation.type.startsWith("image/") ? URL.createObjectURL(file) : null
+      });
+    }
+    setUploads(next);
+    setUploadError(message);
+  }
+
+  function pickFiles(event: ChangeEvent<HTMLInputElement>) {
+    addFiles(Array.from(event.target.files ?? []));
+    event.target.value = "";
+  }
+
+  function dropFiles(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    addFiles(Array.from(event.dataTransfer.files ?? []));
+  }
+
+  function removeUpload(id: string) {
+    setUploads((current) => {
+      const target = current.find((item) => item.id === id);
+      if (target?.preview) URL.revokeObjectURL(target.preview);
+      return current.filter((item) => item.id !== id);
+    });
+  }
+
+  function clearUploads() {
+    uploads.forEach((item) => { if (item.preview) URL.revokeObjectURL(item.preview); });
+    setUploads([]);
+    setUploadError("");
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (uploads.length > 0 && !form.album) {
+      setError("Vui lòng chọn album hình ảnh trước khi tải ảnh lên.");
+      return;
+    }
     setBusy(true);
     setError("");
+    let remaining = [...uploads];
+    let progressSaved = false;
     try {
-      onSaved(await patientService.saveTreatmentProgress(patient.id, form, entry));
+      const saved = await patientService.saveTreatmentProgress(patient.id, form, savedEntry);
+      setSavedEntry(saved);
+      progressSaved = true;
+      while (remaining.length > 0) {
+        const item = remaining[0];
+        setStatus(`Đang tải ảnh ${uploads.length - remaining.length + 1}/${uploads.length}…`);
+        const data = new FormData();
+        const baseName = item.file.name.replace(/\.[^/.]+$/, "").trim();
+        data.append("file", item.file);
+        data.append("title", (baseName || `Ảnh điều trị ${displayDate(form.date)}`).slice(0, 200));
+        data.append("type", form.album!);
+        data.append("capturedAt", `${form.date}T00:00:00+07:00`);
+        const note = `Quá trình điều trị ngày ${displayDate(form.date)}${form.currentTreatment.trim() ? `: ${form.currentTreatment.trim()}` : ""}`;
+        data.append("notes", note.slice(0, 1000));
+        await patientService.uploadMedicalImage(patient.id, data);
+        if (item.preview) URL.revokeObjectURL(item.preview);
+        remaining = remaining.slice(1);
+        setUploads(remaining);
+      }
+      setStatus("");
+      onSaved(saved);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không lưu được lần điều trị.");
+      setUploads(remaining);
+      setStatus("");
+      const message = err instanceof Error && err.message ? err.message : "Không lưu được lần điều trị.";
+      setError(progressSaved ? `Đã lưu lần điều trị nhưng chưa tải hết ảnh: ${message}` : message);
       setBusy(false);
     }
   }
@@ -78,8 +184,8 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
     <Drawer isOpen width="full" title={entry ? "Sửa quá trình điều trị" : "Thêm quá trình điều trị"}
       description={patient.fullName} onClose={() => { if (!busy) onClose(); }}
       footer={<div className="flex w-full flex-wrap items-center justify-center gap-3">
-        {error && <p className="w-full text-center text-sm text-red-700" role="alert">{error}</p>}
-        <button form="progress-form" type="submit" className="ui-button-primary min-w-32" disabled={busy}>{busy ? "Đang lưu…" : "Lưu"}</button>
+        {error && <p className="w-full text-center text-sm text-[var(--status-danger-fg)]" role="alert">{error}</p>}
+        <button form="progress-form" type="submit" className="ui-button-primary min-w-36" disabled={busy}>{busy ? (status || "Đang lưu…") : "Lưu"}</button>
         <button type="button" className="ui-button min-w-32" disabled={busy} onClick={onClose}>Đóng</button>
       </div>}>
       <form id="progress-form" onSubmit={save}>
@@ -93,12 +199,13 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
               </select>
             </label>
             {doctorError && <p role="alert" className="text-xs text-amber-800">Không tải được danh sách bác sĩ.</p>}
-            <label className={label}>Album
-              <select className={field} aria-label="Album" value={form.album ?? ""}
+            <label className={label}>Album hình ảnh
+              <select className={field} aria-label="Album hình ảnh" value={form.album ?? ""}
                 onChange={e => setForm({ ...form, album: (e.target.value || null) as MedicalImageType | null })}>
                 <option value="">Chọn album</option>
                 {IMAGE_TYPES.map(t => <option key={t.type} value={t.type}>{t.label}</option>)}
               </select>
+              <span className="text-xs font-normal text-slate-500">Dùng để phân loại ảnh khi tải lên thư viện Hình ảnh của bệnh nhân.</span>
             </label>
             <label className={label}><span>Thời gian <span className="text-red-600" aria-hidden="true">*</span></span>
               <input type="date" aria-label="Thời gian" className={field} required value={form.date}
@@ -114,6 +221,95 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
               <textarea className={field} rows={4} maxLength={5000} value={form.nextTreatment} placeholder="Điều trị lần tới"
                 onChange={e => setForm({ ...form, nextTreatment: e.target.value })} />
             </label>
+          </div>
+
+          <div className="min-w-0 space-y-3 md:col-span-2">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Hình ảnh điều trị
+                  <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{uploads.length}/{MAX_PROGRESS_IMAGES}</span>
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">Kéo thả hoặc chọn nhiều ảnh. Ảnh được lưu vào thư viện Hình ảnh của bệnh nhân theo album đã chọn.</p>
+              </div>
+              {uploads.length > 0 && (
+                <button type="button" onClick={clearUploads} className="text-xs font-medium text-slate-600 underline hover:text-slate-900 disabled:opacity-50">
+                  Xóa tất cả ảnh
+                </button>
+              )}
+            </div>
+
+            {uploads.length > 0 && !form.album && (
+              <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Chọn album hình ảnh để xác định loại ảnh trước khi lưu.
+              </p>
+            )}
+            {uploadError && <p role="alert" className="text-xs font-medium text-red-700">{uploadError}</p>}
+
+            <div
+              onDragEnter={(event) => { event.preventDefault(); setDragActive(true); }}
+              onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+              onDragLeave={(event) => { if (event.currentTarget === event.target) setDragActive(false); }}
+              onDrop={dropFiles}
+              className={`rounded-xl border-2 border-dashed p-5 text-center transition-colors ${dragActive ? "border-teal-700 bg-teal-50" : "border-slate-300 bg-slate-50"}`}
+            >
+              <input
+                ref={fileInputRef}
+                id="progress-images"
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.dcm,.dicom,image/jpeg,image/png"
+                className="sr-only"
+                aria-label="Chọn ảnh điều trị"
+                onChange={pickFiles}
+              />
+              <div className="mx-auto grid size-10 place-items-center rounded-full bg-white text-teal-800 shadow-sm ring-1 ring-slate-200">
+                <UploadCloud className="size-5" aria-hidden="true" />
+              </div>
+              <p className="mt-3 text-sm text-slate-700">
+                Kéo thả ảnh vào đây hoặc{" "}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-900 disabled:opacity-50"
+                >
+                  chọn tệp
+                </button>
+              </p>
+              <p className="mt-1 text-xs text-slate-500">JPG, PNG hoặc DICOM · tối đa 15 MB mỗi ảnh · tối đa {MAX_PROGRESS_IMAGES} ảnh</p>
+            </div>
+
+            {uploads.length > 0 && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Ảnh đã chọn">
+                {uploads.map((item) => (
+                  <li key={item.id} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div className="relative aspect-[4/3] bg-slate-100">
+                      {item.preview ? (
+                        <Image src={item.preview} alt={item.file.name} fill unoptimized className="object-cover" />
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-1 text-slate-500">
+                          <FileImage className="size-7" aria-hidden="true" />
+                          <span className="text-xs font-medium">Tệp DICOM</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeUpload(item.id)}
+                        aria-label={`Xóa ảnh ${item.file.name}`}
+                        title="Xóa ảnh"
+                        className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-slate-900/75 text-white transition hover:bg-slate-900 disabled:opacity-50"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="space-y-0.5 p-2">
+                      <p className="truncate text-xs font-medium text-slate-900" title={item.file.name}>{item.file.name}</p>
+                      <p className="text-xs text-slate-500">{formatFileSize(item.file.size)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </fieldset>
       </form>

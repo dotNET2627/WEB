@@ -89,7 +89,7 @@ export default function AdminRolesPage() {
       key: "actions",
       header: "Thao tác",
       align: "right",
-      render: (role) => role.isSystem ? (
+      render: (role) => role.name.toLowerCase() === "superadmin" ? (
         <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">Được bảo vệ</span>
       ) : (
         <div className="flex flex-wrap justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
@@ -202,7 +202,7 @@ function RoleEditor({ role, permissions, onSaved, onCancel }: {
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const modules = groupPermissions(permissions);
-  const readOnly = Boolean(role?.isSystem);
+  const readOnly = role?.name.toLowerCase() === "superadmin";
 
   function toggle(key: string, enabled: boolean) {
     setChecked((previous) => {
@@ -254,7 +254,7 @@ function RoleEditor({ role, permissions, onSaved, onCancel }: {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Mã vai trò</span>
-            <input className={adminField} name="name" autoComplete="off" spellCheck={false} value={name} onChange={(event) => setName(event.target.value)} required pattern="[a-z][a-z0-9\-]{1,59}" placeholder="duoc-si" maxLength={60} disabled={readOnly} />
+            <input className={adminField} name="name" autoComplete="off" spellCheck={false} value={name} onChange={(event) => setName(event.target.value)} required pattern={role?.isSystem ? "[A-Za-z][A-Za-z0-9\\-]{1,59}" : "[a-z][a-z0-9\\-]{1,59}"} placeholder="duoc-si" maxLength={60} disabled={readOnly} />
             <span className="block text-[length:var(--text-xs)] font-normal text-[var(--color-text-muted)]">Chữ thường, không dấu, dùng dấu gạch ngang.</span>
           </label>
           <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
@@ -263,7 +263,7 @@ function RoleEditor({ role, permissions, onSaved, onCancel }: {
           </label>
         </div>
 
-        {readOnly && <AdminAlert tone="info">Vai trò hệ thống không thể sửa. Tạo vai trò mới nếu cần bộ quyền khác.</AdminAlert>}
+        {readOnly && <AdminAlert tone="info">Vai trò SuperAdmin không thể sửa. Tạo vai trò mới nếu cần bộ quyền khác.</AdminAlert>}
 
         <div className="grid gap-3 xl:grid-cols-2">
           {modules.map((module) => {

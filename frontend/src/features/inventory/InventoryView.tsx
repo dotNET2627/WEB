@@ -43,8 +43,12 @@ const TX_TYPE_LABELS: Record<InventoryTransactionType, { label: string; badgeCla
 };
 
 export function InventoryView() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const clinicId = user?.activeClinicId;
+
+  if (!hasPermission("inventory.read")) {
+    return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Bạn chưa có quyền xem kho.</p>;
+  }
 
   if (!clinicId) {
     return (
@@ -59,6 +63,10 @@ export function InventoryView() {
 }
 
 function ClinicInventoryView() {
+  const { hasPermission } = useAuth();
+  const canImport = hasPermission("inventory.import");
+  const canExport = hasPermission("inventory.export");
+  const canAdjust = hasPermission("inventory.adjust");
   const [activeTab, setActiveTab] = useState<ActiveTab>("items");
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
@@ -340,18 +348,20 @@ function ClinicInventoryView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/inventory/documents" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-600">
+          <Link href="/dental/inventory/documents" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-600">
             <History className="h-4 w-4" aria-hidden="true" />
             Chứng từ kho
           </Link>
-          <button
-            type="button"
-            onClick={openCreateItemModal}
-            className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-sky-700"
-          >
-            <Plus className="h-4 w-4" />
-            Thêm vật tư
-          </button>
+          {canImport && (
+            <button
+              type="button"
+              onClick={openCreateItemModal}
+              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-sky-700"
+            >
+              <Plus className="h-4 w-4" />
+              Thêm vật tư
+            </button>
+          )}
         </div>
       </div>
 
@@ -513,14 +523,16 @@ function ClinicInventoryView() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openEditItemModal(item)}
-                            className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                            title="Sửa vật tư"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
+                          {canAdjust && (
+                            <button
+                              type="button"
+                              onClick={() => openEditItemModal(item)}
+                              className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                              title="Sửa vật tư"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -567,24 +579,28 @@ function ClinicInventoryView() {
                 ))}
               </select>
             </div>
-            {selectedItem && (
+            {selectedItem && (canImport || canExport) && (
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBatchModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-                >
-                  <ArrowDownCircle className="h-4 w-4" />
-                  Nhập lô mới
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConsumeModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-amber-700"
-                >
-                  <ArrowUpCircle className="h-4 w-4" />
-                  Xuất kho FEFO
-                </button>
+                {canImport && (
+                  <button
+                    type="button"
+                    onClick={() => setBatchModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                  >
+                    <ArrowDownCircle className="h-4 w-4" />
+                    Nhập lô mới
+                  </button>
+                )}
+                {canExport && (
+                  <button
+                    type="button"
+                    onClick={() => setConsumeModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-amber-700"
+                  >
+                    <ArrowUpCircle className="h-4 w-4" />
+                    Xuất kho FEFO
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -659,18 +675,20 @@ function ClinicInventoryView() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAuditBatchTarget(b);
-                            setAuditActualQty(b.quantityOnHand);
-                            setAuditReason("");
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <ClipboardCheck className="h-3.5 w-3.5" />
-                          Kiểm kê
-                        </button>
+                        {canAdjust && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuditBatchTarget(b);
+                              setAuditActualQty(b.quantityOnHand);
+                              setAuditReason("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <ClipboardCheck className="h-3.5 w-3.5" />
+                            Kiểm kê
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

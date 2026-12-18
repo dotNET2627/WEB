@@ -23,7 +23,6 @@ import {
   Settings,
   Key,
   CreditCard,
-  BellRing,
   History,
   UserCheck,
 } from "lucide-react";
@@ -44,52 +43,51 @@ interface NavItem {
 }
 
 const allSections: NavItem[] = [
-  { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard, requiredPermission: "reports.view" },
-  { href: "/appointments", label: "Lịch hẹn", icon: CalendarDays, anyPermission: ["appointments.read", "reception.read"] },
+  { href: "/dental/dashboard", label: "Tổng quan", icon: LayoutDashboard, requiredPermission: "reports.view" },
+  { href: "/dental/appointments", label: "Lịch hẹn", icon: CalendarDays, anyPermission: ["appointments.read", "reception.read"] },
   {
     label: "Quản lý Bệnh nhân",
     icon: Users,
     children: [
-      { href: "/patients", label: "Bệnh nhân", icon: Users, requiredPermission: "patients.read" },
-      { href: "/treatment-plans", label: "Công việc", icon: ClipboardList, requiredPermission: "patients.read" },
-      { href: "/prescriptions", label: "Quản lý thuốc", icon: Pill, requiredPermission: "prescriptions.read" },
-      { href: "/recalls", label: "Nhắc tái khám", icon: BellRing, requiredPermission: "patients.read" },
+      { href: "/dental/patients", label: "Bệnh nhân", icon: Users, requiredPermission: "patients.read" },
+      { href: "/dental/treatment-plans", label: "Công việc", icon: ClipboardList, requiredPermission: "patients.read" },
+      { href: "/dental/prescriptions", label: "Quản lý thuốc", icon: Pill, requiredPermission: "prescriptions.read" },
     ],
   },
   {
     label: "Dịch vụ & Giá",
     icon: Package,
     children: [
-      { href: "/services", label: "Danh mục dịch vụ", icon: Package },
-      { href: "/promotions", label: "Khuyến mãi", icon: Tag },
+      { href: "/dental/services", label: "Danh mục dịch vụ", icon: Package },
+      { href: "/dental/promotions", label: "Khuyến mãi", icon: Tag },
     ],
   },
   {
     label: "Tài chính",
     icon: CreditCard,
     children: [
-      { href: "/invoices", label: "Hóa đơn & Thu ngân", icon: Receipt, requiredPermission: "invoices.read" },
-      { href: "/reports/financial", label: "Báo cáo tài chính", icon: FileChartColumn, requiredPermission: "reports.view" },
-      { href: "/reports/doctor-revenue", label: "Doanh thu y bác sĩ", icon: Stethoscope, requiredPermission: "reports.view" },
+      { href: "/dental/invoices", label: "Hóa đơn & Thu ngân", icon: Receipt, requiredPermission: "invoices.read" },
+      { href: "/dental/reports/financial", label: "Báo cáo tài chính", icon: FileChartColumn, requiredPermission: "reports.view" },
+      { href: "/dental/reports/doctor-revenue", label: "Doanh thu y bác sĩ", icon: Stethoscope, requiredPermission: "reports.view" },
     ],
   },
   {
-    label: "Nhân sự & Chi nhánh",
+    label: "Nhân sự",
     icon: Stethoscope,
     children: [
-      { href: "/doctors", label: "Bác sĩ & Ca trực", icon: Stethoscope, requiredPermission: "doctors.read" },
-      { href: "/clinics", label: "Chi nhánh", icon: Building2, requiredPermission: "clinics.read" },
-      { href: "/clinic-users", label: "Tài khoản nhân sự", icon: UserCheck, requiredPermission: "settings.manage" },
+      { href: "/dental/doctors", label: "Bác sĩ & Ca trực", icon: Stethoscope, requiredPermission: "doctors.read" },
+      { href: "/dental/clinic-users", label: "Tài khoản nhân sự", icon: UserCheck, requiredPermission: "settings.manage" },
     ],
   },
-  { href: "/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
+  { href: "/dental/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
   {
     label: "Hệ thống",
     icon: Settings,
     children: [
-      { href: "/settings", label: "Thiết lập", icon: Settings },
-      { href: "/settings/change-password", label: "Đổi mật khẩu", icon: Key },
-      { href: "/audit-logs", label: "Nhật ký chi nhánh", icon: History, requiredPermission: "audit.read" },
+      { href: "/dental/settings", label: "Thiết lập", icon: Settings },
+      { href: "/dental/settings/change-password", label: "Đổi mật khẩu", icon: Key },
+      { href: "/dental/clinics", label: "Chi nhánh", icon: Building2, requiredPermission: "clinics.read" },
+      { href: "/dental/audit-logs", label: "Nhật ký chi nhánh", icon: History, requiredPermission: "audit.read" },
     ],
   },
 ];
@@ -112,7 +110,10 @@ function filterItems(items: NavItem[], hasPermission: (p: string) => boolean, us
 
 function isActive(pathname: string, href?: string): boolean {
   if (!href) return false;
-  return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+  if (pathname === href) return true;
+  // "Thiết lập" là trang cha của "Đổi mật khẩu" nhưng là 2 mục điều hướng riêng.
+  if (href === "/dental/dashboard" || href === "/dental/settings") return false;
+  return pathname.startsWith(href + "/");
 }
 
 function hasActiveChild(pathname: string, children: NavItem[]): boolean {
@@ -324,7 +325,7 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
-      await logout("/login");
+      await logout("/dental/login");
     } catch {
       setIsLoggingOut(false);
     }
@@ -348,7 +349,7 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
       <aside className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 transition-all duration-300 ease-out bg-white border-r border-slate-200 ${collapsed ? "w-16" : "w-64"}`}>
         {/* Logo - fixed top */}
         <div className="flex-shrink-0 px-4 py-4 border-b border-slate-200 flex items-center justify-between">
-          <Link className="flex min-h-11 items-center px-2 text-lg font-semibold tracking-tight truncate" href="/dashboard">
+          <Link className="flex min-h-11 items-center px-2 text-lg font-semibold tracking-tight truncate" href="/dental/dashboard">
             {collapsed ? <span className="text-brand text-xl">{SITE.name.charAt(0)}</span> : <span className="whitespace-nowrap">{SITE.name}</span>}
           </Link>
           <button

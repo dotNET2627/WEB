@@ -73,7 +73,7 @@ test.beforeEach(async ({ page, context, baseURL }) => {
 });
 
 test("Clinic Staff: sidebar có mục tài khoản, list đúng chi nhánh và self bị khóa thao tác", async ({ page }) => {
-  await page.goto("/clinic-users");
+  await page.goto("/dental/clinic-users");
 
   const nav = page.getByRole("navigation", { name: "Danh mục phòng khám" });
   await expect(nav.getByText("Tài khoản nhân sự", { exact: true }).first()).toBeVisible();
@@ -89,7 +89,7 @@ test("Clinic Staff: sidebar có mục tài khoản, list đúng chi nhánh và s
 });
 
 test("Clinic Staff: tìm kiếm và lọc giữ đúng tham số, không gửi clinicId", async ({ page }) => {
-  await page.goto("/clinic-users");
+  await page.goto("/dental/clinic-users");
   await expect(page.getByRole("row", { name: /Lễ tân Trung tâm/ })).toBeVisible();
 
   await page.getByLabel("Tên hoặc email").fill("letan");
@@ -121,7 +121,7 @@ test("Clinic Staff: xem chi tiết, sửa vai trò và gỡ khỏi chi nhánh g�
     await route.fulfill({ status: 204 });
   });
 
-  await page.goto("/clinic-users");
+  await page.goto("/dental/clinic-users");
   const row = page.getByRole("row", { name: /Lễ tân Trung tâm/ });
 
   await row.getByRole("button", { name: "Xem" }).click();
@@ -163,7 +163,7 @@ test("Clinic Staff: lỗi gỡ clinic cuối hiển thị trong dialog", async (
     });
   });
 
-  await page.goto("/clinic-users");
+  await page.goto("/dental/clinic-users");
   await page.getByRole("row", { name: /Lễ tân Trung tâm/ }).getByRole("button", { name: "Gỡ khỏi chi nhánh" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Lý do thay đổi/).fill("Thử gỡ");
@@ -177,7 +177,7 @@ test("Clinic Staff: lỗi gỡ clinic cuối hiển thị trong dialog", async (
 test("Clinic Staff: thiếu settings.manage bị chặn", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({ json: { ...managerUser, permissions: ["clinics.read"] } }));
-  await page.goto("/clinic-users");
+  await page.goto("/dental/clinic-users");
   await expect(page.getByText("Bạn chưa có quyền quản lý tài khoản nhân sự.")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
 });
@@ -185,7 +185,7 @@ test("Clinic Staff: thiếu settings.manage bị chặn", async ({ page }) => {
 for (const width of [390, 1440] as const) {
   test(`Clinic Staff: axe sạch và không tràn ngang ở ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/clinic-users");
+    await page.goto("/dental/clinic-users");
     await expect(page.getByRole("heading", { name: "Tài khoản nhân sự" })).toBeVisible();
     await expect(page.getByRole("row", { name: /Lễ tân Trung tâm/ })).toBeVisible();
 

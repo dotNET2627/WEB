@@ -63,7 +63,7 @@ function AppointmentHistory({ patientId }: { patientId: string }) {
           <h3 className="text-lg font-semibold">Lịch sử khám và lịch hẹn</h3>
           {result && <span className="text-sm text-[var(--color-text-muted)]">{result.totalCount} lịch hẹn</span>}
         </div>
-        <Link href="/appointments" className="text-sm font-medium text-[var(--color-primary)] hover:underline">
+        <Link href="/dental/appointments" className="text-sm font-medium text-[var(--color-primary)] hover:underline">
           Mở lịch hẹn
         </Link>
       </div>

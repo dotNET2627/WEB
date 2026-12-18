@@ -70,7 +70,7 @@ function ClinicStockDocuments({ clinicId }: { clinicId: string }) {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Chứng từ kho</h1>
-        <Link className={`${button} inline-flex items-center gap-2`} href="/inventory"><ArrowLeft size={16} aria-hidden="true" /> Kho vật tư</Link>
+        <Link className={`${button} inline-flex items-center gap-2`} href="/dental/inventory"><ArrowLeft size={16} aria-hidden="true" /> Kho vật tư</Link>
       </header>
       <nav aria-label="Chứng từ và nhà cung cấp" className="flex flex-wrap gap-2">
         <button type="button" className={tab === "documents" ? primary : button} aria-pressed={tab === "documents"} onClick={() => { setTab("documents"); setDraft(undefined); }}>Chứng từ</button>

@@ -71,16 +71,16 @@ test.describe("Doctor Revenue E2E (Real API + MongoDB)", () => {
       expect(clinicId && clinicId !== EMPTY_GUID).toBeTruthy();
 
       // 2. Login via UI (active clinic now exists in DB)
-      await page.goto("/login");
+      await page.goto("/dental/login");
       await page.getByLabel(/Email/i).fill(ADMIN_EMAIL);
       await page.getByRole("textbox", { name: /Mật khẩu/i }).fill(ADMIN_PASSWORD);
       await page.getByRole("button", { name: /Đăng nhập/i }).click();
-      await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
+      await page.waitForURL((url) => !url.pathname.startsWith("/dental/login"), { timeout: 15_000 });
 
       // 3. Navigate to Doctor Revenue page via sidebar
       await page.getByRole("button", { name: "Tài chính" }).click();
       await page.getByRole("link", { name: /Doanh thu y bác sĩ/i }).first().click();
-      await page.waitForURL((url) => url.pathname.includes("/reports/doctor-revenue"), { timeout: 15_000 });
+      await page.waitForURL((url) => url.pathname.includes("/dental/reports/doctor-revenue"), { timeout: 15_000 });
       await expect(page.getByRole("heading", { name: /Doanh thu y bác sĩ/i })).toBeVisible();
       await expect(page.getByText("Giá trị điều trị")).toBeVisible({ timeout: 15_000 });
 

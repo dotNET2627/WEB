@@ -32,7 +32,7 @@ function CredentialsForm({ admin }: { admin: boolean }) {
         return;
       }
 
-      const fallback = admin ? "/admin/dashboard" : "/dashboard";
+      const fallback = admin ? "/admin/dashboard" : "/dental/dashboard";
       const rawDestination = searchParams.get("returnUrl");
       const destination = new URL(rawDestination?.startsWith("/") ? rawDestination : fallback, window.location.origin);
       const allowed = destination.origin === window.location.origin && (!admin || destination.pathname.startsWith("/admin/"));

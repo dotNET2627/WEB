@@ -176,7 +176,7 @@ export default function PatientPortalLandingPage() {
               {SITE.name}
             </Link>
             <p className="text-sm text-slate-500">© {new Date().getFullYear()} {SITE.name}. Tất cả quyền được bảo lưu.</p>
-            <Link href="/login" className="text-sm font-medium text-brand hover:underline">Đăng nhập nhân viên</Link>
+            <Link href="/dental/login" className="text-sm font-medium text-brand hover:underline">Đăng nhập nhân viên</Link>
           </div>
         </div>
       </footer>

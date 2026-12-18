@@ -82,7 +82,7 @@ function Catalog() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Quản lý thuốc</h1>
         {hasPermission("patients.read") && (
-          <Link className="text-sm font-medium text-teal-800 hover:underline" href="/prescriptions?view=orders">Đơn đã kê</Link>
+          <Link className="text-sm font-medium text-teal-800 hover:underline" href="/dental/prescriptions?view=orders">Đơn đã kê</Link>
         )}
       </header>
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">

@@ -1,64 +1,86 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarDays, PackageSearch, RefreshCw, Stethoscope } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Banknote,
+  CalendarDays,
+  Minus,
+  PackageSearch,
+  RefreshCw,
+  Wallet
+} from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { apiClient } from "@/lib/api-client";
 import { clinicDate, formatDateTime, formatVND } from "@/lib/format";
-import { useAdminPreferences } from "@/lib/admin-preferences";
 import { AdminAlert, AdminPageHeader, AdminPanel } from "@/components/admin/admin-ui";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { StatusTag } from "@/components/ui/status-tag";
+import {
+  adminDashboardService,
+  type AdminOverviewResult
+} from "@/services/admin-dashboard-service";
+import { formatChartNumber, percentChange } from "./dashboard/admin-chart-theme";
+import {
+  AppointmentStatusDonut,
+  AppointmentsLineChart,
+  BranchRevenueColumnChart,
+  CollectedAreaChart
+} from "./dashboard/AdminDashboardCharts";
+import { AdminBranchMatrix } from "./dashboard/AdminBranchMatrix";
 
-interface BranchOverview {
-  clinicId: string;
-  clinicName: string;
-  isActive: boolean;
-  appointments: Record<string, number>;
-  totalCollected: number;
-  completedVisits: number;
-  cancelledAppointments: number;
-  inProgress: number;
-  lowStockItems: number;
-  expiringBatches: number;
-  outstandingAmount: number;
+type RangePreset = "today" | "7d" | "30d" | "month" | "custom";
+
+const PRESETS: ReadonlyArray<{ id: RangePreset; label: string }> = [
+  { id: "today", label: "Hôm nay" },
+  { id: "7d", label: "7 ngày" },
+  { id: "30d", label: "30 ngày" },
+  { id: "month", label: "Tháng này" },
+  { id: "custom", label: "Tùy chọn" }
+];
+
+function shiftDate(dateKey: string, deltaDays: number): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + deltaDays)).toISOString().slice(0, 10);
 }
 
-interface Overview {
-  date: string;
-  updatedAt: string;
-  branches: BranchOverview[];
+function presetRange(preset: Exclude<RangePreset, "custom">, today: string) {
+  switch (preset) {
+    case "today":
+      return { from: today, to: today };
+    case "7d":
+      return { from: shiftDate(today, -6), to: today };
+    case "30d":
+      return { from: shiftDate(today, -29), to: today };
+    case "month":
+      return { from: `${today.slice(0, 8)}01`, to: today };
+  }
 }
 
-const statusLabels: Record<string, string> = {
-  Pending: "Chờ xác nhận",
-  Confirmed: "Đã xác nhận",
-  CheckedIn: "Đã đến",
-  InProgress: "Đang khám",
-  Completed: "Hoàn thành",
-  Cancelled: "Đã hủy",
-  NoShow: "Vắng mặt"
-};
+function daysInclusive(from: string, to: string): number {
+  const [fromYear, fromMonth, fromDay] = from.split("-").map(Number);
+  const [toYear, toMonth, toDay] = to.split("-").map(Number);
+  return Math.round(
+    (Date.UTC(toYear, toMonth - 1, toDay) - Date.UTC(fromYear, fromMonth - 1, fromDay)) / 86_400_000
+  ) + 1;
+}
 
-const statusColors: Record<string, string> = {
-  Pending: "bg-[var(--status-warning-fg)]",
-  Confirmed: "bg-[var(--status-info-fg)]",
-  CheckedIn: "bg-[var(--status-neutral-fg)]",
-  InProgress: "bg-[var(--color-primary)]",
-  Completed: "bg-[var(--status-success-fg)]",
-  Cancelled: "bg-[var(--status-danger-fg)]",
-  NoShow: "bg-[var(--status-neutral-fg)]"
-};
-
-const formatNumber = new Intl.NumberFormat("vi-VN");
-const appointmentCount = (branch: BranchOverview) =>
-  Object.values(branch.appointments).reduce((sum, count) => sum + count, 0);
+function validateCustomRange(from: string, to: string): string {
+  if (!from || !to) return "Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc.";
+  if (from > to) return "Ngày bắt đầu không được sau ngày kết thúc.";
+  if (daysInclusive(from, to) > 90) return "Khoảng thời gian tối đa 90 ngày.";
+  return "";
+}
 
 export function AdminDashboardView() {
   const { isLoading: authLoading, hasPermission } = useAuth();
 
   if (authLoading) {
-    return <div className="h-40 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse" aria-label="Đang tải báo cáo" />;
+    return (
+      <div
+        role="status"
+        aria-label="Đang tải báo cáo"
+        className="h-40 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse"
+      />
+    );
   }
   if (!hasPermission("reports.view")) {
     return <AdminAlert tone="danger">Bạn chưa có quyền xem báo cáo vận hành.</AdminAlert>;
@@ -67,31 +89,70 @@ export function AdminDashboardView() {
 }
 
 function AdminDashboardData() {
-  const preferences = useAdminPreferences();
-  const [date, setDate] = useState(clinicDate);
+  const [today] = useState(() => clinicDate());
+  const [preset, setPreset] = useState<RangePreset>("7d");
+  const [from, setFrom] = useState(() => shiftDate(today, -6));
+  const [to, setTo] = useState(today);
   const [clinic, setClinic] = useState("");
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<Overview>();
+  const [result, setResult] = useState<AdminOverviewResult>();
+  const [clinicOptions, setClinicOptions] = useState<Array<{ clinicId: string; clinicName: string }>>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const lastKeyRef = useRef("");
+  const requestIdRef = useRef(0);
+  const fromId = useId();
+  const toId = useId();
+  const clinicId = useId();
+  const rangeErrorId = useId();
+
+  const rangeError = preset === "custom" ? validateCustomRange(from, to) : "";
 
   useEffect(() => {
+    if (rangeError) {
+      requestIdRef.current += 1;
+      setRefreshing(false);
+      setLoading(false);
+      return;
+    }
+
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     const controller = new AbortController();
+    const key = `${from}|${to}|${clinic}`;
+    if (lastKeyRef.current !== key) {
+      lastKeyRef.current = key;
+      setResult(undefined);
+      setLoading(true);
+    }
+    setError("");
     setRefreshing(true);
-    apiClient.get<Overview>(`/api/v1/admin/dashboard/summary?${new URLSearchParams({ date })}`, { signal: controller.signal })
+
+    adminDashboardService
+      .getOverview({ from, to, clinicId: clinic || undefined }, controller.signal)
       .then((data) => {
-        if (controller.signal.aborted) return;
+        if (requestIdRef.current !== requestId || controller.signal.aborted) return;
         setResult(data);
         setError("");
+        if (!clinic) {
+          setClinicOptions(
+            data.branches.map((branch) => ({ clinicId: branch.clinicId, clinicName: branch.clinicName }))
+          );
+        }
       })
-      .catch((cause: Error) => {
-        if (!controller.signal.aborted) setError(cause.message);
+      .catch((cause: unknown) => {
+        if (requestIdRef.current !== requestId || controller.signal.aborted) return;
+        setError(cause instanceof Error && cause.message ? cause.message : "Không thể tải tổng quan.");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setRefreshing(false);
+        if (requestIdRef.current !== requestId || controller.signal.aborted) return;
+        setLoading(false);
+        setRefreshing(false);
       });
+
     return () => controller.abort();
-  }, [date, revision]);
+  }, [from, to, clinic, revision, rangeError]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -100,88 +161,32 @@ function AdminDashboardData() {
     return () => clearInterval(timer);
   }, []);
 
-  const current = result?.date === date ? result : undefined;
-  const branches = useMemo(
-    () => current?.branches.filter((branch) => !clinic || branch.clinicId === clinic) ?? [],
-    [current, clinic]
-  );
-  const sum = (pick: (branch: BranchOverview) => number) =>
-    branches.reduce((total, branch) => total + pick(branch), 0);
-  const totalAppointments = sum(appointmentCount);
-  const statusCounts = Object.keys(statusLabels).map((key) => ({
-    key,
-    label: statusLabels[key],
-    count: sum((branch) => branch.appointments[key] ?? 0)
-  }));
-  const maxStatus = Math.max(1, ...statusCounts.map((item) => item.count));
+  function selectPreset(next: RangePreset) {
+    setPreset(next);
+    if (next === "custom") return;
+    const range = presetRange(next, today);
+    setFrom(range.from);
+    setTo(range.to);
+  }
 
-  const columns: Column<BranchOverview>[] = [
-    {
-      key: "clinic",
-      header: "Chi nhánh",
-      render: (branch) => (
-        <div className="space-y-1">
-          <p className="font-medium text-[var(--color-text)]">{branch.clinicName}</p>
-          {!branch.isActive && <StatusTag variant="neutral">Ngừng hoạt động</StatusTag>}
-        </div>
-      )
-    },
-    {
-      key: "completed",
-      header: "Hoàn thành",
-      align: "right",
-      render: (branch) => formatNumber.format(branch.completedVisits)
-    },
-    {
-      key: "cancelRate",
-      header: "Tỷ lệ hủy",
-      align: "right",
-      render: (branch) => {
-        const count = appointmentCount(branch);
-        return count
-          ? `${formatNumber.format(Math.round(branch.cancelledAppointments * 1000 / count) / 10)}%`
-          : "—";
-      }
-    },
-    {
-      key: "collected",
-      header: "Thực thu",
-      align: "right",
-      render: (branch) => formatVND(branch.totalCollected)
-    },
-    {
-      key: "outstanding",
-      header: "Công nợ",
-      align: "right",
-      render: (branch) => formatVND(branch.outstandingAmount)
-    },
-    {
-      key: "lowStock",
-      header: "Tồn thấp",
-      align: "right",
-      render: (branch) => formatNumber.format(branch.lowStockItems)
-    },
-    {
-      key: "expiring",
-      header: "Lô hết hạn",
-      align: "right",
-      render: (branch) => formatNumber.format(branch.expiringBatches)
-    }
-  ];
+  function refresh() {
+    setError("");
+    if (!result) setLoading(true);
+    setRevision((value) => value + 1);
+  }
+
+  const totals = result?.totals;
+  const branches = result?.branches ?? [];
+  const trend = result?.trend ?? [];
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
         eyebrow="Giám sát toàn chuỗi"
         title="Tổng quan toàn chuỗi"
-        description="Sức khỏe vận hành của tất cả chi nhánh trong ngày. Số liệu lấy trực tiếp từ hệ thống, không có ước lượng."
+        description="Sức khỏe vận hành của tất cả chi nhánh theo kỳ đã chọn, so sánh với kỳ liền kề trước đó. Số liệu lấy trực tiếp từ hệ thống, không có ước lượng."
         actions={
-          <button
-            type="button"
-            className="ui-button"
-            disabled={refreshing}
-            onClick={() => setRevision((value) => value + 1)}
-          >
+          <button type="button" className="ui-button" disabled={refreshing || loading} onClick={refresh}>
             <RefreshCw size={16} className={refreshing ? "motion-safe:animate-spin" : ""} aria-hidden="true" />
             {refreshing ? "Đang tải…" : "Làm mới"}
           </button>
@@ -189,112 +194,268 @@ function AdminDashboardData() {
       />
 
       <AdminPanel padding="compact">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap gap-3">
-            <label className="flex flex-col gap-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
-              Ngày báo cáo
-              <input
-                type="date"
-                required
-                className="ui-field min-w-44"
-                value={date}
-                onChange={(event) => {
-                  if (!event.target.value) return;
-                  setError("");
-                  setDate(event.target.value);
-                }}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
-              Chi nhánh
-              <select className="ui-field min-w-52" value={clinic} onChange={(event) => setClinic(event.target.value)}>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div role="group" aria-label="Kỳ báo cáo" className="flex flex-wrap gap-2">
+              {PRESETS.map((item) => {
+                const active = preset === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    className={active ? "ui-button-primary px-3" : "ui-button px-3"}
+                    onClick={() => selectPreset(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {preset === "custom" && (
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor={fromId}
+                    className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"
+                  >
+                    Từ ngày
+                  </label>
+                  <input
+                    id={fromId}
+                    type="date"
+                    className="ui-field w-44"
+                    value={from}
+                    aria-invalid={Boolean(rangeError)}
+                    aria-describedby={rangeError ? rangeErrorId : undefined}
+                    onChange={(event) => setFrom(event.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor={toId}
+                    className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"
+                  >
+                    Đến ngày
+                  </label>
+                  <input
+                    id={toId}
+                    type="date"
+                    className="ui-field w-44"
+                    value={to}
+                    aria-invalid={Boolean(rangeError)}
+                    aria-describedby={rangeError ? rangeErrorId : undefined}
+                    onChange={(event) => setTo(event.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor={clinicId}
+                className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"
+              >
+                Chi nhánh
+              </label>
+              <select
+                id={clinicId}
+                className="ui-field min-w-52"
+                value={clinic}
+                onChange={(event) => setClinic(event.target.value)}
+              >
                 <option value="">Tất cả chi nhánh</option>
-                {result?.branches.map((branch) => (
-                  <option key={branch.clinicId} value={branch.clinicId}>{branch.clinicName}</option>
+                {clinicOptions.map((branch) => (
+                  <option key={branch.clinicId} value={branch.clinicId}>
+                    {branch.clinicName}
+                  </option>
                 ))}
               </select>
-            </label>
+            </div>
+
+            <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] sm:ml-auto sm:self-end sm:pb-2">
+              {result ? `Cập nhật ${formatDateTime(result.updatedAt)}` : "Chưa có dữ liệu"}
+            </p>
           </div>
-          <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
-            {current ? `Cập nhật ${formatDateTime(current.updatedAt)}` : "Chưa có dữ liệu"}
-          </p>
+
+          {rangeError && (
+            <p id={rangeErrorId} role="alert" className="text-[length:var(--text-sm)] font-medium text-[var(--color-danger)]">
+              {rangeError}
+            </p>
+          )}
         </div>
       </AdminPanel>
 
-      {error && <AdminAlert tone="danger" action={<button type="button" className="ui-button" onClick={() => setRevision((value) => value + 1)}>Thử lại</button>}>{error}</AdminAlert>}
-
-      {!current && !error && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="h-32 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse" />
-            ))}
-          </div>
-          <div className="h-44 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse" />
-          <div className="h-64 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse" />
-        </>
+      {error && !rangeError && (
+        <AdminAlert
+          tone="danger"
+          action={
+            <button type="button" className="ui-button" onClick={refresh}>
+              Thử lại
+            </button>
+          }
+        >
+          {error}
+        </AdminAlert>
       )}
 
-      {current && branches.length === 0 && (
-        <AdminPanel title="Chưa có chi nhánh trong báo cáo" description="Không có chi nhánh phù hợp ngày hoặc bộ lọc hiện tại.">
-          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">Chọn ngày khác hoặc bỏ lọc chi nhánh để xem số liệu vận hành.</p>
+      {loading && !error && !rangeError && <DashboardSkeleton />}
+
+      {!loading && result && branches.length === 0 && (
+        <AdminPanel
+          title="Chưa có dữ liệu chi nhánh trong kỳ"
+          description="Không có chi nhánh hoặc số liệu phù hợp với bộ lọc hiện tại."
+        >
+          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
+            Chọn kỳ khác hoặc bỏ lọc chi nhánh để xem số liệu vận hành.
+          </p>
         </AdminPanel>
       )}
 
-      {current && branches.length > 0 && (
+      {result && totals && branches.length > 0 && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi icon={CalendarDays} label="Lịch hẹn" value={formatNumber.format(totalAppointments)} note="Tổng lịch hẹn trong ngày" />
-            <Kpi icon={Banknote} label="Thực thu trong ngày" value={formatVND(sum((branch) => branch.totalCollected))} note="Đã thu theo hóa đơn" />
-            <Kpi icon={Stethoscope} label="Đang khám" value={formatNumber.format(sum((branch) => branch.inProgress))} note="Ca đang diễn ra" />
-            <Kpi icon={PackageSearch} label="Cảnh báo kho" value={formatNumber.format(sum((branch) => branch.lowStockItems + branch.expiringBatches))} note="Tồn thấp + lô sắp hết hạn" />
+            <KpiCard
+              icon={CalendarDays}
+              label="Tổng lịch hẹn"
+              value={formatChartNumber(totals.totalAppointments)}
+              note={`Hoàn thành ${formatChartNumber(totals.completedVisits)} · Hủy ${formatChartNumber(totals.cancelledAppointments)} · Vắng ${formatChartNumber(totals.noShowAppointments)}`}
+              delta={{ current: totals.totalAppointments, previous: result.previousTotals.totalAppointments }}
+            />
+            <KpiCard
+              icon={Banknote}
+              label="Thực thu"
+              value={formatVND(totals.totalCollected)}
+              note="Đã thu trong kỳ"
+              delta={{ current: totals.totalCollected, previous: result.previousTotals.totalCollected }}
+            />
+            <KpiCard
+              icon={Wallet}
+              label="Công nợ hiện tại"
+              value={formatVND(totals.outstandingAmount)}
+              note="Tại thời điểm hiện tại"
+            />
+            <KpiCard
+              icon={PackageSearch}
+              label="Cảnh báo kho hiện tại"
+              value={formatChartNumber(totals.lowStockItems + totals.expiringBatches)}
+              note={`Tồn thấp ${formatChartNumber(totals.lowStockItems)} · Lô cận hạn ${formatChartNumber(totals.expiringBatches)}`}
+            />
           </div>
 
-          <AdminPanel title="Trạng thái lịch hẹn" description="Phân bố theo trạng thái trên các chi nhánh đang chọn.">
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {statusCounts.map((item) => (
-                <li key={item.key} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-3 text-[length:var(--text-sm)]">
-                    <span className="text-[var(--color-text-muted)]">{item.label}</span>
-                    <span className="font-semibold tabular-nums text-[var(--color-text)]">{formatNumber.format(item.count)}</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-surface-muted)]" aria-hidden="true">
-                    <div className={`h-full ${statusColors[item.key] ?? "bg-[var(--color-primary)]"}`} style={{ width: `${Math.round(item.count * 100 / maxStatus)}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </AdminPanel>
+          <div className="grid gap-4 xl:grid-cols-12">
+            <div className="min-w-0 xl:col-span-4 xl:[&>section]:h-full">
+              <AppointmentStatusDonut branches={branches} />
+            </div>
+            <div className="min-w-0 xl:col-span-8 xl:[&>section]:h-full">
+              <CollectedAreaChart trend={trend} />
+            </div>
+          </div>
 
-          <AdminPanel title="Chỉ số theo chi nhánh" description="So sánh vận hành giữa các chi nhánh trong ngày.">
-            <DataTable<BranchOverview>
-              columns={columns}
-              data={branches}
-              keyExtractor={(branch) => branch.clinicId}
-              totalCount={branches.length}
-              page={1}
-              pageSize={Math.max(1, branches.length)}
-              minWidth="50rem"
-              density={preferences.density}
-              emptyTitle="Chưa có chi nhánh trong báo cáo"
-              emptyDescription="Chọn ngày khác hoặc kiểm tra dữ liệu chi nhánh."
-            />
-          </AdminPanel>
+          <div className="grid gap-4 xl:grid-cols-12">
+            <div className="min-w-0 xl:col-span-6 xl:[&>section]:h-full">
+              <AppointmentsLineChart trend={trend} />
+            </div>
+            <div className="min-w-0 xl:col-span-6 xl:[&>section]:h-full">
+              <BranchRevenueColumnChart branches={branches} />
+            </div>
+          </div>
+
+          <AdminBranchMatrix branches={branches} totals={totals} />
         </>
       )}
     </div>
   );
 }
 
-function Kpi({ icon: Icon, label, value, note }: { icon: typeof CalendarDays; label: string; value: string; note: string }) {
+function DashboardSkeleton() {
   return (
-    <div className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+    <div role="status" aria-live="polite" className="space-y-6">
+      <span className="sr-only">Đang tải tổng quan…</span>
+      <div aria-hidden="true" className="space-y-6">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-32 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="grid gap-4 xl:grid-cols-12">
+          <div className="h-80 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse xl:col-span-4" />
+          <div className="h-80 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse xl:col-span-8" />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-12">
+          <div className="h-80 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse xl:col-span-6" />
+          <div className="h-80 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse xl:col-span-6" />
+        </div>
+        <div className="h-72 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] motion-safe:animate-pulse" />
+      </div>
+    </div>
+  );
+}
+
+type KpiDelta = { current: number; previous: number };
+
+function KpiDeltaLine({ current, previous }: KpiDelta) {
+  const change = percentChange(current, previous);
+
+  if (change === null) {
+    return (
+      <p className="mt-2 flex flex-wrap items-center gap-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
+        <span className="font-semibold tabular-nums">—</span>
+        <span>so với kỳ trước</span>
+      </p>
+    );
+  }
+
+  const Icon = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus;
+  const tone =
+    change > 0
+      ? "text-[var(--status-success-fg)]"
+      : change < 0
+        ? "text-[var(--status-danger-fg)]"
+        : "text-[var(--color-text-muted)]";
+  const magnitude = change.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  const text = `${change > 0 ? "+" : ""}${magnitude}%`;
+
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
+      <span className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${tone}`}>
+        <Icon size={14} aria-hidden="true" />
+        {text}
+      </span>
+      <span>so với kỳ trước</span>
+    </p>
+  );
+}
+
+function KpiCard({
+  icon: Icon,
+  label,
+  value,
+  note,
+  delta
+}: {
+  icon: typeof CalendarDays;
+  label: string;
+  value: string;
+  note: string;
+  delta?: KpiDelta;
+}) {
+  return (
+    <section
+      aria-label={label}
+      className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+    >
       <div className="flex items-center justify-between gap-3">
         <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{label}</p>
-        <Icon size={18} className="text-[var(--color-primary)]" aria-hidden="true" />
+        <Icon size={18} className="shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
       </div>
       <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--color-text)]">{value}</p>
       <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{note}</p>
-    </div>
+      {delta && <KpiDeltaLine current={delta.current} previous={delta.previous} />}
+    </section>
   );
 }

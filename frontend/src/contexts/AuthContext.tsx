@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ? "/admin/login"
         : isCurrentPortal
         ? "/portal/login"
-        : "/login";
+        : "/dental/login";
       const target = redirectPath || defaultRedirect;
       if (typeof window !== "undefined") {
         window.location.href = target;
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ? "/admin/login"
         : isCurrentPortal
         ? "/portal/login"
-        : "/login";
+        : "/dental/login";
       if (typeof window !== "undefined") {
         window.location.href = target;
       } else {
@@ -213,12 +213,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionCookies(profile);
 
     // Redirect to clinic dashboard
-    window.location.href = "/dashboard";
+    window.location.href = "/dental/dashboard";
   }, [scheduleSilentRefresh]);
 
   const hasPermission = useCallback(
     (permission: string): boolean => {
       if (!user) return false;
+      if (user.roles?.some((role) => role.toLowerCase() === "superadmin")) return true;
       const normalized = permission.trim().toLowerCase();
       return user.permissions.some(p => p.toLowerCase() === normalized);
     },

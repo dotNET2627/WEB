@@ -148,10 +148,10 @@ if [ "$API_READY" -ne 1 ]; then
   exit 1
 fi
 
-echo "==> Verifying Next.js Frontend (http://127.0.0.1:${STAGING_HTTP_PORT}/login)..."
+echo "==> Verifying Next.js Frontend (http://127.0.0.1:${STAGING_HTTP_PORT}/dental/login)..."
 FE_READY=0
 for i in $(seq 1 20); do
-  HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${STAGING_HTTP_PORT}/login" || echo "000")
+  HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${STAGING_HTTP_PORT}/dental/login" || echo "000")
   if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "307" ] || [ "$HTTP_CODE" = "308" ]; then
     FE_READY=1
     echo "    Frontend check passed (HTTP ${HTTP_CODE})!"

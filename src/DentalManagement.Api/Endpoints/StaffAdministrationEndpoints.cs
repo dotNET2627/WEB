@@ -98,7 +98,7 @@ public static class StaffAdministrationEndpoints
         {
             "staff.not_found" or "role.not_found" => 404,
             "staff.protected" or "role.protected" => 403,
-            "staff.duplicate" or "role.duplicate" => 409,
+            "staff.duplicate" or "role.duplicate" or "role.in_use" => 409,
             _ => 400
         };
         return Results.Problem(statusCode: status, title: error.Code, detail: error.Message);

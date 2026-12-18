@@ -124,25 +124,32 @@ public sealed partial class StaffAdministration(
         return Result<Guid>.Success(role.Id);
     }
 
-    public Task<Result> UpdateRoleAsync(Guid id, UpdateStaffRole request, string? ip, CancellationToken ct)
+    public async Task<Result> UpdateRoleAsync(Guid id, UpdateStaffRole request, string? ip, CancellationToken ct)
     {
-        var name = request.Name?.Trim().ToLowerInvariant() ?? "";
+        var existing = await roles.GetByIdAsync(id, ct);
+        if (existing is null) return Result.Failure("role.not_found", "Không tìm thấy vai trò.");
+        if (existing.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
+            return Result.Failure("role.protected", "Vai trò SuperAdmin được bảo vệ.");
+
+        var rawName = request.Name?.Trim() ?? "";
+        var name = rawName.ToLowerInvariant();
         if (!RoleNamePattern().IsMatch(name) || name is "superadmin" or "patient" ||
             request.Description?.Length > 200 || !ValidPermissions(request.Permissions) || !ValidReason(request.Reason))
-            return Task.FromResult(Result.Failure("role.invalid", "Kiểm tra mã vai trò, mô tả, quyền và lý do thay đổi."));
+            return Result.Failure("role.invalid", "Kiểm tra mã vai trò, mô tả, quyền và lý do thay đổi.");
 
-        return transactions.ExecuteAsync(async token =>
+        return await transactions.ExecuteAsync(async token =>
         {
             var role = await roles.GetByIdAsync(id, token);
             if (role is null) return Result.Failure("role.not_found", "Không tìm thấy vai trò.");
-            if (role.IsSystem || role.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
-                return Result.Failure("role.protected", "Vai trò hệ thống được bảo vệ.");
-            if (!role.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
-                (await roles.GetAllAsync(token)).Any(other => other.Id != id && other.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            if (role.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
+                return Result.Failure("role.protected", "Vai trò SuperAdmin được bảo vệ.");
+            var targetName = role.IsSystem && role.Name.Equals(rawName, StringComparison.OrdinalIgnoreCase) ? role.Name : name;
+            if (!role.Name.Equals(targetName, StringComparison.OrdinalIgnoreCase) &&
+                (await roles.GetAllAsync(token)).Any(other => other.Id != id && other.Name.Equals(targetName, StringComparison.OrdinalIgnoreCase)))
                 return Result.Failure("role.duplicate", "Mã vai trò đã được sử dụng.");
 
             var before = SnapshotRole(role);
-            role.UpdateDetails(name, request.Description);
+            role.UpdateDetails(targetName, request.Description);
             role.SetPermissions(request.Permissions!);
             var after = SnapshotRole(role);
             if (before == after) return Result.Success();
@@ -168,8 +175,8 @@ public sealed partial class StaffAdministration(
         {
             var role = await roles.GetByIdAsync(id, token);
             if (role is null) return Result.Failure("role.not_found", "Không tìm thấy vai trò.");
-            if (role.IsSystem || role.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
-                return Result.Failure("role.protected", "Vai trò hệ thống được bảo vệ.");
+            if (role.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
+                return Result.Failure("role.protected", "Vai trò SuperAdmin được bảo vệ.");
             if (await users.AnyWithRoleAsync(id, token))
                 return Result.Failure("role.in_use", "Vai trò đang được gán cho nhân sự, hãy thu hồi trước khi xóa.");
 

@@ -81,9 +81,9 @@ test("Bác sĩ vào /dashboard được chuyển tới lịch hẹn, không th�
     if (request.url().includes("/api/v1/reception/today")) receptionCalls.push(request.url());
   });
 
-  await page.goto("/dashboard");
+  await page.goto("/dental/dashboard");
 
-  await expect(page).toHaveURL(/\/appointments$/);
+  await expect(page).toHaveURL(/\/dental\/appointments$/);
   const nav = page.getByRole("navigation", { name: "Danh mục phòng khám" });
   await expect(nav.getByRole("link", { name: "Lịch hẹn" })).toBeVisible();
   await expect(nav.getByText("Tổng quan", { exact: true })).toHaveCount(0);
@@ -102,7 +102,7 @@ test("Bác sĩ mở trực tiếp báo cáo tài chính thấy thông báo thi�
     if (request.url().includes("/api/v1/reports/financial")) reportCalls.push(request.url());
   });
 
-  await page.goto("/reports/financial");
+  await page.goto("/dental/reports/financial");
 
   await expect(page.getByText("Bạn chưa có quyền xem báo cáo tài chính")).toBeVisible();
   expect(reportCalls).toEqual([]);
@@ -111,7 +111,7 @@ test("Bác sĩ mở trực tiếp báo cáo tài chính thấy thông báo thi�
 test("Lễ tân thấy tab tiếp đón và hóa đơn, không thấy báo cáo tài chính", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: receptionistUser }));
 
-  await page.goto("/appointments");
+  await page.goto("/dental/appointments");
 
   const workspaceNav = page.getByRole("navigation", { name: "Lịch hẹn và tiếp đón" });
   await expect(workspaceNav.getByRole("link", { name: /Tiếp đón/ })).toBeVisible();
@@ -127,7 +127,7 @@ test("Sidebar cập nhật quyền sau khi token được làm mới", async ({ 
   let current = receptionistUser;
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: current }));
 
-  await page.goto("/appointments");
+  await page.goto("/dental/appointments");
   const nav = page.getByRole("navigation", { name: "Danh mục phòng khám" });
   await expect(nav.getByText("Lịch hẹn", { exact: true }).first()).toBeVisible();
   await expect(nav.getByText("Tổng quan", { exact: true })).toHaveCount(0);
@@ -144,7 +144,7 @@ test("Sidebar cập nhật quyền sau khi token được làm mới", async ({ 
 test("Trang chặn quyền không vi phạm axe ở 390px và 1440px", async ({ page }) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/reports/financial");
+    await page.goto("/dental/reports/financial");
     await expect(page.getByText("Bạn chưa có quyền xem báo cáo tài chính")).toBeVisible();
     const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(scan.violations, `reports/financial @ ${width}`).toEqual([]);

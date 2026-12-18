@@ -542,7 +542,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                               {formatDateTime(tx.paidAt)}
                             </td>
                             <td className="px-4 py-3 font-semibold text-blue-600">
-                              <Link href={`/invoices/${tx.invoiceId}`} className="hover:underline">
+                              <Link href={`/dental/invoices/${tx.invoiceId}`} className="hover:underline">
                                 {tx.invoiceNumber}
                               </Link>
                             </td>
@@ -625,7 +625,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       {data.invoices.map((inv) => (
                           <tr key={inv.invoiceId} className="hover:bg-gray-50">
                             <td className="px-4 py-3 font-semibold text-blue-600">
-                              <Link href={`/invoices/${inv.invoiceId}`} className="hover:underline">
+                              <Link href={`/dental/invoices/${inv.invoiceId}`} className="hover:underline">
                                 {inv.invoiceNumber}
                               </Link>
                             </td>
@@ -658,7 +658,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                             </td>
                             <td className="px-4 py-3 text-right">
                               <Link
-                                href={`/invoices/${inv.invoiceId}`}
+                                href={`/dental/invoices/${inv.invoiceId}`}
                                 className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-100"
                               >
                                 Xem
@@ -732,7 +732,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                             </td>
                             <td className="px-4 py-3 text-right">
                               <Link
-                                href={`/invoices?patientId=${d.patientId}`}
+                                href={`/dental/invoices?patientId=${d.patientId}`}
                                 className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100"
                               >
                                 Xem hóa đơn nợ →

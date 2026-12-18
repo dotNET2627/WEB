@@ -126,7 +126,7 @@ export default function AdminSettingsPage() {
               <div><p className="text-[var(--color-text-muted)]">Trạng thái phiên</p><StatusTag variant="success">Đang hoạt động</StatusTag></div>
             </div>
             <div className="mt-4 space-y-2">
-              <Link href="/settings/change-password" className="ui-button w-full">
+              <Link href="/dental/settings/change-password" className="ui-button w-full">
                 <KeyRound size={16} aria-hidden="true" /> Đổi mật khẩu
               </Link>
               <button type="button" className="ui-button w-full" disabled={busy} onClick={async () => {

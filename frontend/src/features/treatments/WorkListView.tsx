@@ -93,7 +93,7 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
 
   const columns: Column<TreatmentWorkRow>[] = [
     { key: "patientName", header: "Bệnh nhân", width: "19%", render: row => (
-      <Link href={`/patients/${row.patientId}?tab=treatment-progress`} title="Mở quá trình điều trị"
+      <Link href={`/dental/patients/${row.patientId}?tab=treatment-progress`} title="Mở quá trình điều trị"
         className="block py-3 font-semibold text-teal-800 hover:underline">
         {row.patientName}
         {row.patientCode && <span className="mt-1 block text-xs font-normal text-slate-500">{row.patientCode}</span>}

@@ -13,6 +13,7 @@ import clsx from "clsx";
 export interface DoctorDetailDrawerProps {
   doctor: Doctor | null;
   isOpen: boolean;
+  canEdit?: boolean;
   onClose: () => void;
   onDoctorUpdated: (updated: Doctor) => void;
 }
@@ -40,6 +41,7 @@ const SPECIALTIES = [
 export function DoctorDetailDrawer({
   doctor,
   isOpen,
+  canEdit = false,
   onClose,
   onDoctorUpdated
 }: DoctorDetailDrawerProps) {
@@ -292,6 +294,7 @@ export function DoctorDetailDrawer({
                   id="doc-cchn"
                   type="text"
                   value={medicalLicenseNumber}
+                  disabled={!canEdit}
                   onChange={(e) => setMedicalLicenseNumber(e.target.value)}
                   className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
@@ -306,6 +309,7 @@ export function DoctorDetailDrawer({
                 <select
                   id="doc-specialty"
                   value={specialty}
+                  disabled={!canEdit}
                   onChange={(e) => setSpecialty(e.target.value)}
                   className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)] cursor-pointer"
                 >
@@ -330,6 +334,7 @@ export function DoctorDetailDrawer({
                   min="0"
                   max="60"
                   value={yearsOfExperience}
+                  disabled={!canEdit}
                   onChange={(e) => setYearsOfExperience(Number(e.target.value))}
                   className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
@@ -344,6 +349,7 @@ export function DoctorDetailDrawer({
                   id="doc-bio"
                   rows={4}
                   value={biography}
+                  disabled={!canEdit}
                   onChange={(e) => setBiography(e.target.value)}
                   className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
@@ -357,13 +363,15 @@ export function DoctorDetailDrawer({
                 >
                   Đóng
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSavingProfile}
-                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
-                >
-                  {isSavingProfile ? "Đang lưu..." : "Lưu thông tin chuyên môn"}
-                </button>
+                {canEdit && (
+                  <button
+                    type="submit"
+                    disabled={isSavingProfile}
+                    className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSavingProfile ? "Đang lưu..." : "Lưu thông tin chuyên môn"}
+                  </button>
+                )}
               </div>
             </form>
           )}
@@ -372,6 +380,7 @@ export function DoctorDetailDrawer({
           {activeTab === "schedules" && (
             <div className="space-y-6">
               {/* Form thêm ca trực nhanh */}
+              {canEdit && (
               <form
                 onSubmit={handleAddSchedule}
                 className="p-4 border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-bg)] space-y-4"
@@ -447,6 +456,7 @@ export function DoctorDetailDrawer({
                   </button>
                 </div>
               </form>
+              )}
 
               {/* Ma trận 7 ngày */}
               <div className="space-y-3">
@@ -489,14 +499,16 @@ export function DoctorDetailDrawer({
                                   <span>
                                     {sch.startTime} – {sch.endTime}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setScheduleToDelete(sch)}
-                                    aria-label={`Hủy ca ${day.label} ${sch.startTime}-${sch.endTime}`}
-                                    className="p-0.5 text-[var(--status-info-fg)] hover:text-red-700 transition cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
+                                  {canEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setScheduleToDelete(sch)}
+                                      aria-label={`Hủy ca ${day.label} ${sch.startTime}-${sch.endTime}`}
+                                      className="p-0.5 text-[var(--status-info-fg)] hover:text-red-700 transition cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  )}
                                 </div>
                               ))
                             )}

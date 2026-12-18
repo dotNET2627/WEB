@@ -9,8 +9,10 @@ import { PORTAL_COOKIE, portalAuthPath } from "@/lib/portal-auth";
 // Các đường dẫn khớp chính xác
 const EXACT_KNOWN_ROUTES = new Set([
   "/",
-  "/login",
-  "/forgot-password",
+  "/dental",
+  "/dental/login",
+  "/dental/forgot-password",
+  "/dental/dashboard",
   "/portal",
   "/portal/login",
   "/portal/register",
@@ -23,7 +25,6 @@ const EXACT_KNOWN_ROUTES = new Set([
   "/admin",
   "/admin/login",
   "/admin/dashboard",
-  "/dashboard",
 ]);
 
 // Các tiền tố đường dẫn hợp lệ của từng phân hệ
@@ -40,25 +41,50 @@ const KNOWN_ROUTE_PREFIXES = [
   "/portal/dashboard",
 
   // 3. Phân hệ Nghiệp vụ Phòng khám (Clinic Staff Portal)
+  "/dental/analytics",
+  "/dental/appointments",
+  "/dental/audit-logs",
+  "/dental/clinics",
+  "/dental/clinic-users",
+  "/dental/doctors",
+  "/dental/inventory",
+  "/dental/invoices",
+  "/dental/patients",
+  "/dental/prescriptions",
+  "/dental/promotions",
+  "/dental/reception",
+  "/dental/reception-appointments",
+  "/dental/reports",
+  "/dental/services",
+  "/dental/settings",
+  "/dental/treatment-plans",
+];
+
+// Đường dẫn Clinic cũ (chưa có tiền tố /dental) -> chuyển hướng sang URL mới.
+const LEGACY_CLINIC_ROOTS = [
+  "/login",
+  "/forgot-password",
+  "/dashboard",
+  "/analytics",
   "/appointments",
-  "/cashier-shifts",
+  "/audit-logs",
   "/clinics",
-  "/doctor",
+  "/clinic-users",
   "/doctors",
-  "/insurance",
   "/inventory",
   "/invoices",
   "/patients",
   "/prescriptions",
   "/promotions",
   "/reception",
+  "/reception-appointments",
   "/reports",
   "/services",
   "/settings",
   "/treatment-plans",
 ];
 
-const CLINIC_PUBLIC_PATHS = ["/login", "/forgot-password"];
+const CLINIC_PUBLIC_PATHS = ["/dental/login", "/dental/forgot-password"];
 const PATIENT_PUBLIC_PATHS = ["/portal", "/portal/login", "/portal/register", "/portal/activate"];
 const LIVE_ADMIN_PATHS = new Set(["/admin", "/admin/login", "/admin/dashboard", "/admin/users", "/admin/roles", "/admin/audit-logs", "/admin/clinics", "/admin/settings"]);
 
@@ -66,6 +92,12 @@ function isKnownRoute(pathname: string): boolean {
   if (EXACT_KNOWN_ROUTES.has(pathname)) return true;
   return KNOWN_ROUTE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function legacyClinicRoot(pathname: string): string | undefined {
+  return LEGACY_CLINIC_ROOTS.find(
+    (root) => pathname === root || pathname.startsWith(`${root}/`)
   );
 }
 
@@ -82,6 +114,17 @@ export function middleware(request: NextRequest) {
   }
 
   if (pathname === "/") return NextResponse.next();
+
+  // Chuyển URL Clinic cũ sang tiền tố /dental, giữ nguyên query string.
+  if (legacyClinicRoot(pathname)) {
+    const legacyUrl = request.nextUrl.clone();
+    legacyUrl.pathname = `/dental${pathname}`;
+    return NextResponse.redirect(legacyUrl);
+  }
+
+  if (pathname === "/dental" || pathname === "/dental/") {
+    return NextResponse.redirect(new URL("/dental/dashboard", request.url));
+  }
 
   // =========================================================================
   // 1. KIỂM TRA ĐƯỜNG LINK CÓ THUỘC CÁC ĐƯỜNG LINK ĐÃ CÓ KHÔNG
@@ -131,32 +174,30 @@ export function middleware(request: NextRequest) {
   }
 
   // =========================================================================
-  // 4. VÙNG CLINIC STAFF PORTAL (Tất cả các route hợp lệ còn lại của phòng khám)
+  // 4. VÙNG CLINIC STAFF PORTAL (/dental/*)
   // =========================================================================
   const isClinicPublic = CLINIC_PUBLIC_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 
-
-  // Chưa có cookie mà vào các trang nghiệp vụ phòng khám (/dashboard, /patients,...)
+  // Chưa có cookie mà vào các trang nghiệp vụ phòng khám (/dental/dashboard, /dental/patients,...)
   if (!hasSession && !isClinicPublic) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = new URL("/dental/login", request.url);
     loginUrl.searchParams.set("returnUrl", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // Đã có cookie nhân viên/admin mà truy cập /login
+  // Đã có cookie nhân viên/admin mà truy cập /dental/login
   if (
     hasSession &&
     (authRole === "superadmin" ||
       authRole === "staff" ||
       authRole === "doctor" ||
       authRole === "receptionist") &&
-    pathname === "/login"
+    pathname === "/dental/login"
   ) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.redirect(new URL("/dental/dashboard", request.url));
   }
-
 
   return NextResponse.next();
 }

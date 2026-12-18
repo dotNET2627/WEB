@@ -87,6 +87,10 @@ export function AppointmentsView() {
   // Called when user drops an event – reschedule via API, return false to revert
   const handleEventDrop = useCallback(
     async (id: string, startsAt: Date, endsAt: Date | null): Promise<boolean> => {
+      if (!hasPermission("appointments.update")) {
+        showToast("Bạn chưa có quyền đổi lịch hẹn.", "error");
+        return false;
+      }
       try {
         await appointmentService.reschedule(id, {
           startsAt: startsAt.toISOString(),
@@ -104,7 +108,7 @@ export function AppointmentsView() {
         return false; // triggers revert in AppointmentCalendar
       }
     },
-    [fetchAppointments, selectedDoctorId, showToast]
+    [fetchAppointments, selectedDoctorId, showToast, hasPermission]
   );
 
   return (

@@ -38,9 +38,11 @@ export function InvoiceDetail({
   }
 
   const canPay =
-    invoice.status === "Unpaid" || invoice.status === "PartiallyPaid";
+    (invoice.status === "Unpaid" || invoice.status === "PartiallyPaid") &&
+    hasPermission("invoices.pay");
   const canCancel =
-    invoice.status === "Unpaid" || invoice.status === "PartiallyPaid";
+    (invoice.status === "Unpaid" || invoice.status === "PartiallyPaid") &&
+    hasPermission("invoices.create");
 
   async function handleCancel() {
     if (!confirm("Bạn có chắc muốn hủy hóa đơn này?")) return;
@@ -249,7 +251,7 @@ export function InvoiceDetail({
                       {p.refundedPaymentId && p.note && <p className="max-w-xs whitespace-pre-wrap break-words text-xs">{p.note}</p>}
                     </td>
                     {canRefund && <td className="px-4 py-3">
-                      {refundable(p) > 0 && <button type="button" className="font-semibold text-[var(--color-primary)] underline" onClick={() => setRefundPaymentId(p.id ?? undefined)}>
+                      {canRefund && refundable(p) > 0 && <button type="button" className="font-semibold text-[var(--color-primary)] underline" onClick={() => setRefundPaymentId(p.id ?? undefined)}>
                         Ghi nhận hoàn tiền
                       </button>}
                     </td>}

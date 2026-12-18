@@ -27,6 +27,7 @@ interface ActionButton {
   label: string;
   color: string;
   action: (id: string) => Promise<unknown>;
+  anyOf: string[];
 }
 
 function getActions(status: AppointmentStatus): ActionButton[] {
@@ -37,6 +38,7 @@ function getActions(status: AppointmentStatus): ActionButton[] {
       label: "Xác nhận",
       color: "bg-brand hover:bg-brand-hover text-white",
       action: receptionService.confirm,
+      anyOf: ["appointments.confirm", "appointments.update"],
     });
   }
   if (status === "Confirmed") {
@@ -44,11 +46,13 @@ function getActions(status: AppointmentStatus): ActionButton[] {
       label: "Check-in ✓",
       color: "bg-teal-500 hover:bg-brand-hover text-white",
       action: receptionService.checkIn,
+      anyOf: ["appointments.checkin"],
     });
     actions.push({
       label: "Vắng mặt",
       color: "border border-red-300 text-red-500 hover:bg-red-50",
       action: receptionService.markNoShow,
+      anyOf: ["appointments.checkin"],
     });
   }
   if (status === "CheckedIn") {
@@ -56,11 +60,13 @@ function getActions(status: AppointmentStatus): ActionButton[] {
       label: "Vào khám →",
       color: "bg-orange-500 hover:bg-orange-600 text-white",
       action: receptionService.startExam,
+      anyOf: ["appointments.treat", "appointments.checkin"],
     });
     actions.push({
       label: "Vắng mặt",
       color: "border border-red-300 text-red-500 hover:bg-red-50",
       action: receptionService.markNoShow,
+      anyOf: ["appointments.checkin"],
     });
   }
   if (status === "InProgress") {
@@ -68,6 +74,7 @@ function getActions(status: AppointmentStatus): ActionButton[] {
       label: "Hoàn thành ✓",
       color: "bg-green-500 hover:bg-green-600 text-white",
       action: receptionService.complete,
+      anyOf: ["appointments.treat", "appointments.checkin"],
     });
   }
 
@@ -224,10 +231,8 @@ export function ReceptionView({ clinicId }: { clinicId: string }) {
             <tbody className="divide-y divide-slate-50">
               {filtered.map((appt) => {
                 const cfg = STATUS_CONFIG[appt.status] ?? STATUS_CONFIG.Pending;
-                const actions = getActions(appt.status).filter(() =>
-                  appt.status === "Pending"
-                    ? hasPermission("appointments.confirm") || hasPermission("appointments.update")
-                    : hasPermission("appointments.checkin")
+                const actions = getActions(appt.status).filter((action) =>
+                  action.anyOf.some(hasPermission)
                 );
                 const isBusy = busy[appt.id] ?? false;
 

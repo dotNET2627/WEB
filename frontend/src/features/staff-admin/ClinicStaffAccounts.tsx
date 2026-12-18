@@ -34,7 +34,7 @@ export function ClinicStaffAccounts() {
   const [actionError, setActionError] = useState("");
 
   useEffect(() => {
-    if (!clinicId) {
+    if (!clinicId || !hasPermission("settings.manage")) {
       setClinicName("");
       return;
     }
@@ -43,18 +43,19 @@ export function ClinicStaffAccounts() {
       .then((clinic) => { if (!controller.signal.aborted) setClinicName(clinic.name); })
       .catch(() => { /* header dùng mô tả chung khi không đọc được chi nhánh */ });
     return () => controller.abort();
-  }, [clinicId]);
+  }, [clinicId, hasPermission]);
 
   useEffect(() => {
+    if (!hasPermission("settings.manage")) return;
     const controller = new AbortController();
     clinicStaffService.roles(controller.signal)
       .then((data) => { if (!controller.signal.aborted) setRoles(data); })
       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
-  }, []);
+  }, [hasPermission]);
 
   useEffect(() => {
-    if (!clinicId) return;
+    if (!clinicId || !hasPermission("settings.manage")) return;
     const controller = new AbortController();
     setResult(undefined);
     setError("");
@@ -62,7 +63,7 @@ export function ClinicStaffAccounts() {
       .then((data) => { if (!controller.signal.aborted) setResult(data); })
       .catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
-  }, [clinicId, params, revision]);
+  }, [clinicId, params, revision, hasPermission]);
 
   const reload = useCallback((query?: URLSearchParams) => {
     setResult(undefined);

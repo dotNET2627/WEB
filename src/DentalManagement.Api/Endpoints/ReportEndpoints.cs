@@ -129,6 +129,19 @@ public static class ReportEndpoints
             .WithTags("Reports")
             .RequireAuthorization(PermissionAuthorizationHandler.SuperAdminPolicy, DefaultPermissions.System.ViewReports);
 
+        endpoints.MapGet("/api/v1/admin/dashboard/overview",
+            async (DateOnly? from, DateOnly? to, Guid? clinicId, AdminOverview service, HttpContext context, CancellationToken ct) =>
+            {
+                context.Response.Headers.CacheControl = "private, no-store";
+                var result = await service.GetAsync(clinicId, from, to, ct);
+                if (result.IsSuccess)
+                    return Results.Ok(result.Value);
+                var statusCode = result.Error!.Code == "clinic.not_found" ? 404 : 400;
+                return Results.Problem(statusCode: statusCode, detail: result.Error.Message);
+            })
+            .WithTags("Reports")
+            .RequireAuthorization(PermissionAuthorizationHandler.SuperAdminPolicy, DefaultPermissions.System.ViewReports);
+
         return endpoints;
     }
 
