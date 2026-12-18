@@ -444,7 +444,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveTab("transactions")}
-                className={`flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
+                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
                   activeTab === "transactions"
                     ? "border-blue-600 bg-white text-blue-700 shadow-xs"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100/70"
@@ -459,7 +459,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveTab("invoices")}
-                className={`flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
+                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
                   activeTab === "invoices"
                     ? "border-blue-600 bg-white text-blue-700 shadow-xs"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100/70"
@@ -474,7 +474,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveTab("debtors")}
-                className={`flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
+                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
                   activeTab === "debtors"
                     ? "border-orange-600 bg-white text-orange-700 shadow-xs"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100/70"
@@ -491,7 +491,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
             {activeTab === "transactions" && (
               <div className="p-4 space-y-3">
                 {/* Method filter chips */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-gray-400 font-medium">Lọc theo:</span>
                   {["ALL", "Cash", "Transfer", "Card", "Insurance"].map((m) => (
                     <button
@@ -518,7 +518,12 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border border-gray-200">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
+                  {filteredTransactions.length === 0 ? (
+                    <p className="px-4 py-8 text-center text-sm text-gray-400">
+                      Không có giao dịch nào trong khoảng thời gian này
+                    </p>
+                  ) : (
+                  <table className="min-w-[760px] divide-y divide-gray-200 text-sm">
                     <thead className="bg-gray-50 text-gray-500 font-medium text-xs">
                       <tr>
                         <th className="px-4 py-3 text-left">Thời gian</th>
@@ -531,14 +536,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {filteredTransactions.length === 0 ? (
-                        <tr>
-                          <td colSpan={7} className="py-8 text-center text-gray-400">
-                            Không có giao dịch nào trong khoảng thời gian này
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredTransactions.map((tx, idx) => (
+                      {filteredTransactions.map((tx, idx) => (
                           <tr key={tx.paymentId ?? idx} className="hover:bg-gray-50">
                             <td className="px-4 py-3 text-xs text-gray-500">
                               {formatDateTime(tx.paidAt)}
@@ -588,11 +586,16 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                               {tx.note || "—"}
                             </td>
                           </tr>
-                        ))
-                      )}
+                        ))}
                     </tbody>
                   </table>
+                  )}
                 </div>
+                {filteredTransactions.length > 0 && (
+                  <p className="mt-2 text-xs text-gray-500 md:hidden">
+                    Vuốt ngang để xem thêm cột.
+                  </p>
+                )}
               </div>
             )}
 
@@ -600,7 +603,12 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
             {activeTab === "invoices" && (
               <div className="p-4">
                 <div className="overflow-x-auto rounded-xl border border-gray-200">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
+                  {data.invoices.length === 0 ? (
+                    <p className="px-4 py-8 text-center text-sm text-gray-400">
+                      Không có hóa đơn nào lập trong khoảng thời gian này
+                    </p>
+                  ) : (
+                  <table className="min-w-[760px] divide-y divide-gray-200 text-sm">
                     <thead className="bg-gray-50 text-gray-500 font-medium text-xs">
                       <tr>
                         <th className="px-4 py-3 text-left">Mã HĐ</th>
@@ -614,14 +622,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {data.invoices.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} className="py-8 text-center text-gray-400">
-                            Không có hóa đơn nào lập trong khoảng thời gian này
-                          </td>
-                        </tr>
-                      ) : (
-                        data.invoices.map((inv) => (
+                      {data.invoices.map((inv) => (
                           <tr key={inv.invoiceId} className="hover:bg-gray-50">
                             <td className="px-4 py-3 font-semibold text-blue-600">
                               <Link href={`/invoices/${inv.invoiceId}`} className="hover:underline">
@@ -664,28 +665,38 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                               </Link>
                             </td>
                           </tr>
-                        ))
-                      )}
+                        ))}
                     </tbody>
                   </table>
+                  )}
                 </div>
+                {data.invoices.length > 0 && (
+                  <p className="mt-2 text-xs text-gray-500 md:hidden">
+                    Vuốt ngang để xem thêm cột.
+                  </p>
+                )}
               </div>
             )}
 
             {/* TAB 3: Báo cáo công nợ bệnh nhân */}
             {activeTab === "debtors" && (
               <div className="p-4 space-y-3">
-                <div className="rounded-xl border border-orange-200 bg-orange-50/50 p-3 flex justify-between items-center text-xs text-orange-900">
+                <div className="rounded-xl border border-orange-200 bg-orange-50/50 p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-orange-900">
                   <span>
                     ⚠️ Danh sách bệnh nhân đang có công nợ chưa hoàn tất tại phòng khám ({data.debtors.length} bệnh nhân)
                   </span>
-                  <span className="font-bold text-sm">
+                  <span className="font-bold text-sm shrink-0">
                     Tổng nợ: {formatVND(data.totalOutstandingDebt)}
                   </span>
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border border-gray-200">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
+                  {data.debtors.length === 0 ? (
+                    <p className="px-4 py-8 text-center text-sm text-gray-400">
+                      Không có bệnh nhân nào còn công nợ 🎉
+                    </p>
+                  ) : (
+                  <table className="min-w-[720px] divide-y divide-gray-200 text-sm">
                     <thead className="bg-gray-50 text-gray-500 font-medium text-xs">
                       <tr>
                         <th className="px-4 py-3 text-left">Bệnh nhân</th>
@@ -697,14 +708,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {data.debtors.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="py-8 text-center text-gray-400">
-                            Không có bệnh nhân nào còn công nợ 🎉
-                          </td>
-                        </tr>
-                      ) : (
-                        data.debtors.map((d) => (
+                      {data.debtors.map((d) => (
                           <tr key={d.patientId} className="hover:bg-gray-50">
                             <td className="px-4 py-3">
                               <span className="font-bold text-gray-900 block">{d.patientName}</span>
@@ -735,11 +739,16 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                               </Link>
                             </td>
                           </tr>
-                        ))
-                      )}
+                        ))}
                     </tbody>
                   </table>
+                  )}
                 </div>
+                {data.debtors.length > 0 && (
+                  <p className="mt-2 text-xs text-gray-500 md:hidden">
+                    Vuốt ngang để xem thêm cột.
+                  </p>
+                )}
               </div>
             )}
           </div>

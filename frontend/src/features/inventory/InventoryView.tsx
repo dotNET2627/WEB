@@ -393,13 +393,13 @@ function ClinicInventoryView() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Khu vực kho">
+      <div className="flex flex-wrap gap-x-1 border-b border-slate-200 sm:flex-nowrap sm:gap-2 sm:overflow-x-auto" role="tablist" aria-label="Khu vực kho">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "items"}
           onClick={() => setActiveTab("items")}
-          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-xs font-medium sm:px-4 sm:text-sm ${
             activeTab === "items"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -413,7 +413,7 @@ function ClinicInventoryView() {
           role="tab"
           aria-selected={activeTab === "batches"}
           onClick={() => setActiveTab("batches")}
-          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-xs font-medium sm:px-4 sm:text-sm ${
             activeTab === "batches"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -427,7 +427,7 @@ function ClinicInventoryView() {
           role="tab"
           aria-selected={activeTab === "transactions"}
           onClick={() => setActiveTab("transactions")}
-          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-xs font-medium sm:px-4 sm:text-sm ${
             activeTab === "transactions"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -441,7 +441,7 @@ function ClinicInventoryView() {
           role="tab"
           aria-selected={activeTab === "alerts"}
           onClick={() => setActiveTab("alerts")}
-          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-2.5 text-xs font-medium sm:px-4 sm:text-sm ${
             activeTab === "alerts"
               ? "border-sky-600 text-sky-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -467,7 +467,14 @@ function ClinicInventoryView() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+            {loading ? (
+              <p className="px-4 py-8 text-center text-sm text-slate-500">Đang tải dữ liệu...</p>
+            ) : items.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-slate-500">
+                Chưa có vật tư nào. Nhấn &quot;Thêm vật tư&quot; để bắt đầu.
+              </p>
+            ) : (
+            <table className="min-w-[760px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-4 py-3">Mã</th>
@@ -481,20 +488,7 @@ function ClinicInventoryView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                      Đang tải dữ liệu...
-                    </td>
-                  </tr>
-                ) : items.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                      Chưa có vật tư nào. Nhấn &quot;Thêm vật tư&quot; để bắt đầu.
-                    </td>
-                  </tr>
-                ) : (
-                  items.map((item) => (
+                {items.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
                         {item.code}
@@ -540,10 +534,10 @@ function ClinicInventoryView() {
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
+            )}
           </div>
         </div>
       )}
@@ -611,7 +605,12 @@ function ClinicInventoryView() {
           )}
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+            {batches.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-slate-500">
+                Chưa có lô hàng nào cho vật tư này.
+              </p>
+            ) : (
+            <table className="min-w-[680px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-4 py-3">Số lô</th>
@@ -623,14 +622,7 @@ function ClinicInventoryView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {batches.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                      Chưa có lô hàng nào cho vật tư này.
-                    </td>
-                  </tr>
-                ) : (
-                  batches.map((b) => (
+                {batches.map((b) => (
                     <tr
                       key={b.id}
                       className={
@@ -681,10 +673,10 @@ function ClinicInventoryView() {
                         </button>
                       </td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
+            )}
           </div>
         </div>
       )}
@@ -723,7 +715,12 @@ function ClinicInventoryView() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+            {transactions.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-slate-500">
+                Chưa có giao dịch kho nào.
+              </p>
+            ) : (
+            <table className="min-w-[720px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                 <tr>
                   <th className="px-4 py-3">Thời gian</th>
@@ -735,14 +732,7 @@ function ClinicInventoryView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {transactions.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                      Chưa có giao dịch kho nào.
-                    </td>
-                  </tr>
-                ) : (
-                  transactions.map((tx) => {
+                {transactions.map((tx) => {
                     const meta = TX_TYPE_LABELS[tx.type] ?? {
                       label: tx.type,
                       badgeClass: "bg-slate-100 text-slate-700 border-slate-200"
@@ -769,10 +759,10 @@ function ClinicInventoryView() {
                         <td className="px-4 py-3 text-slate-600">{tx.note || "—"}</td>
                       </tr>
                     );
-                  })
-                )}
+                  })}
               </tbody>
             </table>
+            )}
           </div>
         </div>
       )}
@@ -787,7 +777,7 @@ function ClinicInventoryView() {
                 {(alerts?.totalInventoryValuation ?? 0).toLocaleString("vi-VN")} đ
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-slate-700">Cảnh báo cận hạn trong:</span>
               {[30, 60, 90].map((d) => (
                 <button
@@ -811,7 +801,12 @@ function ClinicInventoryView() {
               Lô hàng đã hết hạn / sắp hết hạn ({alerts?.expiringBatches.length ?? 0})
             </h3>
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
+              {!alerts || alerts.expiringBatches.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-slate-500">
+                  Không có lô hàng nào sắp hết hạn trong {alertDays} ngày tới.
+                </p>
+              ) : (
+              <table className="min-w-[680px] divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                   <tr>
                     <th className="px-4 py-3">Vật tư</th>
@@ -822,14 +817,7 @@ function ClinicInventoryView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {!alerts || alerts.expiringBatches.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                        Không có lô hàng nào sắp hết hạn trong {alertDays} ngày tới.
-                      </td>
-                    </tr>
-                  ) : (
-                    alerts.expiringBatches.map((b) => (
+                  {alerts.expiringBatches.map((b) => (
                       <tr key={b.batchId} className={b.isExpired ? "bg-rose-50/70" : "bg-amber-50/50"}>
                         <td className="px-4 py-3 font-medium text-slate-900">
                           [{b.itemCode}] {b.itemName}
@@ -851,10 +839,10 @@ function ClinicInventoryView() {
                           )}
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ))}
                 </tbody>
               </table>
+              )}
             </div>
           </div>
 
@@ -863,7 +851,12 @@ function ClinicInventoryView() {
               Vật tư dưới ngưỡng tối thiểu ({alerts?.lowStockItems.length ?? 0})
             </h3>
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
+              {!alerts || alerts.lowStockItems.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-slate-500">
+                  Tất cả vật tư đều đủ tồn kho an toàn.
+                </p>
+              ) : (
+              <table className="min-w-[640px] divide-y divide-slate-200 text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
                   <tr>
                     <th className="px-4 py-3">Mã</th>
@@ -874,14 +867,7 @@ function ClinicInventoryView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {!alerts || alerts.lowStockItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                        Tất cả vật tư đều đủ tồn kho an toàn.
-                      </td>
-                    </tr>
-                  ) : (
-                    alerts.lowStockItems.map((i) => {
+                  {alerts.lowStockItems.map((i) => {
                       const suggestedOrder = Math.max(0, i.minimumStock * 2 - i.totalQuantityOnHand);
                       return (
                         <tr key={i.itemId} className="bg-rose-50/40">
@@ -898,10 +884,10 @@ function ClinicInventoryView() {
                           </td>
                         </tr>
                       );
-                    })
-                  )}
+                    })}
                 </tbody>
               </table>
+              )}
             </div>
           </div>
         </div>

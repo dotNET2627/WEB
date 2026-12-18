@@ -108,8 +108,12 @@ export class ApiClient {
     });
   }
 
-  async delete<TResponse>(path: string, init?: RequestInit): Promise<TResponse> {
-    return this.request<TResponse>(path, { ...init, method: "DELETE" });
+  async delete<TResponse, TBody = unknown>(path: string, body?: TBody, init?: RequestInit): Promise<TResponse> {
+    return this.request<TResponse>(path, {
+      ...init,
+      method: "DELETE",
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
   }
 
   async patch<TResponse = void, TBody = unknown>(path: string, body?: TBody, init?: RequestInit): Promise<TResponse> {

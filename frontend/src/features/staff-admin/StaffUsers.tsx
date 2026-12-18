@@ -99,7 +99,7 @@ export function StaffUsers() {
               <p className="font-semibold text-[var(--color-text)]">{user.fullName}</p>
               {user.isSystemAccount && <StatusTag variant="neutral">Hệ thống</StatusTag>}
             </div>
-            <p className="break-all text-[var(--text-sm)] text-[var(--color-text-muted)]">{user.email}</p>
+            <p className="break-all text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{user.email}</p>
           </div>
         )
       },
@@ -118,7 +118,7 @@ export function StaffUsers() {
               <StatusTag variant={!user.isActive ? "neutral" : locked ? "warning" : "success"}>
                 {!user.isActive ? "Đã vô hiệu hóa" : locked ? "Tạm khóa" : "Hoạt động"}
               </StatusTag>
-              {locked && <p className="text-[var(--text-xs)] text-[var(--color-text-muted)]">Đến {formatDateTime(user.lockoutEnd!)}</p>}
+              {locked && <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">Đến {formatDateTime(user.lockoutEnd!)}</p>}
             </div>
           );
         }
@@ -128,17 +128,17 @@ export function StaffUsers() {
         header: "Thao tác",
         align: "right",
         render: (user) => {
-          if (user.isSystemAccount || !lookups) return <span className="text-[var(--text-xs)] text-[var(--color-text-muted)]">—</span>;
+          if (user.isSystemAccount || !lookups) return <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">—</span>;
           return (
             <div className="flex flex-wrap justify-end gap-1.5">
-              <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "assign", user }); }}>
+              <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "assign", user }); }}>
                 Phân quyền
               </button>
-              <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "status", user }); }}>
+              <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "status", user }); }}>
                 {user.isActive ? "Vô hiệu hóa" : "Kích hoạt"}
               </button>
               {user.lockoutEnd && new Date(user.lockoutEnd) > new Date() && (
-                <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "unlock", user }); }}>
+                <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "unlock", user }); }}>
                   Mở khóa
                 </button>
               )}
@@ -167,22 +167,22 @@ export function StaffUsers() {
 
       <AdminPanel padding="compact">
         <form ref={filterRef} className="grid gap-3 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto] xl:items-end" onSubmit={search}>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]"><span>Tên hoặc email</span><input type="search" name="search" autoComplete="off" maxLength={200} className={adminField} /></label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"><span>Tên hoặc email</span><input type="search" name="search" autoComplete="off" maxLength={200} className={adminField} /></label>
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Chi nhánh</span>
             <select name="clinicId" className={adminField}>
               <option value="">Tất cả chi nhánh</option>
               {lookups?.clinics.map((clinic) => <option key={clinic.id} value={clinic.id}>{clinic.name}</option>)}
             </select>
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Vai trò</span>
             <select name="roleId" className={adminField}>
               <option value="">Tất cả vai trò</option>
               {lookups?.roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
             </select>
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Trạng thái</span>
             <select name="isActive" className={adminField}>
               <option value="">Tất cả</option>
@@ -271,7 +271,7 @@ export function StaffUsers() {
 
 function Assignments({ user, lookups }: { user: StaffAccount; lookups?: { roles: StaffRole[]; clinics: StaffClinic[] } }) {
   if (!lookups || user.assignments.length === 0) {
-    return <span className="text-[var(--text-xs)] text-[var(--color-text-muted)]">Chưa phân công</span>;
+    return <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">Chưa phân công</span>;
   }
   const visible = user.assignments.slice(0, 2);
   return (
@@ -282,13 +282,13 @@ function Assignments({ user, lookups }: { user: StaffAccount; lookups?: { roles:
           ? lookups.clinics.find((entry) => entry.id === item.clinicId)?.name ?? item.clinicId
           : "Toàn hệ thống";
         return (
-          <span key={`${item.roleId}-${item.clinicId}`} className="max-w-72 whitespace-normal break-words rounded-[var(--radius)] bg-[var(--color-surface-muted)] px-2 py-0.5 text-[var(--text-xs)] text-[var(--color-text)]">
+          <span key={`${item.roleId}-${item.clinicId}`} className="max-w-72 whitespace-normal break-words rounded-[var(--radius)] bg-[var(--color-surface-muted)] px-2 py-0.5 text-[length:var(--text-xs)] text-[var(--color-text)]">
             {role} · {clinic}
             {item.clinicId && item.clinicId === user.defaultClinicId ? " (mặc định)" : ""}
           </span>
         );
       })}
-      {user.assignments.length > visible.length && <span className="text-[var(--text-xs)] text-[var(--color-text-muted)]">+{user.assignments.length - visible.length}</span>}
+      {user.assignments.length > visible.length && <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">+{user.assignments.length - visible.length}</span>}
     </div>
   );
 }

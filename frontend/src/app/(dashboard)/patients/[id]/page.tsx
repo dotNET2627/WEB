@@ -192,7 +192,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
       <div className="space-y-6 pb-12">
         <Link
           href="/patients"
-          className="inline-flex items-center gap-1.5 text-[var(--text-sm)] text-[var(--color-primary)] hover:underline"
+          className="inline-flex items-center gap-1.5 text-[length:var(--text-sm)] text-[var(--color-primary)] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Quay lại Danh sách Bệnh nhân</span>
@@ -201,11 +201,11 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
         <div className="p-8 text-center rounded-[var(--radius)] border border-[var(--color-danger)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
           <AlertTriangle className="w-8 h-8 mx-auto mb-2" />
           <h2 className="text-[18px] font-bold">Không thể tải thông tin bệnh nhân</h2>
-          <p className="mt-1 text-[var(--text-sm)]">{error || "Hồ sơ không tồn tại hoặc đã bị xóa."}</p>
+          <p className="mt-1 text-[length:var(--text-sm)]">{error || "Hồ sơ không tồn tại hoặc đã bị xóa."}</p>
           <button
             type="button"
             onClick={fetchPatient}
-            className="mt-4 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-white text-[var(--text-sm)] font-medium"
+            className="mt-4 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-white text-[length:var(--text-sm)] font-medium"
           >
             Thử lại
           </button>
@@ -217,12 +217,12 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
   return (
     <div className="space-y-4 pb-12">
       {/* Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
-        <Link href="/dashboard" className="hover:text-[var(--color-text)] transition">
+      <nav aria-label="Breadcrumb" className="text-[length:var(--text-sm)] text-[var(--color-text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Link href="/dashboard" className="whitespace-nowrap hover:text-[var(--color-text)] transition">
           Tổng quan
         </Link>
         <span>/</span>
-        <Link href="/patients" className="hover:text-[var(--color-text)] transition">
+        <Link href="/patients" className="whitespace-nowrap hover:text-[var(--color-text)] transition">
           Bệnh nhân
         </Link>
         <span>/</span>
@@ -245,7 +245,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
                 <h1 className="text-[22px] font-bold text-[var(--color-text)] leading-tight">
                   {patient.fullName}
                 </h1>
-                <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] font-mono text-[var(--text-xs)] font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] font-mono text-[length:var(--text-xs)] font-bold tabular-nums">
                   {patient.patientCode || <span className="font-sans font-medium text-[var(--color-text-muted)]">Chưa cấp mã</span>}
                 </span>
                 {patient.verificationStatus === "Pending" ? (
@@ -256,7 +256,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
               </div>
 
               {/* Patient Metadata (Age, DOB, Phone) */}
-              <div className="flex items-center gap-3 sm:gap-4 flex-wrap text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1.5">
+              <div className="flex items-center gap-3 sm:gap-4 flex-wrap text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-1.5">
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5" />
                   <span className="tabular-nums">
@@ -281,7 +281,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
               </div>
 
               {patient.clinics?.length ? (
-                <div className="mt-1.5 text-[var(--text-xs)] text-[var(--color-text-muted)]">
+                <div className="mt-1.5 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
                   Đã tiếp nhận tại {patient.clinics.length} chi nhánh
                 </div>
               ) : null}
@@ -295,7 +295,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
                 type="button"
                 onClick={verifyPatient}
                 disabled={isVerifying}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>{isVerifying ? "Đang xác minh…" : "Xác minh hồ sơ"}</span>
@@ -305,7 +305,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
               <button
                 type="button"
                 onClick={() => setIsEditOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
               >
                 <Edit3 className="w-4 h-4 text-[var(--color-text-muted)]" />
                 <span>Sửa thông tin</span>
@@ -314,7 +314,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
 
             <Link
               href="/patients"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-sm)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[length:var(--text-sm)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Quay lại</span>

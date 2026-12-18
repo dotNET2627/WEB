@@ -18,8 +18,9 @@ public sealed record SaveStaffAssignments(Guid DefaultClinicId, IReadOnlyList<St
 public sealed record CreateStaff(string? Email, string? FullName, string? Password, Guid DefaultClinicId,
     IReadOnlyList<StaffAssignment>? Assignments, string? Reason);
 public sealed record SetStaffStatus(bool? IsActive, string? Reason);
-public sealed record SetRolePermissions(IReadOnlyList<string>? Permissions, string? Reason);
 public sealed record CreateStaffRole(string? Name, string? Description, IReadOnlyList<string>? Permissions, string? Reason);
+public sealed record UpdateStaffRole(string? Name, string? Description, IReadOnlyList<string>? Permissions, string? Reason);
+public sealed record DeleteStaffRole(string? Reason);
 
 public sealed partial class StaffAdministration(
     IUserRepository users, IRoleRepository roles, IClinicRepository clinics, IAuditRepository audits,
@@ -123,10 +124,12 @@ public sealed partial class StaffAdministration(
         return Result<Guid>.Success(role.Id);
     }
 
-    public Task<Result> SavePermissionsAsync(Guid id, SetRolePermissions request, string? ip, CancellationToken ct)
+    public Task<Result> UpdateRoleAsync(Guid id, UpdateStaffRole request, string? ip, CancellationToken ct)
     {
-        if (!ValidPermissions(request.Permissions) || !ValidReason(request.Reason))
-            return Task.FromResult(Result.Failure("role.invalid", "Kiểm tra danh sách quyền và lý do thay đổi."));
+        var name = request.Name?.Trim().ToLowerInvariant() ?? "";
+        if (!RoleNamePattern().IsMatch(name) || name is "superadmin" or "patient" ||
+            request.Description?.Length > 200 || !ValidPermissions(request.Permissions) || !ValidReason(request.Reason))
+            return Task.FromResult(Result.Failure("role.invalid", "Kiểm tra mã vai trò, mô tả, quyền và lý do thay đổi."));
 
         return transactions.ExecuteAsync(async token =>
         {
@@ -134,13 +137,45 @@ public sealed partial class StaffAdministration(
             if (role is null) return Result.Failure("role.not_found", "Không tìm thấy vai trò.");
             if (role.IsSystem || role.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
                 return Result.Failure("role.protected", "Vai trò hệ thống được bảo vệ.");
+            if (!role.Name.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+                (await roles.GetAllAsync(token)).Any(other => other.Id != id && other.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                return Result.Failure("role.duplicate", "Mã vai trò đã được sử dụng.");
 
             var before = SnapshotRole(role);
+            role.UpdateDetails(name, request.Description);
             role.SetPermissions(request.Permissions!);
             var after = SnapshotRole(role);
             if (before == after) return Result.Success();
-            await roles.UpdateAsync(role, token);
-            await LogAsync("role.permissions", "role", id, request.Reason!, ip, before, after, token);
+            try
+            {
+                await roles.UpdateAsync(role, token);
+            }
+            catch (DuplicateIdentityException)
+            {
+                return Result.Failure("role.duplicate", "Mã vai trò đã được sử dụng.");
+            }
+            await LogAsync("role.update", "role", id, request.Reason!, ip, before, after, token);
+            return Result.Success();
+        }, ct);
+    }
+
+    public Task<Result> DeleteRoleAsync(Guid id, DeleteStaffRole request, string? ip, CancellationToken ct)
+    {
+        if (!ValidReason(request.Reason))
+            return Task.FromResult(Result.Failure("role.invalid", "Nhập lý do xóa vai trò, tối đa 500 ký tự."));
+
+        return transactions.ExecuteAsync(async token =>
+        {
+            var role = await roles.GetByIdAsync(id, token);
+            if (role is null) return Result.Failure("role.not_found", "Không tìm thấy vai trò.");
+            if (role.IsSystem || role.Name.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase))
+                return Result.Failure("role.protected", "Vai trò hệ thống được bảo vệ.");
+            if (await users.AnyWithRoleAsync(id, token))
+                return Result.Failure("role.in_use", "Vai trò đang được gán cho nhân sự, hãy thu hồi trước khi xóa.");
+
+            var before = SnapshotRole(role);
+            await roles.DeleteAsync(role, token);
+            await LogAsync("role.delete", "role", id, request.Reason!, ip, before, null, token);
             return Result.Success();
         }, ct);
     }
@@ -210,7 +245,12 @@ public sealed partial class StaffAdministration(
         new StaffAssignment(item.RoleId, item.ClinicId)).OrderBy(item => item.ClinicId).ThenBy(item => item.RoleId).ToArray();
     private static string SnapshotUser(User user) =>
         JsonSerializer.Serialize(new { user.IsActive, user.AccessFailedCount, user.LockoutEnd, user.DefaultClinicId, Assignments = ToAssignments(user) });
-    private static string SnapshotRole(Role role) => JsonSerializer.Serialize(role.Permissions.Order(StringComparer.Ordinal));
+    private static string SnapshotRole(Role role) => JsonSerializer.Serialize(new
+    {
+        role.Name,
+        role.Description,
+        Permissions = role.Permissions.Order(StringComparer.Ordinal)
+    });
     private static bool ValidReason(string? reason) => !string.IsNullOrWhiteSpace(reason) && reason.Length <= 500;
     private static bool ValidPermissions(IReadOnlyList<string>? permissions) =>
         permissions is not null && permissions.Count <= DefaultPermissions.All.Count &&

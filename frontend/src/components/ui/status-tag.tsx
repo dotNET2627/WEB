@@ -25,7 +25,7 @@ export function StatusTag({ variant = "neutral", children, className, ...props }
   return (
     <span
       className={clsx(
-        "inline-flex items-center rounded-[var(--radius)] px-2 py-0.5 text-[var(--text-xs)] font-medium leading-normal tracking-normal select-none",
+        "inline-flex items-center rounded-[var(--radius)] px-2 py-0.5 text-[length:var(--text-xs)] font-medium leading-normal tracking-normal select-none",
         variantStyles[variant],
         className
       )}

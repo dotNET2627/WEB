@@ -81,6 +81,8 @@ public class ToothConditionTests
     [InlineData(ToothConditionType.Extracted, "extracted")]
     [InlineData(ToothConditionType.Crown, "crown")]
     [InlineData(ToothConditionType.RootCanon, "root_canal")]
+    [InlineData(ToothConditionType.Bridge, "bridge")]
+    [InlineData(ToothConditionType.Implant, "implant")]
     public void ToothConditionType_ToToken_ShouldReturnSnakeCaseToken(
         ToothConditionType condition, string token)
     {
@@ -96,6 +98,9 @@ public class ToothConditionTests
     [InlineData("root_canal", ToothConditionType.RootCanon)]
     [InlineData("root-canal", ToothConditionType.RootCanon)]
     [InlineData(" rootcanal ", ToothConditionType.RootCanon)]
+    [InlineData("bridge", ToothConditionType.Bridge)]
+    [InlineData(" Bridge ", ToothConditionType.Bridge)]
+    [InlineData("implant", ToothConditionType.Implant)]
     public void ToothConditionType_TryParse_ShouldAcceptTokens(string token, ToothConditionType expected)
     {
         Assert.True(ToothConditionTypeExtensions.TryParse(token, out var parsed));
@@ -106,8 +111,6 @@ public class ToothConditionTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
-    [InlineData("bridge")]
-    [InlineData("implant")]
     [InlineData("nonsense")]
     public void ToothConditionType_TryParse_UnknownTokens_ShouldFail(string? token)
     {

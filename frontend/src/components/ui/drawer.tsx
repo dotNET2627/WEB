@@ -131,7 +131,7 @@ export function Drawer({
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="mt-1 text-[var(--text-sm)] text-slate-600 text-[var(--color-text-muted)]">
+              <p id={descriptionId} className="mt-1 text-[length:var(--text-sm)] text-slate-600 text-[var(--color-text-muted)]">
                 {description}
               </p>
             )}

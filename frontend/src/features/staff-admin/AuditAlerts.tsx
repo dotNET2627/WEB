@@ -32,7 +32,7 @@ export function AuditAlerts() {
       description="Hoạt động bất thường trong 15 phút gần nhất."
       padding="compact"
       actions={
-        <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => {
+        <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => {
           setError("");
           setAlerts(undefined);
           setRefresh((value) => value + 1);
@@ -42,14 +42,14 @@ export function AuditAlerts() {
       }
     >
       {error && <AdminAlert tone="danger">{error}</AdminAlert>}
-      {!alerts && !error && <p role="status" className="text-[var(--text-sm)] text-[var(--color-text-muted)]">Đang kiểm tra hoạt động…</p>}
-      {alerts?.length === 0 && <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">Chưa có hoạt động đạt ngưỡng cảnh báo.</p>}
+      {!alerts && !error && <p role="status" className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">Đang kiểm tra hoạt động…</p>}
+      {alerts?.length === 0 && <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">Chưa có hoạt động đạt ngưỡng cảnh báo.</p>}
       {Boolean(alerts?.length) && (
         <ul className="divide-y divide-[var(--color-border)]">
           {alerts?.map((alert) => (
             <li key={`${alert.kind}/${alert.ipAddress ?? alert.actorId}/${alert.clinicId ?? ""}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
               <ShieldAlert size={18} className="mt-0.5 shrink-0 text-[var(--status-warning-fg)]" aria-hidden="true" />
-              <div className="min-w-0 space-y-1 text-[var(--text-sm)]">
+              <div className="min-w-0 space-y-1 text-[length:var(--text-sm)]">
                 <p className="font-medium text-[var(--color-text)]">
                   {alert.kind === "auth.login_failed"
                     ? `${alert.count} lượt đăng nhập thất bại từ cùng địa chỉ IP`

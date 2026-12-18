@@ -218,7 +218,15 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
 
       {/* Invoice Table */}
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs">
-        <table className="min-w-full divide-y divide-gray-200 text-sm">
+        {loading ? (
+          <div className="py-12 text-center text-gray-400">
+            <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+            <p className="mt-2 text-sm">Đang tải danh sách hóa đơn...</p>
+          </div>
+        ) : filteredInvoices.length === 0 ? (
+          <p className="py-12 text-center text-sm text-gray-400">Không tìm thấy hóa đơn nào</p>
+        ) : (
+        <table className="min-w-[860px] divide-y divide-gray-200 text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left font-medium text-gray-500">
@@ -248,23 +256,9 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {loading ? (
-              <tr>
-                <td colSpan={8} className="py-12 text-center text-gray-400">
-                  <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                  <p className="mt-2 text-sm">Đang tải danh sách hóa đơn...</p>
-                </td>
-              </tr>
-            ) : filteredInvoices.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-12 text-center text-gray-400">
-                  Không tìm thấy hóa đơn nào
-                </td>
-              </tr>
-            ) : (
-              filteredInvoices.map((inv) => (
+            {filteredInvoices.map((inv) => (
                 <tr key={inv.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3.5 font-medium text-blue-600">
+                  <td className="whitespace-nowrap px-4 py-3.5 font-medium text-blue-600">
                     <Link
                       href={`/invoices/${inv.id}`}
                       className="hover:underline"
@@ -272,10 +266,10 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
                       {inv.invoiceNumber}
                     </Link>
                   </td>
-                  <td className="px-4 py-3.5 text-gray-900 font-medium">
+                  <td className="whitespace-nowrap px-4 py-3.5 font-medium text-gray-900">
                     {inv.patientName}
                   </td>
-                  <td className="px-4 py-3.5 text-gray-500">
+                  <td className="whitespace-nowrap px-4 py-3.5 text-gray-500">
                     {formatDate(inv.issuedAt)}
                   </td>
                   <td className="px-4 py-3.5 text-right font-semibold text-gray-900">
@@ -297,7 +291,7 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
                     <InvoiceStatusBadge status={inv.status} />
                   </td>
                   <td className="px-4 py-3.5 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                       {(inv.status === "Unpaid" ||
                         inv.status === "PartiallyPaid") && (
                         <button
@@ -323,10 +317,15 @@ export function InvoiceListView({ clinicId }: InvoiceListViewProps) {
                     </div>
                   </td>
                 </tr>
-              ))
-            )}
+              ))}
           </tbody>
         </table>
+        )}
+        {!loading && filteredInvoices.length > 0 && (
+          <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500 md:hidden">
+            Vuốt ngang để xem thêm cột.
+          </p>
+        )}
       </div>
 
       {/* Create Modal */}

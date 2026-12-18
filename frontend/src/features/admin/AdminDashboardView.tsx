@@ -191,7 +191,7 @@ function AdminDashboardData() {
       <AdminPanel padding="compact">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap gap-3">
-            <label className="flex flex-col gap-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label className="flex flex-col gap-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               Ngày báo cáo
               <input
                 type="date"
@@ -205,7 +205,7 @@ function AdminDashboardData() {
                 }}
               />
             </label>
-            <label className="flex flex-col gap-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label className="flex flex-col gap-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               Chi nhánh
               <select className="ui-field min-w-52" value={clinic} onChange={(event) => setClinic(event.target.value)}>
                 <option value="">Tất cả chi nhánh</option>
@@ -215,7 +215,7 @@ function AdminDashboardData() {
               </select>
             </label>
           </div>
-          <p className="text-[var(--text-xs)] text-[var(--color-text-muted)]">
+          <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
             {current ? `Cập nhật ${formatDateTime(current.updatedAt)}` : "Chưa có dữ liệu"}
           </p>
         </div>
@@ -237,7 +237,7 @@ function AdminDashboardData() {
 
       {current && branches.length === 0 && (
         <AdminPanel title="Chưa có chi nhánh trong báo cáo" description="Không có chi nhánh phù hợp ngày hoặc bộ lọc hiện tại.">
-          <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">Chọn ngày khác hoặc bỏ lọc chi nhánh để xem số liệu vận hành.</p>
+          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">Chọn ngày khác hoặc bỏ lọc chi nhánh để xem số liệu vận hành.</p>
         </AdminPanel>
       )}
 
@@ -254,7 +254,7 @@ function AdminDashboardData() {
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {statusCounts.map((item) => (
                 <li key={item.key} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-3 text-[var(--text-sm)]">
+                  <div className="flex items-baseline justify-between gap-3 text-[length:var(--text-sm)]">
                     <span className="text-[var(--color-text-muted)]">{item.label}</span>
                     <span className="font-semibold tabular-nums text-[var(--color-text)]">{formatNumber.format(item.count)}</span>
                   </div>
@@ -290,11 +290,11 @@ function Kpi({ icon: Icon, label, value, note }: { icon: typeof CalendarDays; la
   return (
     <div className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">{label}</p>
+        <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{label}</p>
         <Icon size={18} className="text-[var(--color-primary)]" aria-hidden="true" />
       </div>
       <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--color-text)]">{value}</p>
-      <p className="mt-1 text-[var(--text-xs)] text-[var(--color-text-muted)]">{note}</p>
+      <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{note}</p>
     </div>
   );
 }

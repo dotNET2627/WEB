@@ -25,6 +25,7 @@ import {
   CreditCard,
   BellRing,
   History,
+  UserCheck,
 } from "lucide-react";
 import { SITE } from "@/config/site";
 import Link from "next/link";
@@ -78,6 +79,7 @@ const allSections: NavItem[] = [
     children: [
       { href: "/doctors", label: "Bác sĩ & Ca trực", icon: Stethoscope, requiredPermission: "doctors.read" },
       { href: "/clinics", label: "Chi nhánh", icon: Building2, requiredPermission: "clinics.read" },
+      { href: "/clinic-users", label: "Tài khoản nhân sự", icon: UserCheck, requiredPermission: "settings.manage" },
     ],
   },
   { href: "/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },

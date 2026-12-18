@@ -26,7 +26,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
         <div role="status" aria-live="polite" className="w-full max-w-md rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
           <div className="mb-4 h-2 w-24 rounded-[var(--radius)] bg-[var(--color-primary-soft)]" aria-hidden="true" />
           <h2 className="text-[18px] font-semibold text-[var(--color-text)]">Đang xác thực quyền quản trị…</h2>
-          <p className="mt-2 text-[var(--text-sm)] leading-relaxed text-[var(--color-text-muted)]">
+          <p className="mt-2 text-[length:var(--text-sm)] leading-relaxed text-[var(--color-text-muted)]">
             Hệ thống đang kiểm tra phiên đăng nhập và vai trò SuperAdmin của tài khoản.
           </p>
           <div className="mt-5 space-y-2" aria-hidden="true">

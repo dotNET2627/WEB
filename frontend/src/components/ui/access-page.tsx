@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { SITE } from "@/config/site";
 
-export function AccessPage({ label, title, description, backHref = "/portal", backLabel = "Trang chủ", tone = "default", aside, children }: {
+export function AccessPage({ label, title, description, backHref, backLabel, tone = "default", aside, children }: {
   label: string;
   title: string;
   description: string;
@@ -24,9 +24,11 @@ export function AccessPage({ label, title, description, backHref = "/portal", ba
         <header className={clsx("border-b", admin ? "border-[var(--color-border)] bg-[var(--color-surface)]" : "border-slate-200")}>
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
             <Link href="/portal" className="inline-flex min-h-11 items-center text-lg font-semibold tracking-tight">{SITE.name}</Link>
-            <Link href={backHref} className="ui-button">
-              <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
-            </Link>
+            {backHref && backLabel && (
+              <Link href={backHref} className="ui-button">
+                <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
+              </Link>
+            )}
           </div>
         </header>
         <div className="mx-auto grid max-w-5xl gap-8 px-5 py-9 sm:px-8 sm:py-16 md:grid-cols-2 md:gap-12">
@@ -34,7 +36,7 @@ export function AccessPage({ label, title, description, backHref = "/portal", ba
             <p className={clsx("mb-3 text-sm font-semibold", admin ? "text-[var(--color-primary)]" : "text-brand")}>{label}</p>
             <h1 className={clsx("text-3xl font-semibold tracking-tight sm:text-4xl", admin ? "text-[var(--color-text)]" : "text-slate-900")}>{title}</h1>
             <p className={clsx("mt-3 max-w-sm text-sm leading-relaxed sm:text-base", admin ? "text-[var(--color-text-muted)]" : "text-slate-600")}>{description}</p>
-            {aside && <div className="mt-5 max-w-sm text-[var(--text-sm)] text-[var(--color-text)]">{aside}</div>}
+            {aside && <div className="mt-5 max-w-sm text-[length:var(--text-sm)] text-[var(--color-text)]">{aside}</div>}
           </div>
           <section aria-label={title} className={clsx("min-w-0 border-t pt-7 md:border-t-0 md:border-l md:pl-10 md:pt-0", admin ? "border-[var(--color-border)]" : "border-slate-200")}>
             {children}

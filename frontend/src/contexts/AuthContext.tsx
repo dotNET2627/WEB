@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient, executeRefreshToken, setAccessToken, setOnSessionExpired, setSelectedClinic, TOKEN_REFRESHED_EVENT } from "@/lib/api-client";
-import type { LoginRequest, LoginResponse, SwitchClinicResponse, User } from "@/types/auth";
+import type { LoginRequest, LoginResponse, SwitchClinicResponse, ImpersonateClinicResponse, User } from "@/types/auth";
 
 interface AuthContextType {
   user: User | null;
@@ -12,6 +12,7 @@ interface AuthContextType {
   login: (credentials: LoginRequest) => Promise<User>;
   logout: (redirectPath?: string) => Promise<void>;
   switchClinic: (targetClinicId: string) => Promise<void>;
+  impersonateClinic: (targetClinicId: string) => Promise<void>;
   hasPermission: (permission: string) => boolean;
 }
 
@@ -197,6 +198,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionCookies(profile);
   }, [scheduleSilentRefresh]);
 
+  const impersonateClinic = useCallback(async (targetClinicId: string) => {
+    const response = await apiClient.post<ImpersonateClinicResponse, never>(
+      `/api/v1/auth/impersonate-clinic/${targetClinicId}`
+    );
+
+    setAccessToken(response.accessToken);
+    setSelectedClinic(response.clinicId);
+    scheduleSilentRefresh(response.expiresIn);
+
+    // Refresh current user state with new clinic context
+    const profile = await apiClient.get<User>("/api/v1/auth/me");
+    setUser(profile);
+    setSessionCookies(profile);
+
+    // Redirect to clinic dashboard
+    window.location.href = "/dashboard";
+  }, [scheduleSilentRefresh]);
+
   const hasPermission = useCallback(
     (permission: string): boolean => {
       if (!user) return false;
@@ -215,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         switchClinic,
+        impersonateClinic,
         hasPermission
       }}
     >

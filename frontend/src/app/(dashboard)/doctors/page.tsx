@@ -230,7 +230,7 @@ function DoctorsContent() {
             <p className="font-semibold text-[var(--color-text)]">
               {doc.doctorName || "Bác sĩ chuyên khoa"}
             </p>
-            <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
+            <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
               {doc.email || "—"} • SĐT: {maskPhoneNumber(doc.phoneNumber)}
             </p>
           </div>
@@ -242,7 +242,7 @@ function DoctorsContent() {
         align: "left",
         sortable: true,
         render: (doc) => (
-          <span className="tabular-nums font-mono text-[var(--text-xs)] font-medium text-[var(--color-text)]">
+          <span className="tabular-nums font-mono text-[length:var(--text-xs)] font-medium text-[var(--color-text)]">
             {doc.medicalLicenseNumber || "Chưa cấp"}
           </span>
         )
@@ -274,7 +274,7 @@ function DoctorsContent() {
         render: (doc) => {
           const count = doc.workSchedules?.length || 0;
           return (
-            <span className="tabular-nums text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <span className="tabular-nums text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               {count > 0 ? `${count} ca/tuần` : "Chưa xếp ca"}
             </span>
           );
@@ -289,7 +289,7 @@ function DoctorsContent() {
             <button
               type="button"
               onClick={() => handleOpenDoctorDetail(doc)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius)] border border-[var(--color-border)] text-[length:var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               <span>Hồ sơ & Ca trực</span>
@@ -313,7 +313,7 @@ function DoctorsContent() {
   return (
     <div className="space-y-6 pb-12">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
+      <nav aria-label="Breadcrumb" className="text-[length:var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
         <Link href="/dashboard" className="hover:text-[var(--color-text)] transition">
           Tổng quan
         </Link>
@@ -328,11 +328,11 @@ function DoctorsContent() {
             <h1 className="text-[24px] font-semibold text-[var(--color-text)] leading-tight">
               Đội ngũ Bác sĩ
             </h1>
-            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[var(--text-xs)] font-medium tabular-nums">
+            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[length:var(--text-xs)] font-medium tabular-nums">
               {totalCount} bác sĩ
             </span>
           </div>
-          <p className="mt-1 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="mt-1 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Quản lý danh sách bác sĩ, chứng chỉ hành nghề, chuyên khoa và ma trận ca trực tuần hoàn tại cơ sở.
           </p>
         </div>
@@ -341,7 +341,7 @@ function DoctorsContent() {
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm bác sĩ</span>
@@ -359,7 +359,7 @@ function DoctorsContent() {
             placeholder="Tìm theo họ tên hoặc số chứng chỉ hành nghề..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+            className="w-full pl-9 pr-4 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
           />
         </div>
 
@@ -373,7 +373,7 @@ function DoctorsContent() {
                 setSpecialty(e.target.value);
                 setPage(1);
               }}
-              className="px-2.5 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
+              className="px-2.5 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
             >
               <option value="">Tất cả chuyên khoa</option>
               {SPECIALTIES.map((spec) => (
@@ -388,7 +388,7 @@ function DoctorsContent() {
             <button
               type="button"
               onClick={handleClearFilters}
-              className="px-2.5 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-xs)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition cursor-pointer"
+              className="px-2.5 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition cursor-pointer"
             >
               Xóa bộ lọc
             </button>
@@ -401,6 +401,7 @@ function DoctorsContent() {
         columns={columns}
         data={doctors}
         keyExtractor={(doc) => doc.id}
+        minWidth="900px"
         isLoading={isLoading}
         error={error}
         onRetry={fetchDoctors}
@@ -418,7 +419,7 @@ function DoctorsContent() {
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm bác sĩ đầu tiên</span>
@@ -484,7 +485,7 @@ function DoctorsContent() {
                   value={createUserId}
                   onChange={(e) => setCreateUserId(e.target.value)}
                   placeholder="ví dụ: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] font-mono text-[var(--text-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] font-mono text-[length:var(--text-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </FormField>
 
@@ -501,7 +502,7 @@ function DoctorsContent() {
                   value={createLicense}
                   onChange={(e) => setCreateLicense(e.target.value)}
                   placeholder="ví dụ: 012345/BYT-CCHN"
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </FormField>
 
@@ -515,7 +516,7 @@ function DoctorsContent() {
                     id="create-specialty"
                     value={createSpecialty}
                     onChange={(e) => setCreateSpecialty(e.target.value)}
-                    className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)] cursor-pointer"
+                    className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)] cursor-pointer"
                   >
                     {SPECIALTIES.map((spec) => (
                       <option key={spec} value={spec}>
@@ -538,7 +539,7 @@ function DoctorsContent() {
                     max="60"
                     value={createExp}
                     onChange={(e) => setCreateExp(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                    className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                   />
                 </FormField>
               </div>
@@ -553,7 +554,7 @@ function DoctorsContent() {
                   rows={2}
                   value={createBio}
                   onChange={(e) => setCreateBio(e.target.value)}
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </FormField>
 
@@ -562,14 +563,14 @@ function DoctorsContent() {
                   type="button"
                   disabled={isCreating}
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isCreating}
-                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
                 >
                   {isCreating ? "Đang thêm..." : "Thêm bác sĩ"}
                 </button>

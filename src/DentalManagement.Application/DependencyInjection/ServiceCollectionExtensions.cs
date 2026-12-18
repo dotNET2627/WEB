@@ -14,6 +14,7 @@ using DentalManagement.Application.Expenses.CancelExpense;
 using DentalManagement.Application.Expenses.CreateExpense;
 using DentalManagement.Application.Expenses.ListExpenses;
 using DentalManagement.Application.Expenses.UpdateExpense;
+using DentalManagement.Application.Identity.Commands.ImpersonateClinic;
 using DentalManagement.Application.Identity.Commands.Login;
 using DentalManagement.Application.Identity.Commands.RefreshToken;
 using DentalManagement.Application.Identity.Commands.RevokeToken;
@@ -46,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICommandHandler<RefreshTokenCommand, Result<RefreshTokenResponseDto>>, RefreshTokenCommandHandler>();
         services.AddScoped<ICommandHandler<RevokeTokenCommand, Result>, RevokeTokenCommandHandler>();
         services.AddScoped<ICommandHandler<SwitchClinicCommand, Result<SwitchClinicResponseDto>>, SwitchClinicCommandHandler>();
+        services.AddScoped<ICommandHandler<ImpersonateClinicCommand, Result<ImpersonateClinicResponseDto>>, ImpersonateClinicCommandHandler>();
         services.AddScoped<IQueryHandler<GetCurrentUserQuery, Result<CurrentUserDto>>, GetCurrentUserQueryHandler>();
 
         // Feature Handlers
@@ -54,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPatientDoctorDirectory, PatientDoctorDirectory>();
         services.AddScoped<DentalManagement.Application.Prescriptions.PrescriptionService>();
         services.AddScoped<DentalManagement.Application.Administration.StaffAdministration>();
+        services.AddScoped<DentalManagement.Application.Administration.ClinicStaffAdministration>();
         services.AddScoped<DentalManagement.Application.Administration.AuditReview>();
         services.AddScoped<DentalManagement.Application.Administration.AuditLogService>();
         services.AddScoped<DentalManagement.Application.Invoices.VietQr.TransferReconciliation>();

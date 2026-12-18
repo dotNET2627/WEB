@@ -221,11 +221,11 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
             <h3 className="text-[18px] font-semibold text-[var(--color-text)]">
               Hình ảnh
             </h3>
-            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[var(--text-xs)] font-medium tabular-nums">
+            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[length:var(--text-xs)] font-medium tabular-nums">
               {images.length} ảnh
             </span>
           </div>
-          <p className="mt-1 text-[var(--text-xs)] text-[var(--color-text-muted)]">
+          <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
             Lưu trữ phim chụp Panorama, cận chóp và hình ảnh nha khoa đối chiếu quá trình điều trị.
           </p>
         </div>
@@ -234,7 +234,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
           <button
             type="button"
             onClick={() => setIsComparing(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
           >
             <Columns className="w-4 h-4 text-[var(--color-primary)]" />
             <span>So sánh Trước - Sau</span>
@@ -243,7 +243,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
           <button
             type="button"
             onClick={() => setIsUploadOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-xs)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-xs)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
           >
             <Upload className="w-4 h-4" />
             <span>Tải ảnh X-quang</span>
@@ -252,7 +252,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
       </div>
 
       {/* Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[var(--text-xs)]">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[length:var(--text-xs)]">
         <button
           type="button"
           onClick={() => setFilterType("all")}
@@ -295,17 +295,17 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
       {isLoading ? (
         <div className="py-16 text-center">
           <div className="inline-block w-8 h-8 border-3 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin" />
-          <p className="mt-2 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="mt-2 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Đang tải thư viện phim...
           </p>
         </div>
       ) : filteredImages.length === 0 ? (
         <div className="text-center py-12 p-6 rounded-[var(--radius)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]">
           <Layers className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-2 opacity-50" />
-          <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <p className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             Chưa có hình ảnh nào trong danh mục này
           </p>
-          <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1">
+          <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-1">
             Bấm nút &ldquo;Tải ảnh X-quang&rdquo; để thêm phim chụp vào hồ sơ điều trị.
           </p>
         </div>
@@ -368,13 +368,13 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1.5">
+                  <div className="flex items-center gap-1.5 text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-1.5">
                     <Calendar className="w-3.5 h-3.5" />
                     <span className="tabular-nums">Chụp ngày: {formatDate(img.capturedAt ?? "")}</span>
                   </div>
 
                   {img.notes && (
-                    <p className="text-[var(--text-xs)] text-[var(--color-text)] mt-2 line-clamp-2 bg-[var(--color-bg)] p-2 rounded-[var(--radius)]">
+                    <p className="text-[length:var(--text-xs)] text-[var(--color-text)] mt-2 line-clamp-2 bg-[var(--color-bg)] p-2 rounded-[var(--radius)]">
                       {img.notes}
                     </p>
                   )}
@@ -450,7 +450,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
             <form onSubmit={handleUploadSubmit} className="space-y-4">
               {/* File picker */}
               <div>
-                <label className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                <label className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                   Tệp phim chụp (bắt buộc)
                 </label>
                 <input
@@ -491,10 +491,10 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-[var(--color-border-input)] rounded-[var(--radius)] hover:bg-[var(--color-bg)] cursor-pointer transition text-center"
                   >
                     <Upload className="w-8 h-8 text-[var(--color-text-muted)] mb-2" />
-                    <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+                    <p className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
                       Bấm vào đây để chọn tệp ảnh từ máy
                     </p>
-                    <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1">
+                    <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-1">
                       Hỗ trợ DICOM, PNG và JPEG (tối đa 15 MB)
                     </p>
                   </div>
@@ -503,7 +503,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
 
               {/* Title */}
               <div>
-                <label htmlFor="upload-img-title" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                <label htmlFor="upload-img-title" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                   Tiêu đề hình ảnh (bắt buộc)
                 </label>
                 <input
@@ -513,21 +513,21 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
                   placeholder="Ví dụ: Phim toàn cảnh kiểm tra khớp cắn..."
-                  className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </div>
 
               {/* Type & Tooth */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="upload-img-type" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                  <label htmlFor="upload-img-type" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                     Loại hình ảnh
                   </label>
                   <select
                     id="upload-img-type"
                     value={uploadType}
                     onChange={(e) => setUploadType(e.target.value as MedicalImageType)}
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
+                    className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
                   >
                     {IMAGE_TYPES.map((t) => (
                       <option key={t.type} value={t.type}>
@@ -538,7 +538,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="upload-img-tooth" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                  <label htmlFor="upload-img-tooth" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                     Răng liên quan (tùy chọn)
                   </label>
                   <input
@@ -549,7 +549,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     value={uploadTooth}
                     onChange={(e) => setUploadTooth(e.target.value)}
                     placeholder="ví dụ: 16"
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
+                    className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
                   />
                 </div>
               </div>
@@ -557,14 +557,14 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
               {/* Comparison Role & Date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="upload-img-role" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                  <label htmlFor="upload-img-role" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                     Mục đích so sánh
                   </label>
                   <select
                     id="upload-img-role"
                     value={uploadRole}
                     onChange={(e) => setUploadRole(e.target.value as "before" | "after" | "regular")}
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
+                    className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
                   >
                     <option value="regular">Thường quy / Định kỳ</option>
                     <option value="before">Trước can thiệp (Before)</option>
@@ -573,7 +573,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                 </div>
 
                 <div>
-                  <label htmlFor="upload-img-date" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                  <label htmlFor="upload-img-date" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                     Ngày chụp
                   </label>
                   <input
@@ -581,14 +581,14 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                     type="date"
                     value={uploadDate}
                     onChange={(e) => setUploadDate(e.target.value)}
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
+                    className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
                   />
                 </div>
               </div>
 
               {/* Clinical Notes */}
               <div>
-                <label htmlFor="upload-img-notes" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+                <label htmlFor="upload-img-notes" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
                   Ghi chú chẩn đoán hình ảnh
                 </label>
                 <textarea
@@ -597,7 +597,7 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                   value={uploadNotes}
                   onChange={(e) => setUploadNotes(e.target.value)}
                   placeholder="Ghi nhận tiêu xương, u nang quanh chóp hoặc hướng răng mọc..."
-                  className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)]"
                 />
               </div>
 
@@ -606,14 +606,14 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
                   type="button"
                   disabled={isUploading}
                   onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isUploading}
-                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
                 >
                   {isUploading ? "Đang tải lên..." : "Lưu phim chụp"}
                 </button>

@@ -36,7 +36,7 @@ export function AdminAlert({
   return (
     <div
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
-      className={clsx("flex items-start gap-3 rounded-[var(--radius)] px-4 py-3 text-[var(--text-sm)]", alertStyles[tone])}
+      className={clsx("flex items-start gap-3 rounded-[var(--radius)] px-4 py-3 text-[length:var(--text-sm)]", alertStyles[tone])}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1 leading-relaxed">{children}</div>
@@ -64,9 +64,9 @@ export function AdminPageHeader({
   return (
     <header className="flex flex-col gap-4 border-b border-[var(--color-border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-[var(--text-xs)] font-semibold uppercase tracking-[0.12em] text-[var(--color-primary)]">{eyebrow}</p>}
-        <h1 className="text-[var(--text-h1)] font-semibold leading-tight text-[var(--color-text)]">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-[var(--text-sm)] leading-relaxed text-[var(--color-text-muted)]">{description}</p>}
+        {eyebrow && <p className="mb-1 text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.12em] text-[var(--color-primary)]">{eyebrow}</p>}
+        <h1 className="text-[length:var(--text-h1)] font-semibold leading-tight text-[var(--color-text)]">{title}</h1>
+        {description && <p className="mt-1 max-w-2xl text-[length:var(--text-sm)] leading-relaxed text-[var(--color-text-muted)]">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -98,7 +98,7 @@ export function AdminPanel({
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             {title && <h2 className="text-[18px] font-semibold text-[var(--color-text)]">{title}</h2>}
-            {description && <p className="mt-1 text-[var(--text-sm)] text-[var(--color-text-muted)]">{description}</p>}
+            {description && <p className="mt-1 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
@@ -123,6 +123,7 @@ export function AdminActionDialog({
   error,
   requireReason = true,
   requirePassword = true,
+  passwordLabel = "Mật khẩu quản trị",
   onClose,
   onConfirm
 }: {
@@ -135,6 +136,7 @@ export function AdminActionDialog({
   error?: string;
   requireReason?: boolean;
   requirePassword?: boolean;
+  passwordLabel?: string;
   onClose: () => void;
   onConfirm: (input: AdminActionInput) => void | Promise<void>;
 }) {
@@ -172,8 +174,8 @@ export function AdminActionDialog({
         <fieldset disabled={busy} className="space-y-4">
           {requireReason && (
             <div className="space-y-1.5">
-              <label htmlFor={reasonId} className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-                Lý do thay đổi <span className="text-[var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span>
+              <label htmlFor={reasonId} className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+                Lý do thay đổi <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span>
               </label>
               <textarea
                 id={reasonId}
@@ -189,8 +191,8 @@ export function AdminActionDialog({
           )}
           {requirePassword && (
             <div className="space-y-1.5">
-              <label htmlFor={passwordId} className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-                Mật khẩu quản trị <span className="text-[var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span>
+              <label htmlFor={passwordId} className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+                {passwordLabel} <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span>
               </label>
               <input
                 id={passwordId}

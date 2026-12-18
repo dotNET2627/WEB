@@ -93,7 +93,7 @@ export function MedicalHistoryTab({
               Tiền sử bệnh lý & Cảnh báo an toàn y khoa
             </h3>
           </div>
-          <p className="mt-1 text-[var(--text-xs)] text-[var(--color-text-muted)]">
+          <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
             Dữ liệu dị ứng thuốc, bệnh lý toàn thân và đơn thuốc đặc trị đang dùng (quy tắc an toàn bệnh nhân trước thẩm mỹ).
           </p>
         </div>
@@ -101,7 +101,7 @@ export function MedicalHistoryTab({
         <button
           type="button"
           onClick={() => setIsAdding(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-xs)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-xs)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Thêm cảnh báo bệnh lý</span>
@@ -138,7 +138,7 @@ export function MedicalHistoryTab({
             <button
               type="button"
               onClick={() => setIsAdding(false)}
-              className="text-[var(--text-xs)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
             >
               Hủy
             </button>
@@ -155,7 +155,7 @@ export function MedicalHistoryTab({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="ví dụ: Dị ứng Penicillin, Huyết áp cao..."
-                    className="w-full px-3 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+                    className="w-full px-3 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
                   />
                 </FormField>
               </div>
@@ -166,7 +166,7 @@ export function MedicalHistoryTab({
                     id="cond-type"
                     value={type}
                     onChange={(e) => setType(e.target.value as typeof type)}
-                    className="w-full px-3 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
+                    className="w-full px-3 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
                   >
                     <option value="allergy">Dị ứng thuốc / thức ăn</option>
                     <option value="chronic">Bệnh toàn thân (Tim mạch/Tiểu đường)</option>
@@ -184,7 +184,7 @@ export function MedicalHistoryTab({
                     id="cond-severity"
                     value={severity}
                     onChange={(e) => setSeverity(e.target.value as typeof severity)}
-                    className="w-full px-3 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
+                    className="w-full px-3 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
                   >
                     <option value="mild">Nhẹ (Theo dõi thông thường)</option>
                     <option value="moderate">Trung bình (Thận trọng can thiệp)</option>
@@ -201,7 +201,7 @@ export function MedicalHistoryTab({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="ví dụ: Chống chỉ định gây tê có co mạch, dùng Erythromycin thay thế..."
-                    className="w-full px-3 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+                    className="w-full px-3 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
                   />
                 </FormField>
               </div>
@@ -211,14 +211,14 @@ export function MedicalHistoryTab({
               <button
                 type="button"
                 onClick={() => setIsAdding(false)}
-                className="px-3 py-1.5 text-[var(--text-xs)] border border-[var(--color-border)] rounded-[var(--radius)] hover:bg-[var(--color-bg)]"
+                className="px-3 py-1.5 text-[length:var(--text-xs)] border border-[var(--color-border)] rounded-[var(--radius)] hover:bg-[var(--color-bg)]"
               >
                 Hủy bỏ
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-1.5 text-[var(--text-xs)] rounded-[var(--radius)] bg-[var(--color-primary)] text-white font-medium hover:bg-[var(--color-primary-hover)]"
+                className="px-4 py-1.5 text-[length:var(--text-xs)] rounded-[var(--radius)] bg-[var(--color-primary)] text-white font-medium hover:bg-[var(--color-primary-hover)]"
               >
                 {isSubmitting ? "Đang lưu..." : "Lưu vào hồ sơ"}
               </button>
@@ -234,7 +234,7 @@ export function MedicalHistoryTab({
           <h4 className="text-[15px] font-semibold text-emerald-900">
             Chưa ghi nhận tiền sử dị ứng hoặc bệnh mãn tính
           </h4>
-          <p className="text-[var(--text-xs)] text-emerald-700 mt-1">
+          <p className="text-[length:var(--text-xs)] text-emerald-700 mt-1">
             Bác sĩ hoặc lễ tân đã đối soát nhưng không phát hiện tiền sử bất lợi. Bấm nút phía trên nếu phát sinh ghi chú mới.
           </p>
         </div>

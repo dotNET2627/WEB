@@ -210,7 +210,7 @@ export function ReceptionView({ clinicId }: { clinicId: string }) {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-100 bg-white shadow-sm">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <th className="px-4 py-3">Giờ hẹn</th>

@@ -206,7 +206,7 @@ export function CreateInvoiceModal({
                 {lines.map((line, idx) => (
                   <div
                     key={line._key}
-                    className="grid grid-cols-12 gap-2 items-start rounded-lg border border-gray-200 p-3"
+                    className="grid grid-cols-12 gap-2 items-end rounded-lg border border-gray-200 p-3 sm:items-start"
                   >
                     {services.length > 0 && (
                       <select
@@ -225,7 +225,7 @@ export function CreateInvoiceModal({
                       </select>
                     )}
                     {/* Description */}
-                    <div className="col-span-5">
+                    <div className="col-span-12 sm:col-span-5">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           Mô tả *
@@ -243,7 +243,7 @@ export function CreateInvoiceModal({
                       />
                     </div>
                     {/* Tooth */}
-                    <div className="col-span-2">
+                    <div className="col-span-4 sm:col-span-2">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           Răng số
@@ -262,7 +262,7 @@ export function CreateInvoiceModal({
                       />
                     </div>
                     {/* Qty */}
-                    <div className="col-span-1">
+                    <div className="col-span-2 sm:col-span-1">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           SL
@@ -281,7 +281,7 @@ export function CreateInvoiceModal({
                       />
                     </div>
                     {/* Unit price */}
-                    <div className="col-span-3">
+                    <div className="col-span-4 sm:col-span-3">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           Đơn giá (₫)
@@ -300,7 +300,7 @@ export function CreateInvoiceModal({
                       />
                     </div>
                     {/* Remove */}
-                    <div className={`col-span-1 flex ${idx === 0 ? "mt-5" : ""} justify-center`}>
+                    <div className={`col-span-2 flex sm:col-span-1 ${idx === 0 ? "sm:mt-5" : ""} items-center justify-center self-end sm:self-start`}>
                       <button
                         type="button"
                         onClick={() => removeLine(line._key)}

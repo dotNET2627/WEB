@@ -28,8 +28,36 @@ const labelsByKind = {
   invoice: invoiceLabels,
 } as const;
 
+const toothConditionLabels: Record<string, string> = {
+  Healthy: "Bình thường",
+  Caries: "Sâu răng",
+  Filled: "Đã trám",
+  Extracted: "Đã nhổ",
+  Crown: "Răng chụp",
+  RootCanon: "Điều trị tủy",
+  RootCanal: "Điều trị tủy",
+  Bridge: "Cầu răng",
+  Implant: "Cấy ghép Implant",
+};
+
+const toothSurfaceLabels: Record<string, string> = {
+  M: "mặt gần",
+  D: "mặt xa",
+  O: "mặt nhai",
+  B: "mặt ngoài",
+  L: "mặt trong",
+};
+
+export function toothConditionLabel(condition: string): string {
+  return toothConditionLabels[condition] ?? "Đang cập nhật";
+}
+
+export function toothSurfaceLabel(surface: string): string {
+  return toothSurfaceLabels[surface] ?? "";
+}
+
 export function visitStatusLabel(status: string): string {
-  return visitLabels[status] ?? status;
+  return visitLabels[status] ?? "Đang cập nhật";
 }
 
 const toneByStatus: Record<string, string> = {
@@ -51,7 +79,7 @@ export function StatusBadge({ kind, status }: { kind: "visit" | "prescription" |
   const tone = toneByStatus[status] ?? "bg-slate-100 text-slate-700 ring-slate-200";
   return (
     <span className={`inline-flex self-start rounded-lg px-2 py-1 text-xs font-medium ring-1 ${tone}`}>
-      {labelsByKind[kind][status] ?? status}
+      {labelsByKind[kind][status] ?? "Đang cập nhật"}
     </span>
   );
 }

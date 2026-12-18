@@ -48,8 +48,6 @@ function CredentialsForm({ admin }: { admin: boolean }) {
       label={admin ? "Khu vực quản trị" : "Nhân viên phòng khám"}
       title={admin ? "Đăng nhập quản trị" : "Đăng nhập nhân viên"}
       description={admin ? "Dùng tài khoản SuperAdmin để quản lý chi nhánh, phân quyền và nhật ký kiểm toán." : "Dùng tài khoản do phòng khám cấp để mở lịch làm việc và hồ sơ tại chi nhánh của bạn."}
-      backHref={admin ? "/login" : "/portal"}
-      backLabel={admin ? "Cổng nhân viên" : "Cổng bệnh nhân"}
       tone={admin ? "admin" : "default"}
       aside={admin ? (
         <ul className="space-y-2">
@@ -67,9 +65,9 @@ function CredentialsForm({ admin }: { admin: boolean }) {
       ) : undefined}
     >
       {searchParams.get("passwordChanged") === "1" && (
-        <p className="mb-4 rounded-[var(--radius)] bg-[var(--status-success-bg)] p-3 text-[var(--text-sm)] text-[var(--status-success-fg)]" role="status">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</p>
+        <p className="mb-4 rounded-[var(--radius)] bg-[var(--status-success-bg)] p-3 text-[length:var(--text-sm)] text-[var(--status-success-fg)]" role="status">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</p>
       )}
-      {message && <p className="mb-4 rounded-[var(--radius)] border border-[var(--color-danger)] bg-[var(--status-danger-bg)] p-3 text-[var(--text-sm)] text-[var(--status-danger-fg)]" role="alert">{message}</p>}
+      {message && <p className="mb-4 rounded-[var(--radius)] border border-[var(--color-danger)] bg-[var(--status-danger-bg)] p-3 text-[length:var(--text-sm)] text-[var(--status-danger-fg)]" role="alert">{message}</p>}
       <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <div>
           <label className="mb-1.5 block text-sm font-semibold" htmlFor="staff-email">Email</label>

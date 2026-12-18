@@ -271,11 +271,11 @@ export default function ClinicsPage() {
           <AlertCircle className="w-6 h-6" />
         </div>
         <h2 className="text-[18px] font-semibold text-[var(--color-text)]">Không thể tải thông tin phòng khám</h2>
-        <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">{error ?? "Dữ liệu không tồn tại."}</p>
+        <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{error ?? "Dữ liệu không tồn tại."}</p>
         <button
           type="button"
           onClick={loadClinicData}
-          className="inline-flex items-center gap-2 px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-bg)] transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-bg)] transition cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" />
           <span>Thử lại</span>
@@ -287,7 +287,7 @@ export default function ClinicsPage() {
   return (
     <div className="space-y-6 pb-24">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
+      <nav aria-label="Breadcrumb" className="text-[length:var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
         <Link href="/dashboard" className="hover:text-[var(--color-text)] transition">
           Tổng quan
         </Link>
@@ -306,7 +306,7 @@ export default function ClinicsPage() {
               {clinic.isActive ? "Đang hoạt động" : "Tạm ngừng hoạt động"}
             </StatusTag>
           </div>
-          <p className="mt-1 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="mt-1 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Cấu hình thông tin địa chỉ, liên hệ và khung giờ hoạt động định kỳ của cơ sở hiện tại.
           </p>
         </div>
@@ -315,7 +315,7 @@ export default function ClinicsPage() {
           <button
             type="button"
             onClick={() => setIsStatusDialogOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
           >
             <Power className="w-4 h-4 text-[var(--color-text-muted)]" />
             <span>{clinic.isActive ? "Tạm ngừng cơ sở" : "Kích hoạt cơ sở"}</span>
@@ -349,7 +349,7 @@ export default function ClinicsPage() {
                 setName(e.target.value);
                 setIsDirty(true);
               }}
-              className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
             />
           </FormField>
 
@@ -368,7 +368,7 @@ export default function ClinicsPage() {
                 setAddress(e.target.value);
                 setIsDirty(true);
               }}
-              className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
             />
           </FormField>
 
@@ -387,7 +387,7 @@ export default function ClinicsPage() {
                   setPhoneNumber(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
               />
             </FormField>
 
@@ -405,7 +405,7 @@ export default function ClinicsPage() {
                   setEmail(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
               />
             </FormField>
           </div>
@@ -423,7 +423,7 @@ export default function ClinicsPage() {
                 setDescription(e.target.value);
                 setIsDirty(true);
               }}
-              className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
             />
           </FormField>
 
@@ -440,7 +440,7 @@ export default function ClinicsPage() {
                 setLogo(e.target.value);
                 setIsDirty(true);
               }}
-              className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
             />
           </FormField>
         </div>
@@ -458,14 +458,14 @@ export default function ClinicsPage() {
             <button
               type="button"
               onClick={handleCopyMondayToWeekdays}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-xs)] font-medium text-[var(--color-primary)] hover:bg-[var(--color-bg)] transition cursor-pointer self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-primary)] hover:bg-[var(--color-bg)] transition cursor-pointer self-start sm:self-auto"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Áp dụng giờ Thứ Hai cho T3 – T6</span>
             </button>
           </div>
 
-          <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Khung giờ này sẽ hiển thị cho bệnh nhân khi đặt lịch hẹn trực tuyến và tra cứu cơ sở.
           </p>
 
@@ -487,7 +487,7 @@ export default function ClinicsPage() {
                       onChange={(e) => handleScheduleChange(day.key, "isOpen", e.target.checked)}
                       className="w-4 h-4 rounded text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer"
                     />
-                    <label htmlFor={`day-open-${day.key}`} className="text-[var(--text-sm)] font-medium text-[var(--color-text)] cursor-pointer">
+                    <label htmlFor={`day-open-${day.key}`} className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)] cursor-pointer">
                       {day.label}
                     </label>
                   </div>
@@ -499,25 +499,25 @@ export default function ClinicsPage() {
                         aria-label={`Giờ mở cửa ${day.label}`}
                         value={sch.openTime}
                         onChange={(e) => handleScheduleChange(day.key, "openTime", e.target.value)}
-                        className="px-2.5 py-1 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+                        className="px-2.5 py-1 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
                       />
-                      <span className="text-[var(--color-text-muted)] text-[var(--text-sm)]">đến</span>
+                      <span className="text-[var(--color-text-muted)] text-[length:var(--text-sm)]">đến</span>
                       <input
                         type="time"
                         aria-label={`Giờ đóng cửa ${day.label}`}
                         value={sch.closeTime}
                         onChange={(e) => handleScheduleChange(day.key, "closeTime", e.target.value)}
-                        className="px-2.5 py-1 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+                        className="px-2.5 py-1 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
                       />
                     </div>
                   ) : (
-                    <span className="text-[var(--text-sm)] text-[var(--color-text-muted)] italic">
+                    <span className="text-[length:var(--text-sm)] text-[var(--color-text-muted)] italic">
                       Đóng cửa / Nghỉ khám
                     </span>
                   )}
 
                   {dayError && (
-                    <p className="text-[var(--text-xs)] text-[var(--color-danger)] font-medium w-full sm:w-auto">
+                    <p className="text-[length:var(--text-xs)] text-[var(--color-danger)] font-medium w-full sm:w-auto">
                       {dayError}
                     </p>
                   )}
@@ -530,7 +530,7 @@ export default function ClinicsPage() {
         {/* Sticky Bottom Action Bar as per ADMIN_UI_RULES.md mục 5 */}
         <div className="fixed bottom-0 left-0 right-0 lg:left-60 z-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-3 shadow-[var(--shadow-overlay)]">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+            <div className="min-w-0 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
               {isDirty ? (
                 <span className="text-[var(--status-warning-fg)] font-medium">
                   Có thay đổi chưa lưu
@@ -545,7 +545,7 @@ export default function ClinicsPage() {
                 type="button"
                 disabled={!isDirty || isSaving}
                 onClick={loadClinicData}
-                className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-40 cursor-pointer"
+                className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-40 cursor-pointer"
               >
                 Hủy thay đổi
               </button>
@@ -553,7 +553,7 @@ export default function ClinicsPage() {
               <button
                 type="submit"
                 disabled={!isDirty || isSaving}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
               >
                 <Save className="w-4 h-4" />
                 <span>{isSaving ? "Đang lưu..." : "Lưu thay đổi"}</span>

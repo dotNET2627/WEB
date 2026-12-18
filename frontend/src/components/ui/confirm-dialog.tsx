@@ -89,7 +89,7 @@ export function ConfirmDialog({
             <h3 id="confirm-dialog-title" className="text-[18px] font-semibold text-[var(--color-text)]">
               {title}
             </h3>
-            <p id="confirm-dialog-description" className="mt-2 text-[var(--text-sm)] text-[var(--color-text-muted)] leading-relaxed">
+            <p id="confirm-dialog-description" className="mt-2 text-[length:var(--text-sm)] text-[var(--color-text-muted)] leading-relaxed">
               {description}
             </p>
           </div>
@@ -110,7 +110,7 @@ export function ConfirmDialog({
             type="button"
             disabled={isLoading}
             onClick={onClose}
-            className="px-3.5 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
+            className="px-3.5 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
           >
             {cancelLabel}
           </button>
@@ -121,7 +121,7 @@ export function ConfirmDialog({
             disabled={isLoading}
             onClick={onConfirm}
             className={clsx(
-              "px-4 py-2 rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-white transition disabled:opacity-60 cursor-pointer",
+              "px-4 py-2 rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-white transition disabled:opacity-60 cursor-pointer",
               isDestructive
                 ? "bg-[var(--color-danger)] hover:opacity-90"
                 : "bg-[var(--color-primary)] hover:opacity-90"

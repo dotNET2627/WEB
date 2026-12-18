@@ -90,13 +90,12 @@ test("Sổ khám rỗng: hiện empty state, hết chữ đang tải, font Be Vi
   ).toContain("Be Vietnam Pro");
 });
 
-test("Trang chủ mobile: hồ sơ, lịch tiếp theo, toa mới nhất, thẻ nợ nhiều trang, bottom bar 4 mục", async ({ page, baseURL }) => {
+test("Trang chủ mobile: hồ sơ, lịch tiếp theo, toa mới nhất, thẻ nợ nhiều trang", async ({ page, baseURL }) => {
   await mockLinkedHome(page, baseURL);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/portal/dashboard");
 
   await expect(page.getByRole("heading", { name: /Bệnh nhân thử nghiệm/ })).toBeVisible();
-  await expect(page.getByText("Chưa cấp mã")).toBeVisible();
   await expect(page.getByText("Nha khoa Trung tâm").first()).toBeVisible();
   await expect(page.getByText(/Chưa xác minh/)).toBeVisible();
 
@@ -104,24 +103,132 @@ test("Trang chủ mobile: hồ sơ, lịch tiếp theo, toa mới nhất, thẻ 
   expect(await page.getByText("Lịch hẹn sau").count()).toBe(0);
   await expect(page.getByRole("link", { name: /Đặt lịch/ }).first()).toBeVisible();
 
-  await expect(page.getByText("TT-001")).toBeVisible();
-  await expect(page.getByText(/150\.000/)).toBeVisible();
-
-  const nav = page.getByRole("navigation", { name: "Điều hướng dưới" });
-  await expect(nav).toBeVisible();
-  for (const [label, href] of [
-    ["Trang chủ", "/portal/dashboard"],
-    ["Đặt lịch", "/portal/booking"],
-    ["Sổ khám", "/portal/records"],
-    ["Tài khoản", "/portal/profile"],
-  ] as const) {
-    await expect(nav.getByRole("link", { name: new RegExp(label) })).toHaveAttribute("href", href);
-  }
-  await expect(nav.getByRole("link", { name: /Trang chủ/ })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: /Đặt lịch/ }).first()).toBeVisible();
+  await expect(page.getByText("Paracetamol", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText(/150\.000/).first()).toBeVisible();
+  await expect(page.getByText("TT-001", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/BN-001/)).toHaveCount(0);
 });
 
-test("Chưa liên kết hồ sơ: onboarding hiện và nút gửi không bị bottom bar che", async ({ page, baseURL }) => {
+test("Portal desktop 1440px: sidebar trái đủ 6 mục, không có nút mở danh mục", async ({ page, baseURL }) => {
+  await mockLinkedHome(page, baseURL);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/portal/dashboard");
+
+  const nav = page.getByRole("navigation", { name: "Danh mục" });
+  await expect(nav).toBeVisible();
+  for (const href of [
+    "/portal/dashboard",
+    "/portal/records",
+    "/portal/booking",
+    "/portal/invoices",
+    "/portal/prescriptions",
+    "/portal/profile",
+  ]) {
+    await expect(nav.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await expect(nav.locator('a[href="/portal/dashboard"]')).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Mở danh mục" })).toHaveCount(0);
+});
+
+test("Portal mobile 390px: hamburger mở drawer, đủ 6 mục, Escape đóng, bấm link đóng", async ({ page, baseURL }) => {
+  await mockLinkedHome(page, baseURL);
+  await page.route("**/api/portal/invoices?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/portal/dashboard");
+
+  const openButton = page.getByRole("button", { name: "Mở danh mục" });
+  await expect(openButton).toBeVisible();
+  await openButton.click();
+
+  const drawer = page.getByRole("complementary", { name: "Danh mục" }).last();
+  await expect(drawer).toBeVisible();
+  for (const href of [
+    "/portal/dashboard",
+    "/portal/records",
+    "/portal/booking",
+    "/portal/invoices",
+    "/portal/prescriptions",
+    "/portal/profile",
+  ]) {
+    await expect(drawer.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Đóng danh mục");
+
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0); // aside desktop display:none nên không có complementary nào
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Mở danh mục");
+
+  await openButton.click();
+  await drawer.locator('a[href="/portal/invoices"]').click();
+  await expect(page).toHaveURL(/\/portal\/invoices$/);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Mở danh mục");
+});
+
+test("Portal home: thông báo ưu tiên đúng và hướng dẫn 3 bước", async ({ page, baseURL }) => {
+  await mockLinkedHome(page, baseURL);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/portal/dashboard");
+
+  const alerts = page.locator("section", { has: page.getByRole("heading", { name: "Thông báo" }) });
+  await expect(alerts).toBeVisible();
+  await expect(alerts.getByText(/Còn 150\.000 đ chưa thanh toán/)).toBeVisible();
+  await expect(alerts.getByText(/Lịch hẹn/)).toBeVisible();
+  await expect(alerts.getByText(/Toa thuốc mới đã được phát hành/)).toBeVisible();
+  await expect(alerts.locator('a[href="/portal/invoices"]')).toBeVisible();
+  await expect(alerts.locator('a[href="/portal/records"]')).toBeVisible();
+  await expect(alerts.locator('a[href="/portal/prescriptions"]')).toBeVisible();
+  await expect(alerts.getByText(/TT-001/)).toHaveCount(0);
+
+  const order = await page.locator("main").innerText();
+  expect(order.indexOf("Còn 150.000 đ")).toBeLessThan(order.indexOf("Lịch hẹn"));
+  expect(order.indexOf("Lịch hẹn")).toBeLessThan(order.indexOf("Toa thuốc mới"));
+
+  const guide = page.locator("section", { has: page.getByRole("heading", { name: "Bắt đầu nhanh" }) });
+  await expect(guide).toBeVisible();
+  await expect(guide.locator("ol > li")).toHaveCount(3);
+  await expect(guide.locator('a[href="/portal/booking"]')).toBeVisible();
+  await expect(guide.getByText("Đến khám đúng giờ")).toBeVisible();
+  await expect(guide.locator('a[href="/portal/invoices"]')).toBeVisible();
+});
+
+test("Portal home: ẩn thông báo khi không có việc, toa thiếu issuedAt không lỗi", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "dental_patient_session", value: "a".repeat(64), url: baseURL! }]);
+  await page.route("**/api/portal/account", (route) =>
+    route.fulfill({ json: { hasLinkedRecord: true, profileRequired: false, profiles: [], fullName: "Bệnh nhân thử nghiệm" } }));
+  await page.route("**/api/portal/me", (route) =>
+    route.fulfill({ json: { fullName: "Bệnh nhân thử nghiệm", patientCode: "BN-001", clinicName: "Nha khoa Trung tâm", verificationStatus: "Verified" } }));
+  await page.route("**/api/portal/appointments?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+  await page.route("**/api/portal/prescriptions?*", (route) =>
+    route.fulfill({ json: { items: [{ code: "TT-NULL", status: "Issued", issuedAt: null, medicines: [] }], page: 1, pageSize: 20, totalCount: 1 } }));
+  await page.route("**/api/portal/invoices?*", (route) =>
+    route.fulfill({ json: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+
+  await page.goto("/portal/dashboard");
+  await expect(page.getByRole("heading", { name: /Xin chào/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Thông báo" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Bắt đầu nhanh" })).toBeVisible();
+});
+
+test("Portal: footer thật trên trang chủ và trang hóa đơn", async ({ page, baseURL }) => {
+  await mockLinkedHome(page, baseURL);
+  await page.goto("/portal/dashboard");
+
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toBeVisible();
+  await expect(footer.getByText("Dental Care").first()).toBeVisible();
+  for (const href of ["/portal/booking", "/portal/records", "/portal/invoices", "/portal/prescriptions"]) {
+    await expect(footer.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await expect(footer.getByText(/Cần hỗ trợ\? Liên hệ phòng khám/)).toBeVisible();
+  await expect(footer.getByText(/© \d{4}/)).toBeVisible();
+
+  await page.goto("/portal/invoices");
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+});
+
+test("Chưa liên kết hồ sơ: onboarding hiện và nút gửi không bị che", async ({ page, baseURL }) => {
   await page.context().addCookies([
     { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
   ]);
@@ -139,12 +246,9 @@ test("Chưa liên kết hồ sơ: onboarding hiện và nút gửi không bị b
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
   const submitBox = await submit.boundingBox();
-  const navBox = await page.getByRole("navigation", { name: "Điều hướng dưới" }).boundingBox();
   expect(submitBox).not.toBeNull();
-  expect(navBox).not.toBeNull();
-  const overlap = submitBox!.y < navBox!.y + navBox!.height && submitBox!.y + submitBox!.height > navBox!.y
-    && submitBox!.x < navBox!.x + navBox!.width && submitBox!.x + submitBox!.width > navBox!.x;
-  expect(overlap).toBe(false);
+  // Không còn bottom bar: nút gửi phải nằm trong viewport sau khi cuộn xuống cuối.
+  expect(submitBox!.y + submitBox!.height).toBeLessThanOrEqual(500 + 1);
 });
 
 async function mockBookingBase(page: Page, baseURL: string | undefined) {
@@ -228,7 +332,7 @@ test("Đặt lịch wizard 2 bước: bước 1 chưa gửi, bước 2 xem lại
   expect(posts).toEqual([{ doctorId: "d1", startsAt: slotAt, reason: "Đau răng hàm dưới" }]);
 });
 
-test("Sổ khám: bệnh sử, sơ đồ răng, trạng thái lạ nguyên văn, ẩn phân trang khi 1 trang", async ({ page, baseURL }) => {
+test("Sổ khám: bệnh sử, sơ đồ răng đã map tiếng Việt, trạng thái lạ không lộ mã, ẩn phân trang khi 1 trang", async ({ page, baseURL }) => {
   await page.context().addCookies([
     { name: "dental_patient_session", value: "a".repeat(64), url: baseURL! },
   ]);
@@ -244,7 +348,11 @@ test("Sổ khám: bệnh sử, sơ đồ răng, trạng thái lạ nguyên văn,
     }));
   await page.route("**/api/portal/odontogram", (route) =>
     route.fulfill({
-      json: [{ toothNumber: 11, condition: "Sâu răng", surfaces: ["Mặt nhai"], note: "Cần trám" }],
+      json: [
+        { toothNumber: 11, condition: "Caries", surfaces: ["O", "M"], note: "Cần trám" },
+        { toothNumber: 46, condition: "Implant", surfaces: [], note: "Trụ Implant Straumann" },
+        { toothNumber: 14, condition: "Bridge", surfaces: ["O"], note: "Cầu răng sứ 3 đơn vị" },
+      ],
     }));
   const day = 86_400_000;
   const at = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
@@ -275,8 +383,14 @@ test("Sổ khám: bệnh sử, sơ đồ răng, trạng thái lạ nguyên văn,
   await page.goto("/portal/records");
 
   await expect(page.getByText("Tiểu đường tuýp 2")).toBeVisible();
-  await expect(page.getByText(/Răng 11/)).toBeVisible();
-  await expect(page.getByText("SomeNewStatus")).toBeVisible();
+  await expect(page.getByText("Răng 11 · Sâu răng")).toBeVisible();
+  await expect(page.getByText("Mặt răng: mặt nhai, mặt gần")).toBeVisible();
+  await expect(page.getByText("Răng 46 · Cấy ghép Implant")).toBeVisible();
+  await expect(page.getByText("Răng 14 · Cầu răng")).toBeVisible();
+  await expect(page.getByText("Đang cập nhật").first()).toBeVisible();
+  for (const raw of ["SomeNewStatus", "Caries", "TT-OLD", "TT-NEW", "BN-001"]) {
+    await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
+  }
   await expect(page.getByRole("button", { name: "Trang trước" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Trang sau" })).toHaveCount(0);
   // Toa cũ không có dosage rỗng thì không render <p> rỗng — kiểm qua thẻ thuốc mới vẫn hiện.
@@ -287,8 +401,8 @@ test("Sổ khám: bệnh sử, sơ đồ răng, trạng thái lạ nguyên văn,
     return {
       newVisit: text.indexOf("Tái khám mới"),
       oldVisit: text.indexOf("Tái khám cũ"),
-      newRx: text.indexOf("TT-NEW"),
-      oldRx: text.indexOf("TT-OLD"),
+      newRx: text.indexOf("Thuốc mới"),
+      oldRx: text.indexOf("Thuốc cũ"),
     };
   });
   expect(order.newVisit).toBeGreaterThan(-1);
@@ -317,7 +431,8 @@ test("Toa thuốc 360px: dạng thẻ, không bảng cuộn ngang", async ({ pag
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/portal/prescriptions");
 
-  await expect(page.getByText("TT-360")).toBeVisible();
+  await expect(page.getByText("Paracetamol", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("TT-360")).toHaveCount(0);
   await expect(page.locator("table")).toHaveCount(0);
   const noHScroll = await page.evaluate(() => {
     const el = document.querySelector("main") ?? document.body;
@@ -327,7 +442,7 @@ test("Toa thuốc 360px: dạng thẻ, không bảng cuộn ngang", async ({ pag
   await expect(page.getByRole("button", { name: "Trang trước" })).toHaveCount(0);
 });
 
-test("Hoá đơn: thẻ với nhãn trạng thái đã map, mã lạ nguyên văn, hết mã Anh thô đã map", async ({ page, baseURL }) => {
+test("Hoá đơn: nhãn trạng thái tiếng Việt, không lộ mã hóa đơn hay mã trạng thái", async ({ page, baseURL }) => {
   await mockBookingBase(page, baseURL);
   await page.route("**/api/portal/invoices?*", (route) =>
     route.fulfill({
@@ -342,13 +457,12 @@ test("Hoá đơn: thẻ với nhãn trạng thái đã map, mã lạ nguyên vă
     }));
   await page.goto("/portal/invoices");
 
-  await expect(page.getByText("HD-TEST-1")).toBeVisible();
   await expect(page.getByText("Chưa thanh toán")).toBeVisible();
   await expect(page.getByText("Đã thanh toán")).toBeVisible();
-  await expect(page.getByText("MysteryStatus")).toBeVisible();
+  await expect(page.getByText("Đang cập nhật").first()).toBeVisible();
   await expect(page.getByText("100.000 đ", { exact: true })).toBeVisible();
   await expect(page.getByText(/Còn nợ: 150\.000 đ/)).toBeVisible();
-  for (const raw of ["Unpaid", "PartiallyPaid", "Paid", "Cancelled"]) {
+  for (const raw of ["Unpaid", "PartiallyPaid", "Paid", "Cancelled", "MysteryStatus", "HD-TEST-1", "HD-TEST-2", "HD-TEST-3"]) {
     await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
   }
 });
@@ -529,7 +643,11 @@ async function mockRichPortal(page: Page, baseURL: string | undefined) {
     }));
   await page.route("**/api/portal/odontogram", (route) =>
     route.fulfill({
-      json: [{ toothNumber: 11, condition: "Sâu răng", surfaces: ["Mặt nhai"], note: "Cần trám" }],
+      json: [
+        { toothNumber: 11, condition: "Caries", surfaces: ["O", "M"], note: "Cần trám" },
+        { toothNumber: 46, condition: "Implant", surfaces: [], note: "Trụ Implant Straumann" },
+        { toothNumber: 14, condition: "Bridge", surfaces: ["O"], note: "Cầu răng sứ 3 đơn vị" },
+      ],
     }));
   const day = 86_400_000;
   const at = (offsetDays: number) => new Date(Date.now() + offsetDays * day).toISOString();
@@ -603,38 +721,34 @@ for (const width of MATRIX_WIDTHS) {
 }
 
 for (const p of MATRIX_PAGES) {
-  test(`ma trận ${p.slug} 360px: bottom bar không che nút chính/phần tử cuối trong main`, async ({ page, baseURL }) => {
+  test(`ma trận ${p.slug} 360px: cuộn tới cuối, phần tử cuối trong main không bị che`, async ({ page, baseURL }) => {
     await mockRichPortal(page, baseURL);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(p.path);
     await expect(page.getByRole("heading", { name: p.heading }).first()).toBeVisible();
     await expect.poll(() => page.getByText("Đang tải…").count()).toBe(0);
-
-    const nav = page.getByRole("navigation", { name: "Điều hướng dưới" });
-    await expect(nav).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
-    // Trang không có nút/link trong main (records/toa/hoá đơn 1 trang) thì kiểm phần tử cuối hiển thị.
-    const overlap = await page.evaluate(() => {
-      const navEl = document.querySelector('nav[aria-label="Điều hướng dưới"]');
-      if (!navEl) return null;
-      const nr = navEl.getBoundingClientRect();
+    // Bottom bar đã bỏ: phần tử tương tác cuối trong main phải nằm trọn trong viewport.
+    const last = await page.evaluate(() => {
       const visible = (el: Element) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         return r.height > 0 && r.width > 0 && s.visibility !== "hidden" && s.display !== "none";
       };
       const interactives = [...document.querySelectorAll("main a, main button")].filter(visible);
-      const target = interactives.at(-1) ?? [...document.querySelectorAll("main *")].filter(visible).at(-1);
+      const target = (interactives.at(-1) ?? [...document.querySelectorAll("main *")].filter(visible).at(-1)) as HTMLElement | undefined;
       if (!target) return null;
       const tr = target.getBoundingClientRect();
       return {
-        hit: tr.bottom > nr.top && tr.top < nr.bottom && tr.right > nr.left && tr.left < nr.right,
+        covered: tr.bottom > window.innerHeight + 1 || tr.top < 0,
         tag: `${target.tagName.toLowerCase()}:"${(target.textContent ?? "").trim().slice(0, 40)}"`,
+        bottom: tr.bottom,
+        innerHeight: window.innerHeight,
       };
     });
-    expect(overlap, `${p.slug}: không tìm thấy phần tử cuối trong main`).not.toBeNull();
-    expect(overlap!.hit, `${p.slug}: ${overlap!.tag} bị bottom bar che`).toBe(false);
+    expect(last, `${p.slug}: không tìm thấy phần tử cuối trong main`).not.toBeNull();
+    expect(last!.covered, `${p.slug}: ${last!.tag} bottom=${last!.bottom} vượt viewport=${last!.innerHeight}`).toBe(false);
   });
 }
 

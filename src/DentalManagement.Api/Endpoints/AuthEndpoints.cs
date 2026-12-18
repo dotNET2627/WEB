@@ -1,14 +1,17 @@
 using DentalManagement.Api.Common;
 using DentalManagement.Api.Filters;
+using DentalManagement.Api.Security;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Identity.Commands.ChangePassword;
+using DentalManagement.Application.Identity.Commands.ImpersonateClinic;
 using DentalManagement.Application.Identity.Commands.Login;
 using DentalManagement.Application.Identity.Commands.RefreshToken;
 using DentalManagement.Application.Identity.Commands.RevokeToken;
 using DentalManagement.Application.Identity.Commands.SwitchClinic;
 using DentalManagement.Application.Identity.Queries.GetCurrentUser;
 using DentalManagement.Domain.Common;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DentalManagement.Api.Endpoints;
 
@@ -179,7 +182,42 @@ public static class AuthEndpoints
         .WithName("SwitchClinic")
         .RequireAuthorization();
 
-        // 5. Get Current User (Me)
+        // 5. Impersonate Clinic (SuperAdmin only)
+        group.MapPost("/impersonate-clinic/{clinicId:guid}", async (
+            Guid clinicId,
+            [FromServices] ICommandHandler<ImpersonateClinicCommand, Result<ImpersonateClinicResponseDto>> handler,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new ImpersonateClinicCommand(clinicId);
+            var result = await handler.Handle(command, cancellationToken);
+
+            if (result.IsFailure)
+            {
+                var error = result.Error!;
+                return error.Code switch
+                {
+                    "auth.forbidden" => Results.Problem(
+                        statusCode: StatusCodes.Status403Forbidden,
+                        title: "Quyền truy cập bị từ chối",
+                        detail: error.Message),
+                    "auth.clinic_not_found" => Results.Problem(
+                        statusCode: StatusCodes.Status404NotFound,
+                        title: "Không tìm thấy phòng khám",
+                        detail: error.Message),
+                    _ => Results.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Chuyển đổi chi nhánh thất bại",
+                        detail: error.Message)
+                };
+            }
+
+            return Results.Ok(result.Value);
+        })
+        .WithName("ImpersonateClinic")
+        .RequireAuthorization(PermissionAuthorizationHandler.SuperAdminPolicy)
+        .RequireRateLimiting("auth-impersonate");
+
+        // 6. Get Current User (Me)
         group.MapGet("/me", async (
             IQueryHandler<GetCurrentUserQuery, Result<CurrentUserDto>> handler,
             CancellationToken cancellationToken) =>

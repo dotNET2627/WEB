@@ -50,10 +50,9 @@ public class UpdateToothConditionValidatorTests
     }
 
     [Theory]
-    [InlineData("bridge")]
-    [InlineData("implant")]
     [InlineData("")]
     [InlineData(null)]
+    [InlineData("nonsense")]
     public void Validator_UnknownConditionToken_ShouldFail(string? condition)
     {
         var result = _validator.Validate(Command(condition: condition));
@@ -68,6 +67,8 @@ public class UpdateToothConditionValidatorTests
     [InlineData("extracted")]
     [InlineData("crown")]
     [InlineData("root_canal")]
+    [InlineData("bridge")]
+    [InlineData("implant")]
     public void Validator_KnownConditionTokens_ShouldPass(string condition)
     {
         var result = _validator.Validate(Command(condition: condition));
@@ -228,10 +229,28 @@ public class UpdateToothConditionHandlerTests
         AddPatient();
 
         var result = await _handler.Handle(new UpdateToothConditionCommand(
-            ClinicId, PatientId, 16, "bridge"), CancellationToken.None);
+            ClinicId, PatientId, 16, "nonsense"), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal("patient.invalid", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task Handle_ImplantAndBridge_ShouldPersistToken()
+    {
+        var patient = AddPatient();
+
+        var implant = await _handler.Handle(new UpdateToothConditionCommand(
+            ClinicId, PatientId, 46, "implant", [], "Trụ Implant Straumann", "bs-001"), CancellationToken.None);
+        var bridge = await _handler.Handle(new UpdateToothConditionCommand(
+            ClinicId, PatientId, 14, "bridge", ["O", "M"], "Cầu răng sứ 3 đơn vị", "bs-001"), CancellationToken.None);
+
+        Assert.True(implant.IsSuccess);
+        Assert.Equal("implant", implant.Value!.Condition);
+        Assert.True(bridge.IsSuccess);
+        Assert.Equal("bridge", bridge.Value!.Condition);
+        Assert.Equal("implant", patient.GetTooth(46)!.Condition.ToToken());
+        Assert.Equal("bridge", patient.GetTooth(14)!.Condition.ToToken());
     }
 
     [Fact]

@@ -86,7 +86,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
       )}
     >
       {iconMap[toast.type]}
-      <p className="flex-1 text-[var(--text-sm)] font-medium text-[var(--color-text)] leading-snug">
+      <p className="flex-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] leading-snug">
         {toast.message}
       </p>
       <button

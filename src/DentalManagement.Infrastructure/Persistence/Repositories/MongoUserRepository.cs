@@ -117,6 +117,13 @@ public sealed class MongoUserRepository : IUserRepository
         await _context.Users.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
     }
 
+    public Task<bool> AnyWithRoleAsync(Guid roleId, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<UserDocument>.Filter.ElemMatch(
+            user => user.Assignments, assignment => assignment.RoleId == roleId);
+        return _context.Users.Find(filter).AnyAsync(cancellationToken);
+    }
+
     public async Task UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
         var document = UserDocumentMapper.ToDocument(user);

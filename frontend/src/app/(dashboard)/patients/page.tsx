@@ -223,7 +223,7 @@ function PatientsContent() {
         width: "120px",
         sortable: true,
         render: (p) => (
-          <span className="font-mono text-[var(--text-xs)] font-bold tabular-nums text-[var(--color-primary)]">
+          <span className="font-mono text-[length:var(--text-xs)] font-bold tabular-nums text-[var(--color-primary)]">
             {p.patientCode || <span className="font-sans font-medium text-[var(--color-text-muted)]">Chưa cấp mã</span>}
           </span>
         )
@@ -258,7 +258,7 @@ function PatientsContent() {
         key: "phoneNumber",
         header: "Số điện thoại",
         render: (p) => (
-          <span className="tabular-nums font-mono text-[var(--text-sm)] text-[var(--color-text)]">
+          <span className="tabular-nums font-mono text-[length:var(--text-sm)] text-[var(--color-text)]">
             {maskPhoneNumber(p.phoneNumber)}
           </span>
         )
@@ -276,10 +276,10 @@ function PatientsContent() {
         render: (p) => {
           const age = calculateAge(p.dateOfBirth);
           return (
-            <span className="tabular-nums text-[var(--text-sm)] text-[var(--color-text)]">
+            <span className="tabular-nums text-[length:var(--text-sm)] text-[var(--color-text)]">
               {formatDate(p.dateOfBirth)}
               {age !== null && (
-                <span className="text-[var(--text-xs)] text-[var(--color-text-muted)] ml-1">
+                <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] ml-1">
                   ({age} tuổi)
                 </span>
               )}
@@ -291,7 +291,7 @@ function PatientsContent() {
         key: "createdAt",
         header: "Ngày tạo",
         render: (p) => (
-          <span className="tabular-nums text-[var(--text-xs)] text-[var(--color-text-muted)]">
+          <span className="tabular-nums text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
             {formatDate(p.createdAt)}
           </span>
         )
@@ -304,7 +304,7 @@ function PatientsContent() {
           <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
             <Link
               href={`/patients/${p.id}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius)] border border-[var(--color-border)] text-[length:var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5 text-[var(--color-primary)]" />
               <span>Hồ sơ & Sơ đồ răng</span>
@@ -340,7 +340,7 @@ function PatientsContent() {
   return (
     <div className="space-y-6 pb-12">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
+      <nav aria-label="Breadcrumb" className="text-[length:var(--text-sm)] text-[var(--color-text-muted)] flex items-center gap-2">
         <Link href="/dashboard" className="hover:text-[var(--color-text)] transition">
           Tổng quan
         </Link>
@@ -355,11 +355,11 @@ function PatientsContent() {
             <h1 className="text-[24px] font-semibold text-[var(--color-text)] leading-tight">
               Quản lý Bệnh nhân
             </h1>
-            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[var(--text-xs)] font-medium tabular-nums">
+            <span className="px-2 py-0.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[length:var(--text-xs)] font-medium tabular-nums">
               {totalCount} hồ sơ
             </span>
           </div>
-          <p className="mt-1 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="mt-1 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Tra cứu danh bạ hồ sơ, sơ đồ răng Odontogram 5 mặt giải phẫu, tiền sử bệnh lý và thư viện ảnh X-quang.
           </p>
         </div>
@@ -369,7 +369,7 @@ function PatientsContent() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Thêm bệnh nhân</span>
@@ -388,7 +388,7 @@ function PatientsContent() {
             placeholder="Tìm theo họ tên, email, số điện thoại hoặc mã bệnh nhân..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+            className="w-full pl-9 pr-4 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
           />
         </div>
 
@@ -396,7 +396,7 @@ function PatientsContent() {
           <button
             type="button"
             onClick={handleClearFilters}
-            className="px-2.5 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-xs)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition cursor-pointer"
+            className="px-2.5 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition cursor-pointer"
           >
             Xóa bộ lọc
           </button>
@@ -427,7 +427,7 @@ function PatientsContent() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Thêm bệnh nhân mới</span>

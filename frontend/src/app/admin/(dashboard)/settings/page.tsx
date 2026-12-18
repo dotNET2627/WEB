@@ -74,7 +74,7 @@ export default function AdminSettingsPage() {
               />
             </div>
 
-            <label className="mt-4 block max-w-xs space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label className="mt-4 block max-w-xs space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               <span>Số hàng mặc định mỗi trang</span>
               <select className="ui-field" name="admin-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value) as AdminPageSize)}>
                 <option value={20}>20 hàng</option>
@@ -84,7 +84,7 @@ export default function AdminSettingsPage() {
             </label>
 
             <div className="mt-4 overflow-hidden rounded-[var(--radius)] border border-[var(--color-border)]" aria-label="Xem trước mật độ bảng">
-              <table className="w-full text-left text-[var(--text-table)]">
+              <table className="w-full text-left text-[length:var(--text-table)]">
                 <thead className="border-b border-[var(--color-border)] bg-[var(--color-bg)]">
                   <tr><th className="px-3 py-2 font-semibold">Dòng mẫu</th><th className="px-3 py-2 font-semibold">Trạng thái</th></tr>
                 </thead>
@@ -101,7 +101,7 @@ export default function AdminSettingsPage() {
           </AdminPanel>
 
           <AdminPanel title="Chuyển động" description="Giảm hiệu ứng để phù hợp với người nhạy cảm chuyển động hoặc máy yếu.">
-            <label className="flex items-start gap-3 text-[var(--text-sm)] text-[var(--color-text)]">
+            <label className="flex items-start gap-3 text-[length:var(--text-sm)] text-[var(--color-text)]">
               <input
                 type="checkbox"
                 className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
@@ -110,7 +110,7 @@ export default function AdminSettingsPage() {
               />
               <span>
                 <span className="block font-medium">Giảm chuyển động trong khu quản trị</span>
-                <span className="mt-0.5 block text-[var(--text-xs)] text-[var(--color-text-muted)]">Tắt transition và animation ở shell, bảng, drawer.</span>
+                <span className="mt-0.5 block text-[length:var(--text-xs)] text-[var(--color-text-muted)]">Tắt transition và animation ở shell, bảng, drawer.</span>
               </span>
             </label>
           </AdminPanel>
@@ -118,7 +118,7 @@ export default function AdminSettingsPage() {
 
         <div className="space-y-4">
           <AdminPanel title="Phiên hiện tại">
-            <div className="space-y-3 text-[var(--text-sm)]">
+            <div className="space-y-3 text-[length:var(--text-sm)]">
               <div><p className="text-[var(--color-text-muted)]">Tài khoản</p><p className="font-medium text-[var(--color-text)]">{user?.fullName ?? "—"}</p></div>
               <div><p className="text-[var(--color-text-muted)]">Email</p><p className="break-all font-medium text-[var(--color-text)]">{user?.email ?? "—"}</p></div>
               <div><p className="text-[var(--color-text-muted)]">Vai trò</p><div className="flex flex-wrap gap-1.5">{user?.roles?.length ? user.roles.map((role) => <StatusTag key={role} variant="info">{role}</StatusTag>) : <span className="text-[var(--color-text-muted)]">—</span>}</div></div>
@@ -139,7 +139,7 @@ export default function AdminSettingsPage() {
           </AdminPanel>
 
           <AdminPanel title="Về hệ thống">
-            <div className="space-y-3 text-[var(--text-sm)]">
+            <div className="space-y-3 text-[length:var(--text-sm)]">
               <div className="flex items-center gap-2"><MonitorCog size={16} className="text-[var(--color-primary)]" aria-hidden="true" /><p className="text-[var(--color-text-muted)]">Nền tảng</p><p className="ml-auto font-medium text-[var(--color-text)]">Web</p></div>
               <div className="flex items-center gap-2"><LayoutList size={16} className="text-[var(--color-primary)]" aria-hidden="true" /><p className="text-[var(--color-text-muted)]">Khu vực</p><p className="ml-auto font-medium text-[var(--color-text)]">Quản trị toàn chuỗi</p></div>
               <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-[var(--color-primary)]" aria-hidden="true" /><p className="text-[var(--color-text-muted)]">Quyền truy cập</p><p className="ml-auto font-medium text-[var(--color-text)]">SuperAdmin</p></div>
@@ -169,8 +169,8 @@ function DensityOption({ checked, label, description, onSelect }: {
     }>
       <input type="radio" name="admin-density" className="mt-1 size-4 shrink-0 accent-[var(--color-primary)]" checked={checked} onChange={onSelect} />
       <span className="min-w-0">
-        <span className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)]">{label}</span>
-        <span className="mt-0.5 block text-[var(--text-xs)] text-[var(--color-text-muted)]">{description}</span>
+        <span className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">{label}</span>
+        <span className="mt-0.5 block text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{description}</span>
       </span>
     </label>
   );

@@ -123,7 +123,7 @@ export function InvoiceDetail({
           Dịch vụ
         </h3>
         <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="min-w-full divide-y divide-gray-200 text-sm">
+          <table className="min-w-[560px] divide-y divide-gray-200 text-sm">
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-left font-medium text-gray-500">
@@ -164,6 +164,9 @@ export function InvoiceDetail({
             </tbody>
           </table>
         </div>
+        <p className="mt-1.5 text-xs text-gray-500 md:hidden">
+          Vuốt ngang để xem thêm cột.
+        </p>
       </div>
 
       {/* Totals */}
@@ -208,7 +211,7 @@ export function InvoiceDetail({
             Lịch sử thanh toán
           </h3>
           <div className="overflow-x-auto rounded-xl border border-gray-200">
-            <table className="min-w-full divide-y divide-gray-200 text-sm">
+            <table className="min-w-[560px] divide-y divide-gray-200 text-sm">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium text-gray-500">
@@ -255,6 +258,9 @@ export function InvoiceDetail({
               </tbody>
             </table>
           </div>
+          <p className="mt-1.5 text-xs text-gray-500 md:hidden">
+            Vuốt ngang để xem thêm cột.
+          </p>
         </div>
       )}
 

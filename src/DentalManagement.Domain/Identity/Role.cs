@@ -39,6 +39,13 @@ public sealed class Role : AuditableEntity
         }
     }
 
+    public void UpdateDetails(string name, string? description)
+    {
+        Name = name.Trim();
+        Description = description?.Trim();
+        Touch();
+    }
+
     public void SetPermissions(IEnumerable<string> permissions)
     {
         _permissions.Clear();

@@ -26,12 +26,12 @@ export default function DashboardError({
             <h2 className="text-[18px] font-bold text-[var(--status-danger-fg)]">
               Không thể tải phân hệ quản lý
             </h2>
-            <p className="mt-1 text-[var(--text-sm)] text-red-800">
+            <p className="mt-1 text-[length:var(--text-sm)] text-red-800">
               {error.message || "Đã xảy ra lỗi khi nạp dữ liệu phân hệ. Phiên làm việc của bạn vẫn được bảo vệ."}
             </p>
 
             {error?.digest && (
-              <p className="mt-2 text-[var(--text-xs)] font-mono text-red-700">
+              <p className="mt-2 text-[length:var(--text-xs)] font-mono text-red-700">
                 Mã tham chiếu hỗ trợ: {error.digest}
               </p>
             )}
@@ -40,7 +40,7 @@ export default function DashboardError({
               <button
                 type="button"
                 onClick={() => reset()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-white text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-white text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Thử lại phân hệ</span>

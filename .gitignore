@@ -1,19 +1,24 @@
 # .NET build output
 [Bb]in/
 [Oo]bj/
-
-# Runtime medical image storage
+.build-check
+# Runtime data / medical image storage
+/storage/
 **/storage/medical-images/
 
 # Node / Next.js output
 frontend/node_modules/
 frontend/.next/
+frontend/.next-dev/
 frontend/out/
 
 # Environment and secrets
 .env
 .env.*
+*.env
+*.env.*
 !.env.example
+!**/.env.example
 !.env.staging.example
 frontend/.env.local
 frontend/next-env.d.ts
@@ -29,33 +34,33 @@ src/**/appsettings.Local.json
 .DS_Store
 Thumbs.db
 actions-runner/
-.agent
-.agents
+
+# Local cache, logs and test artifacts
+**/coverage/
+**/TestResults/
 test-results/
 playwright-report/
+*.log
+/frontend/debug.png
+/console.log*
+*.tsbuildinfo
 
-# Local secrets and environment backups
-*.env
-*.env.*
-!.env.example
-!**/.env.example
+# Local agent, design and graph tooling state
+.agent/
+.agents/
+.superpowers/
+.superpowers-mcp/
+.superpowers-mcp-config.json
+**/.impeccable/
+.playwright-cli/
+.playwright-mcp/
+/graphify-out
+/frontend/graphify-out
+/docs/superpowers
+/frontend/docs/superpowers
+
+# Local secrets and certificates
 /infra/mongo/keyfile
 *.pem
 *.pfx
 *.p12
-
-# Local development cache, logs and test artifacts
-/frontend/.next-dev/
-**/coverage/
-**/TestResults/
-*.log
-/frontend/debug.png
-/console.log*
-
-# Local agent and UI design tooling state
-.superpowers/
-**/.impeccable/
-*.tsbuildinfo
-
-# Playwright CLI artifacts
-.playwright-cli/

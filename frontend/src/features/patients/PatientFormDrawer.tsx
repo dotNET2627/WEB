@@ -160,7 +160,7 @@ export function PatientFormDrawer({
         type="button"
         disabled={isSubmitting}
         onClick={onClose}
-        className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
+        className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
       >
         Hủy bỏ
       </button>
@@ -168,7 +168,7 @@ export function PatientFormDrawer({
         type="submit"
         form="patient-form"
         disabled={isSubmitting}
-        className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
+        className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
       >
         {isSubmitting ? "Đang lưu..." : isEditing ? "Lưu thay đổi" : "Thêm bệnh nhân"}
       </button>
@@ -205,7 +205,7 @@ export function PatientFormDrawer({
               if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: "" }));
             }}
             placeholder="ví dụ: Nguyễn Văn An"
-            className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
           />
         </FormField>
 
@@ -252,7 +252,7 @@ export function PatientFormDrawer({
               if (errors.phoneNumber) setErrors((prev) => ({ ...prev, phoneNumber: "" }));
             }}
             placeholder="0912 345 678"
-            className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
           />
         </FormField>
 
@@ -278,7 +278,7 @@ export function PatientFormDrawer({
               setDateOfBirth(e.target.value);
               if (errors.dateOfBirth) setErrors((prev) => ({ ...prev, dateOfBirth: "" }));
             }}
-            className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
           />
         </FormField>
       </form>

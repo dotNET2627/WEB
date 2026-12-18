@@ -120,7 +120,7 @@ export default function AdminAuditLogsPage() {
       key: "occurredAt",
       width: "9.5rem",
       header: "Thời gian",
-      render: (entry) => <time dateTime={entry.occurredAt} className="whitespace-nowrap text-[var(--text-sm)] tabular-nums">{formatDateTime(entry.occurredAt)}</time>
+      render: (entry) => <time dateTime={entry.occurredAt} className="whitespace-nowrap text-[length:var(--text-sm)] tabular-nums">{formatDateTime(entry.occurredAt)}</time>
     },
     {
       key: "operation",
@@ -129,7 +129,7 @@ export default function AdminAuditLogsPage() {
       render: (entry) => (
         <div className="min-w-0">
           <p className="whitespace-nowrap font-medium text-[var(--color-text)]">{operationLabel(entry.operation)}</p>
-          <p className="text-[var(--text-xs)] text-[var(--color-text-muted)]">{auditEntityLabel(entry.entity)}</p>
+          <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{auditEntityLabel(entry.entity)}</p>
         </div>
       )
     },
@@ -143,7 +143,7 @@ export default function AdminAuditLogsPage() {
         return (
           <div className="min-w-0">
             <p className="truncate font-medium text-[var(--color-text)]">{display.name}</p>
-            {detail && <p className="truncate text-[var(--text-xs)] text-[var(--color-text-muted)]">{detail}</p>}
+            {detail && <p className="truncate text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{detail}</p>}
           </div>
         );
       }
@@ -153,7 +153,7 @@ export default function AdminAuditLogsPage() {
       width: "12rem",
       header: "Chi nhánh",
       render: (entry) => (
-        <span className="break-words text-[var(--text-sm)] text-[var(--color-text)]">
+        <span className="break-words text-[length:var(--text-sm)] text-[var(--color-text)]">
           {entry.clinicId ? clinicNames.get(entry.clinicId) ?? "—" : "Toàn hệ thống"}
         </span>
       )
@@ -164,7 +164,7 @@ export default function AdminAuditLogsPage() {
       width: "6rem",
       align: "right",
       render: (entry) => (
-        <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
+        <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
           Xem
         </button>
       )
@@ -188,24 +188,24 @@ export default function AdminAuditLogsPage() {
 
       <AdminPanel padding="compact">
         <form ref={filterRef} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto] xl:items-end" onSubmit={filter}>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Mã người thực hiện</span>
             <input className={adminField} name="actorId" autoComplete="off" spellCheck={false} maxLength={36} pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" placeholder="UUID…" />
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Hành động</span>
             <select className={adminField} name="operation">
               <option value="">Tất cả hành động</option>
               {Object.entries(labels).map(([operation, label]) => <option key={operation} value={operation}>{label}</option>)}
             </select>
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]"><span>Từ thời điểm</span><input className={adminField} type="datetime-local" name="from" autoComplete="off" /></label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]"><span>Đến trước thời điểm</span><input className={adminField} type="datetime-local" name="to" autoComplete="off" /></label>
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"><span>Từ thời điểm</span><input className={adminField} type="datetime-local" name="from" autoComplete="off" /></label>
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]"><span>Đến trước thời điểm</span><input className={adminField} type="datetime-local" name="to" autoComplete="off" /></label>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={adminPrimary}>Lọc</button>
             <button type="button" className={adminButton} onClick={clearFilters}><FilterX size={14} aria-hidden="true" /> Xóa lọc</button>
           </div>
-          {formError && <p role="alert" className="text-[var(--text-sm)] text-[var(--status-danger-fg)] sm:col-span-2 xl:col-span-5">{formError}</p>}
+          {formError && <p role="alert" className="text-[length:var(--text-sm)] text-[var(--status-danger-fg)] sm:col-span-2 xl:col-span-5">{formError}</p>}
         </form>
       </AdminPanel>
 
@@ -242,17 +242,17 @@ export default function AdminAuditLogsPage() {
         width="wide"
       >
         {selected && (
-          <div className="space-y-5 text-[var(--text-sm)]">
+          <div className="space-y-5 text-[length:var(--text-sm)]">
             <section aria-label="Mã nhận diện" className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
               <dl className="grid gap-3 sm:grid-cols-[9rem_1fr]">
                 <dt className="text-[var(--color-text-muted)]">Mã bản ghi</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.id}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.id}</dd>
                 <dt className="text-[var(--color-text-muted)]">Mã tài khoản</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.actorId}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.actorId}</dd>
                 <dt className="text-[var(--color-text-muted)]">Mã đối tượng</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.entityId ?? "—"}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.entityId ?? "—"}</dd>
                 <dt className="text-[var(--color-text-muted)]">Mã chi nhánh</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.clinicId ?? "—"}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.clinicId ?? "—"}</dd>
               </dl>
             </section>
 
@@ -260,7 +260,7 @@ export default function AdminAuditLogsPage() {
               <dt className="text-[var(--color-text-muted)]">Tài khoản</dt>
               <dd className="break-words text-[var(--color-text)]">
                 {actor?.name}
-                {actor?.detail && <span className="block text-[var(--text-xs)] text-[var(--color-text-muted)]">{actor.detail}</span>}
+                {actor?.detail && <span className="block text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{actor.detail}</span>}
               </dd>
               <dt className="text-[var(--color-text-muted)]">Vai trò</dt>
               <dd className="flex flex-wrap gap-1.5">
@@ -286,7 +286,7 @@ export default function AdminAuditLogsPage() {
               <section aria-label="Thay đổi" className="space-y-2">
                 <h3 className="font-semibold text-[var(--color-text)]">Thay đổi</h3>
                 <div className="overflow-x-auto rounded-[var(--radius)] border border-[var(--color-border)]">
-                  <table className="w-full min-w-[36rem] text-left text-[var(--text-xs)]">
+                  <table className="w-full min-w-[36rem] text-left text-[length:var(--text-xs)]">
                     <thead className="bg-[var(--color-bg)] text-[var(--color-text-muted)]">
                       <tr>
                         <th scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">Thông tin</th>

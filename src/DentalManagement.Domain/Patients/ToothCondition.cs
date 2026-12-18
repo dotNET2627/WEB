@@ -18,7 +18,9 @@ public enum ToothConditionType
     Filled,
     Extracted,
     Crown,
-    RootCanon
+    RootCanon,
+    Bridge,
+    Implant
 }
 
 /// <summary>

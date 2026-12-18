@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
 import { CalendarDays, ClipboardList, Layers, Pill } from "lucide-react";
 import { dateTime, type Profile, type Visit, type Prescription, type PortalMedicalHistory, type PortalTooth } from "@/features/portal/portal-types";
+import { toothConditionLabel, toothSurfaceLabel } from "@/features/portal/portal-status";
 import { VisitList } from "@/features/portal/VisitList";
 import { PrescriptionCard } from "@/features/portal/PrescriptionCard";
 import { EmptyState, ErrorState, ListSkeleton } from "@/features/portal/PortalStates";
@@ -34,7 +35,6 @@ export default function PortalRecordsPage() {
       <header>
         <p className="text-sm font-medium text-teal-800">{profile.data.clinicName}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">Sổ khám của {profile.data.fullName}</h1>
-        {profile.data.patientCode && <p className="mt-2 text-sm text-slate-600">Mã bệnh nhân {profile.data.patientCode}</p>}
         {profile.data.verificationStatus === "Pending" && (
           <p className="mt-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
             Chưa xác minh · phòng khám sẽ xác minh khi bạn đến
@@ -85,13 +85,16 @@ export default function PortalRecordsPage() {
             : odontogram.data.length === 0 ? <EmptyState message="Bạn chưa có dữ liệu sơ đồ răng tại phòng khám này." />
             : (
               <ul className="mt-4 divide-y divide-slate-200 text-sm">
-                {odontogram.data.map((tooth) => (
-                  <li key={tooth.toothNumber} className="py-3">
-                    <p className="font-medium">Răng {tooth.toothNumber} · {tooth.condition}</p>
-                    {tooth.surfaces.length > 0 && <p className="mt-1 text-slate-600">Mặt răng: {tooth.surfaces.join(", ")}</p>}
-                    {tooth.note && <p className="mt-1 text-slate-700">{tooth.note}</p>}
-                  </li>
-                ))}
+                {odontogram.data.map((tooth) => {
+                  const surfaces = tooth.surfaces.map(toothSurfaceLabel).filter(Boolean);
+                  return (
+                    <li key={tooth.toothNumber} className="py-3">
+                      <p className="font-medium">Răng {tooth.toothNumber} · {toothConditionLabel(tooth.condition)}</p>
+                      {surfaces.length > 0 && <p className="mt-1 text-slate-600">Mặt răng: {surfaces.join(", ")}</p>}
+                      {tooth.note && <p className="mt-1 text-slate-700">{tooth.note}</p>}
+                    </li>
+                  );
+                })}
               </ul>
             )}
         </section>

@@ -311,7 +311,7 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
           {data.items.length > 0 && (
             <div className={`${panelClass} overflow-hidden`}>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm" role="grid">
+                <table className="w-full min-w-[840px] text-sm" role="grid">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3 text-left font-semibold text-slate-700">Mã đơn</th>

@@ -119,25 +119,25 @@ export function AppointmentsView() {
         </div>
 
         {/* Doctor filter */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
             <button
               type="button"
               onClick={() => setIsCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-hover"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-hover"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Đặt lịch
             </button>
           )}
-          <label htmlFor="doctor-filter" className="text-sm font-medium text-slate-600">
+          <label htmlFor="doctor-filter" className="shrink-0 whitespace-nowrap text-sm font-medium text-slate-600">
             Bác sĩ:
           </label>
           <select
             id="doctor-filter"
             value={selectedDoctorId}
             onChange={(e) => setSelectedDoctorId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand sm:flex-none"
           >
             <option value="">Tất cả bác sĩ</option>
             {doctors.map((d) => (

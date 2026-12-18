@@ -2,25 +2,24 @@
 
 import React from "react";
 import type { InvoiceDto } from "@/types/invoice";
+import { PAYMENT_METHOD_LABELS } from "@/types/invoice";
 import { formatDate, formatVND } from "@/lib/format";
 import { numberToVietnameseWords } from "@/lib/number-to-words";
 
 interface A4InvoicePrintProps {
   invoice: InvoiceDto;
   clinicName?: string;
-  clinicAddress?: string;
-  clinicPhone?: string;
-  clinicTaxCode?: string;
+  clinicAddress?: string | null;
+  clinicPhone?: string | null;
 }
 
 export const A4InvoicePrint = React.forwardRef<HTMLDivElement, A4InvoicePrintProps>(
   function A4InvoicePrint(
     {
       invoice,
-      clinicName = "HỆ THỐNG NHA KHOA DENTALCARE",
-      clinicAddress = "123 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh",
-      clinicPhone = "0901.234.567 - (028) 38.888.999",
-      clinicTaxCode = "0312345678",
+      clinicName = "PHÒNG KHÁM NHA KHOA",
+      clinicAddress,
+      clinicPhone,
     },
     ref
   ) {
@@ -29,12 +28,16 @@ export const A4InvoicePrint = React.forwardRef<HTMLDivElement, A4InvoicePrintPro
     const month = today.getMonth() + 1;
     const year = today.getFullYear();
 
+    function methodLabel(method: string) {
+      return PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS] ?? method;
+    }
+
     return (
       <div
         ref={ref}
         id="a4-invoice-print"
-        className="w-[210mm] min-h-[297mm] bg-white p-10 font-sans text-gray-900 leading-normal mx-auto shadow-xs print:shadow-none print:p-0"
-        style={{ width: "210mm", color: "#111" }}
+        className="w-[210mm] min-h-[297mm] bg-white p-10 font-sans text-gray-900 leading-normal mx-auto shadow-xs print:w-full print:min-h-0 print:p-0 print:shadow-none"
+        style={{ color: "#111" }}
       >
         {/* Top Header */}
         <div className="grid grid-cols-12 gap-4 pb-4 border-b-2 border-gray-900">
@@ -43,13 +46,16 @@ export const A4InvoicePrint = React.forwardRef<HTMLDivElement, A4InvoicePrintPro
             <h2 className="text-base font-black uppercase text-blue-900 tracking-wider">
               {clinicName}
             </h2>
-            <p className="text-xs text-gray-700 mt-1">
-              <span className="font-semibold">Địa chỉ:</span> {clinicAddress}
-            </p>
-            <p className="text-xs text-gray-700">
-              <span className="font-semibold">Hotline:</span> {clinicPhone} &nbsp;·&nbsp;
-              <span className="font-semibold">MST:</span> {clinicTaxCode}
-            </p>
+            {clinicAddress && (
+              <p className="text-xs text-gray-700 mt-1">
+                <span className="font-semibold">Địa chỉ:</span> {clinicAddress}
+              </p>
+            )}
+            {clinicPhone && (
+              <p className="text-xs text-gray-700">
+                <span className="font-semibold">Hotline:</span> {clinicPhone}
+              </p>
+            )}
           </div>
 
           {/* National Slogan */}
@@ -221,7 +227,7 @@ export const A4InvoicePrint = React.forwardRef<HTMLDivElement, A4InvoicePrintPro
                       <td className="border px-2 py-1">{new Date(p.paidAt).toLocaleString("vi-VN")}</td>
                       <td className="border px-2 py-1 text-center font-medium">
                         {p.refundedPaymentId && "Hoàn tiền · "}
-                        {p.method === "Cash" ? "Tiền mặt" : p.method === "Transfer" ? "VietQR" : p.method === "Card" ? "Thẻ POS" : p.method}
+                        {methodLabel(p.method)}
                       </td>
                       <td className="border px-2 py-1 text-right font-bold text-gray-900">{formatVND(p.amount)}</td>
                       <td className="border px-2 py-1 text-gray-600">{p.reference || p.note || "—"}</td>

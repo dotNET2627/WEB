@@ -73,11 +73,15 @@ export function DataTable<T>({
   const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalCount);
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  // Khi rỗng/lỗi, hiển thị thông báo riêng để không bị cắt trên màn hình hẹp.
+  const showTable = isLoading || (!error && data.length > 0);
 
   return (
     <div className={clsx("w-full border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)]", className)}>
+      {showTable ? (
+      <>
       <div className="overflow-x-auto focus-visible:outline-offset-[-2px]" role="region" aria-label="Bảng dữ liệu" tabIndex={0}>
-        <table style={minWidth ? { minWidth } : undefined} className="w-full text-left text-[var(--text-table)] border-collapse">
+        <table style={minWidth ? { minWidth } : undefined} className="w-full text-left text-[length:var(--text-table)] border-collapse">
           <thead className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
             <tr>
               {columns.map((col) => {
@@ -145,61 +149,6 @@ export function DataTable<T>({
               </>
             )}
 
-            {/* Error State */}
-            {!isLoading && error && (
-              <tr>
-                <td colSpan={columns.length} className="px-6 py-12 text-center">
-                  <div className="flex flex-col items-center justify-center max-w-md mx-auto space-y-3">
-                    <div className="p-3 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] rounded-[var(--radius)]">
-                      <AlertCircle className="w-6 h-6" aria-hidden="true" />
-                    </div>
-                    <p className="font-semibold text-[var(--color-text)]">Đã xảy ra lỗi khi tải dữ liệu</p>
-                    <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">{error}</p>
-                    {onRetry && (
-                      <button
-                        type="button"
-                        onClick={onRetry}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-bg)] transition cursor-pointer"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Thử lại</span>
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            )}
-
-            {/* Empty State */}
-            {!isLoading && !error && data.length === 0 && (
-              <tr>
-                <td colSpan={columns.length} className="px-6 py-12 text-center">
-                  <div className="flex flex-col items-center justify-center max-w-md mx-auto space-y-3">
-                    <div className="p-3 bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] rounded-[var(--radius)]">
-                      <Inbox className="w-6 h-6" aria-hidden="true" />
-                    </div>
-                    <p className="font-semibold text-[var(--color-text)]">
-                      {isFiltered ? "Không tìm thấy kết quả phù hợp" : emptyTitle}
-                    </p>
-                    <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
-                      {isFiltered ? "Hãy thử thay đổi hoặc xóa bộ lọc tìm kiếm." : emptyDescription}
-                    </p>
-                    {isFiltered && onClearFilter ? (
-                      <button
-                        type="button"
-                        onClick={onClearFilter}
-                        className="px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-bg)] transition cursor-pointer"
-                      >
-                        Xóa bộ lọc
-                      </button>
-                    ) : (
-                      emptyAction
-                    )}
-                  </div>
-                </td>
-              </tr>
-            )}
-
             {/* Normal Rows */}
             {!isLoading && !error && data.length > 0 && (
               data.map((row, index) => {
@@ -244,14 +193,61 @@ export function DataTable<T>({
         </table>
       </div>
       {minWidth && (
-        <p className="border-t border-[var(--color-border)] px-4 py-2 text-[var(--text-xs)] text-[var(--color-text-muted)] md:hidden">
+        <p className="border-t border-[var(--color-border)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--color-text-muted)] md:hidden">
           Vuốt ngang để xem thêm cột.
         </p>
+      )}
+      </>
+      ) : error ? (
+        <div className="px-6 py-12 text-center">
+          <div className="flex flex-col items-center justify-center max-w-md mx-auto space-y-3">
+            <div className="p-3 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] rounded-[var(--radius)]">
+              <AlertCircle className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <p className="font-semibold text-[var(--color-text)]">Đã xảy ra lỗi khi tải dữ liệu</p>
+            <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{error}</p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex items-center gap-2 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-bg)] transition cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Thử lại</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="px-6 py-12 text-center">
+          <div className="flex flex-col items-center justify-center max-w-md mx-auto space-y-3">
+            <div className="p-3 bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] rounded-[var(--radius)]">
+              <Inbox className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <p className="font-semibold text-[var(--color-text)]">
+              {isFiltered ? "Không tìm thấy kết quả phù hợp" : emptyTitle}
+            </p>
+            <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
+              {isFiltered ? "Hãy thử thay đổi hoặc xóa bộ lọc tìm kiếm." : emptyDescription}
+            </p>
+            {isFiltered && onClearFilter ? (
+              <button
+                type="button"
+                onClick={onClearFilter}
+                className="px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-bg)] transition cursor-pointer"
+              >
+                Xóa bộ lọc
+              </button>
+            ) : (
+              emptyAction
+            )}
+          </div>
+        </div>
       )}
 
       {/* Pagination Footer */}
       {!isLoading && !error && totalCount > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--text-sm)]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-[var(--color-border)] bg-[var(--color-surface)] text-[length:var(--text-sm)]">
           <div className="text-[var(--color-text-muted)] tabular-nums">
             Hiển thị <span className="font-semibold text-[var(--color-text)]">{startItem}–{endItem}</span> trên{" "}
             <span className="font-semibold text-[var(--color-text)]">{totalCount}</span>
@@ -265,7 +261,7 @@ export function DataTable<T>({
                   aria-label="Số hàng mỗi trang"
                   value={pageSize}
                   onChange={(e) => onPageSizeChange(Number(e.target.value))}
-                  className="px-2 py-1 border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] text-[var(--text-sm)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
+                  className="px-2 py-1 border border-[var(--color-border)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] text-[length:var(--text-sm)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
                 >
                   {pageSizeOptions.map((opt) => (
                     <option key={opt} value={opt}>
@@ -282,7 +278,7 @@ export function DataTable<T>({
                   type="button"
                   disabled={page <= 1}
                   onClick={() => onPageChange(page - 1)}
-                  className="px-2.5 py-1 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--color-bg)] transition cursor-pointer"
+                  className="px-2.5 py-1 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--color-bg)] transition cursor-pointer"
                   aria-label="Trang trước"
                 >
                   Trước
@@ -294,7 +290,7 @@ export function DataTable<T>({
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => onPageChange(page + 1)}
-                  className="px-2.5 py-1 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--color-bg)] transition cursor-pointer"
+                  className="px-2.5 py-1 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--color-bg)] transition cursor-pointer"
                   aria-label="Trang sau"
                 >
                   Sau

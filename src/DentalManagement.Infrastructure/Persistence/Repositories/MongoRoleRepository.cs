@@ -89,4 +89,15 @@ public sealed class MongoRoleRepository : IRoleRepository
 
         await _context.Roles.ReplaceOneAsync(d => d.Id == role.Id, document, cancellationToken: cancellationToken);
     }
+
+    public async Task DeleteAsync(Role role, CancellationToken cancellationToken = default)
+    {
+        if (_sessionAccessor.Current is { } session)
+        {
+            await _context.Roles.DeleteOneAsync(session, d => d.Id == role.Id, cancellationToken: cancellationToken);
+            return;
+        }
+
+        await _context.Roles.DeleteOneAsync(d => d.Id == role.Id, cancellationToken: cancellationToken);
+    }
 }

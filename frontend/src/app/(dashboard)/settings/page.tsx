@@ -88,7 +88,7 @@ export default function SettingsPage() {
     <>
       <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="text-[var(--text-sm)] sm:text-[var(--text-base)] text-[var(--color-text-muted)] flex flex-wrap items-center gap-1.5">
+        <nav aria-label="Breadcrumb" className="text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] text-[var(--color-text-muted)] flex flex-wrap items-center gap-1.5">
           <Link href="/dashboard" className="hover:text-[var(--color-text)] transition">
             Tổng quan
           </Link>
@@ -102,7 +102,7 @@ export default function SettingsPage() {
             <h1 className="text-xl sm:text-2xl font-semibold text-[var(--color-text)] leading-tight truncate">
               Thiết lập hệ thống & Cá nhân
             </h1>
-            <p className="mt-1 text-[var(--text-sm)] sm:text-[var(--text-base)] text-[var(--color-text-muted)] max-w-md">
+            <p className="mt-1 text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] text-[var(--color-text-muted)] max-w-md">
               Tùy chỉnh mật độ hiển thị bảng dữ liệu, cấu hình tự động khóa màn hình và thông báo làm việc.
             </p>
           </div>
@@ -110,7 +110,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={handleManualLock}
-            className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer w-full sm:w-auto"
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer w-full sm:w-auto"
           >
             <Lock className="w-4 h-4 text-[var(--color-text-muted)]" />
             <span className="hidden sm:inline">Khóa màn hình ngay</span>
@@ -127,7 +127,7 @@ export default function SettingsPage() {
             </h2>
           </header>
 
-          <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Chiều cao hàng trong danh sách bệnh nhân, bác sĩ, lịch hẹn.
           </p>
 
@@ -147,10 +147,10 @@ export default function SettingsPage() {
                 className="mt-1 w-4 h-4 text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer flex-shrink-0"
               />
               <div className="min-w-0">
-                <p className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
+                <p className="text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
                   Tiêu chuẩn (48px)
                 </p>
-                <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
+                <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
                   Khoảng cách thoáng, đọc nhanh, phù hợp màn hình tiêu chuẩn và tablet.
                 </p>
               </div>
@@ -171,10 +171,10 @@ export default function SettingsPage() {
                 className="mt-1 w-4 h-4 text-[var(--color-primary)] focus:ring-[var(--color-focus)] cursor-pointer flex-shrink-0"
               />
               <div className="min-w-0">
-                <p className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
+                <p className="text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
                   Gọn (36px)
                 </p>
-                <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
+                <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] mt-0.5">
                   Mật độ cao, hiển thị tối đa số dòng dữ liệu trên một trang.
                 </p>
               </div>
@@ -191,19 +191,19 @@ export default function SettingsPage() {
             </h2>
           </header>
 
-          <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Bảo vệ thông tin sức khỏe bệnh nhân khi nhân viên rời khỏi quầy.
           </p>
 
           <div className="space-y-2 w-full sm:max-w-md">
-            <label htmlFor="lock-timeout" className="block text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label htmlFor="lock-timeout" className="block text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               Thời gian tự động khóa sau khi không thao tác:
             </label>
             <select
               id="lock-timeout"
               value={lockTimeoutMinutes}
               onChange={(e) => setLockTimeoutMinutes(Number(e.target.value))}
-              className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
+              className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
             >
               <option value={3}>3 phút không thao tác</option>
               <option value={5}>5 phút không thao tác (Khuyến nghị)</option>
@@ -213,9 +213,9 @@ export default function SettingsPage() {
           </div>
 
           {/* User Session Info Card */}
-          <div className="mt-2 p-4 rounded-[var(--radius)] bg-[var(--color-bg)] border border-[var(--color-border)] space-y-2 text-[var(--text-sm)]">
+          <div className="mt-2 p-4 rounded-[var(--radius)] bg-[var(--color-bg)] border border-[var(--color-border)] space-y-2 text-[length:var(--text-sm)]">
             <p className="font-semibold text-[var(--color-text)]">Phiên làm việc hiện tại</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-text-muted)] text-[var(--text-xs)] sm:text-[var(--text-sm)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-text-muted)] text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)]">
               <div>
                 Tài khoản: <span className="font-medium text-[var(--color-text)]">{user?.fullName || "—"}</span>
               </div>
@@ -244,10 +244,10 @@ export default function SettingsPage() {
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] gap-3">
               <div className="min-w-0">
-                <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+                <p className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
                   Lịch hẹn mới đặt trực tuyến
                 </p>
-                <p className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-text-muted)]">
+                <p className="text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
                   Phát âm thanh khi bệnh nhân đặt lịch khám thành công trên Portal.
                 </p>
               </div>
@@ -261,10 +261,10 @@ export default function SettingsPage() {
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] gap-3">
               <div className="min-w-0">
-                <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+                <p className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
                   Bệnh nhân check-in tại quầy
                 </p>
-                <p className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-text-muted)]">
+                <p className="text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
                   Báo chuông khi lễ tân quét mã tiếp nhận bệnh nhân vào phòng chờ.
                 </p>
               </div>
@@ -283,7 +283,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={handleSavePreferences}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>Lưu tất cả thiết lập</span>
@@ -303,7 +303,7 @@ export default function SettingsPage() {
               <h2 id="screen-lock-title" className="text-lg sm:text-xl font-semibold text-[var(--color-text)]">
                 Màn hình đang khóa
               </h2>
-              <p className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-text-muted)] mt-1">
+              <p className="text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] text-[var(--color-text-muted)] mt-1">
                 Nội dung làm việc đã được bảo vệ. Vui lòng nhập mật khẩu tài khoản {user?.fullName || "của bạn"} để tiếp tục.
               </p>
             </div>
@@ -320,11 +320,11 @@ export default function SettingsPage() {
                 placeholder="Nhập mật khẩu xác nhận…"
                 value={unlockPassword}
                 onChange={(e) => setUnlockPassword(e.target.value)}
-                className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+                className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
               />
 
               {unlockError && (
-                <p role="alert" className="text-[var(--text-xs)] sm:text-[var(--text-sm)] text-[var(--color-danger)] font-medium">
+                <p role="alert" className="text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] text-[var(--color-danger)] font-medium">
                   {unlockError}
                 </p>
               )}
@@ -332,7 +332,7 @@ export default function SettingsPage() {
               <button
                 type="submit"
                 disabled={unlocking}
-                className="w-full py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {unlocking ? "Đang mở khóa…" : "Mở khóa làm việc"}
               </button>

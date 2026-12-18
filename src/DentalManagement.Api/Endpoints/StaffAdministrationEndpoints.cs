@@ -6,6 +6,7 @@ using DentalManagement.Application.Administration;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DentalManagement.Api.Endpoints;
 
@@ -46,9 +47,12 @@ public static class StaffAdministrationEndpoints
                 ToResponse(await service.UnlockAsync(id, request.Reason, IpAddress(context), ct)));
         writes.MapPost("/roles", async (CreateStaffRole request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
             ToCreated(await service.CreateRoleAsync(request, IpAddress(context), ct), "/api/v1/admin/roles"));
-        writes.MapPut("/roles/{id:guid}/permissions",
-            async (Guid id, SetRolePermissions request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
-                ToResponse(await service.SavePermissionsAsync(id, request, IpAddress(context), ct)));
+        writes.MapPut("/roles/{id:guid}",
+            async (Guid id, UpdateStaffRole request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
+                ToResponse(await service.UpdateRoleAsync(id, request, IpAddress(context), ct)));
+        writes.MapDelete("/roles/{id:guid}",
+            async (Guid id, [FromBody] DeleteStaffRole request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
+                ToResponse(await service.DeleteRoleAsync(id, request, IpAddress(context), ct)));
 
         var audit = admin.MapGroup("/audit-logs").RequireAuthorization(DefaultPermissions.System.ViewReports);
         audit.MapGet("", async (int? page, int? pageSize, Guid? actorId, string? operation, DateTimeOffset? from,

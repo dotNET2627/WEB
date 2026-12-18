@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Pencil, Plus, ReceiptText, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Printer, ReceiptText, RefreshCw, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
 import { formatDate, formatVND } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS } from "@/types/invoice";
 import type { PatientDetail } from "@/types/patient";
 import { financeService, type FinanceGroup, type FinanceView, type Receipt } from "@/services/patient-finance";
+import { ReceiptPrintModal } from "@/features/billing/print/ReceiptPrintModal";
 import { PatientReceiptForm } from "./PatientReceiptForm";
 import { ReceiptActionDialog } from "./ReceiptActionDialog";
 
@@ -119,6 +120,7 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [creating, setCreating] = useState(false);
   const [action, setAction] = useState<{ receipt: Receipt; mode: "edit" | "delete" } | null>(null);
+  const [printing, setPrinting] = useState<Receipt>();
   const [filter, setFilter] = useState("");
 
   function reload() {
@@ -205,7 +207,7 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
           <thead className="bg-slate-50 text-xs text-slate-600"><tr>
             <th>Ngày thu</th><th>Nhân viên thu</th><th>Nguồn thu</th><th>Hình thức</th>
             <th className="text-right">Số tiền</th><th>Nội dung thu</th>
-            {canCorrect && <th className="sticky right-0 bg-slate-50 text-right">Thao tác</th>}
+            <th className="sticky right-0 bg-slate-50 text-right">Thao tác</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {receipts.map(r => <tr key={r.id}>
@@ -216,22 +218,28 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
                 {!!r.unallocatedAmount && <span className="block text-xs text-amber-800">Chưa phân bổ {formatVND(r.unallocatedAmount)}</span>}
                 {r.hasImage && <button type="button" onClick={() => download(r)} className="block cursor-pointer text-teal-800 underline">Tải chứng từ</button>}
               </td>
-              {canCorrect && <td className="sticky right-0 w-28 bg-white">
-                <div className="flex justify-end gap-2" title={r.lockedReason || undefined}>
-                  <button type="button" aria-label="Chỉnh sửa phiếu thu" title={r.lockedReason || "Chỉnh sửa phiếu thu"}
-                    disabled={!!r.lockedReason} onClick={() => setAction({ receipt: r, mode: "edit" })}
-                    className="grid size-9 cursor-pointer place-items-center rounded-lg bg-teal-800 text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-40">
-                    <Pencil className="size-4" />
+              <td className="sticky right-0 w-40 bg-white">
+                <div className="flex justify-end gap-2">
+                  <button type="button" aria-label="In phiếu thu" title="In phiếu thu" onClick={() => setPrinting(r)}
+                    className="grid size-9 cursor-pointer place-items-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">
+                    <Printer className="size-4" />
                   </button>
-                  <button type="button" aria-label="Xóa phiếu thu" title={r.lockedReason || "Xóa phiếu thu"}
-                    disabled={!!r.lockedReason} onClick={() => setAction({ receipt: r, mode: "delete" })}
-                    className="grid size-9 cursor-pointer place-items-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40">
-                    <Trash2 className="size-4" />
-                  </button>
+                  {canCorrect && <>
+                    <button type="button" aria-label="Chỉnh sửa phiếu thu" title={r.lockedReason || "Chỉnh sửa phiếu thu"}
+                      disabled={!!r.lockedReason} onClick={() => setAction({ receipt: r, mode: "edit" })}
+                      className="grid size-9 cursor-pointer place-items-center rounded-lg bg-teal-800 text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-40">
+                      <Pencil className="size-4" />
+                    </button>
+                    <button type="button" aria-label="Xóa phiếu thu" title={r.lockedReason || "Xóa phiếu thu"}
+                      disabled={!!r.lockedReason} onClick={() => setAction({ receipt: r, mode: "delete" })}
+                      className="grid size-9 cursor-pointer place-items-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40">
+                      <Trash2 className="size-4" />
+                    </button>
+                  </>}
                 </div>
-              </td>}
+              </td>
             </tr>)}
-            {!receipts.length && <tr><td colSpan={canCorrect ? 7 : 6} className="h-20 text-center text-slate-500">Chưa có phiếu thu{filter ? " phù hợp" : ""}.</td></tr>}
+            {!receipts.length && <tr><td colSpan={7} className="h-20 text-center text-slate-500">Chưa có phiếu thu{filter ? " phù hợp" : ""}.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -254,6 +262,8 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
             showToast(action ? "Đã cập nhật phiếu thu." : "Đã lưu phiếu thu.", "success");
           }} />
       )}
+      {printing && <ReceiptPrintModal receipt={printing} patient={patient} lines={lines}
+        clinicId={user?.activeClinicId} onClose={() => setPrinting(undefined)} />}
     </section>
   );
 }

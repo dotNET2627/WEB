@@ -253,7 +253,7 @@ export function DoctorDetailDrawer({
               type="button"
               onClick={() => setActiveTab("profile")}
               className={clsx(
-                "inline-flex items-center gap-2 px-4 py-2.5 text-[var(--text-sm)] font-medium border-b-2 transition cursor-pointer -mb-px",
+                "inline-flex items-center gap-2 px-4 py-2.5 text-[length:var(--text-sm)] font-medium border-b-2 transition cursor-pointer -mb-px",
                 activeTab === "profile"
                   ? "border-[var(--color-primary)] text-[var(--color-primary)]"
                   : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
@@ -267,7 +267,7 @@ export function DoctorDetailDrawer({
               type="button"
               onClick={() => setActiveTab("schedules")}
               className={clsx(
-                "inline-flex items-center gap-2 px-4 py-2.5 text-[var(--text-sm)] font-medium border-b-2 transition cursor-pointer -mb-px",
+                "inline-flex items-center gap-2 px-4 py-2.5 text-[length:var(--text-sm)] font-medium border-b-2 transition cursor-pointer -mb-px",
                 activeTab === "schedules"
                   ? "border-[var(--color-primary)] text-[var(--color-primary)]"
                   : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
@@ -293,7 +293,7 @@ export function DoctorDetailDrawer({
                   type="text"
                   value={medicalLicenseNumber}
                   onChange={(e) => setMedicalLicenseNumber(e.target.value)}
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </FormField>
 
@@ -307,7 +307,7 @@ export function DoctorDetailDrawer({
                   id="doc-specialty"
                   value={specialty}
                   onChange={(e) => setSpecialty(e.target.value)}
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)] cursor-pointer"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)] cursor-pointer"
                 >
                   {SPECIALTIES.map((spec) => (
                     <option key={spec} value={spec}>
@@ -331,7 +331,7 @@ export function DoctorDetailDrawer({
                   max="60"
                   value={yearsOfExperience}
                   onChange={(e) => setYearsOfExperience(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </FormField>
 
@@ -345,7 +345,7 @@ export function DoctorDetailDrawer({
                   rows={4}
                   value={biography}
                   onChange={(e) => setBiography(e.target.value)}
-                  className="w-full px-3 py-2 text-[var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                  className="w-full px-3 py-2 text-[length:var(--text-base)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
                 />
               </FormField>
 
@@ -353,14 +353,14 @@ export function DoctorDetailDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
                 >
                   Đóng
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingProfile}
-                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
                 >
                   {isSavingProfile ? "Đang lưu..." : "Lưu thông tin chuyên môn"}
                 </button>
@@ -378,21 +378,21 @@ export function DoctorDetailDrawer({
               >
                 <div className="flex items-center gap-2">
                   <Plus className="w-4 h-4 text-[var(--color-primary)]" />
-                  <h3 className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
+                  <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
                     Gán ca trực tuần hoàn mới
                   </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="sched-day" className="block text-[var(--text-xs)] font-medium text-[var(--color-text)] mb-1">
+                    <label htmlFor="sched-day" className="block text-[length:var(--text-xs)] font-medium text-[var(--color-text)] mb-1">
                       Thứ trong tuần
                     </label>
                     <select
                       id="sched-day"
                       value={selectedDay}
                       onChange={(e) => setSelectedDay(Number(e.target.value))}
-                      className="w-full px-2.5 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
+                      className="w-full px-2.5 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)] cursor-pointer"
                     >
                       {DAYS.map((d) => (
                         <option key={d.value} value={d.value}>
@@ -403,7 +403,7 @@ export function DoctorDetailDrawer({
                   </div>
 
                   <div>
-                    <label htmlFor="sched-start" className="block text-[var(--text-xs)] font-medium text-[var(--color-text)] mb-1">
+                    <label htmlFor="sched-start" className="block text-[length:var(--text-xs)] font-medium text-[var(--color-text)] mb-1">
                       Giờ bắt đầu
                     </label>
                     <input
@@ -411,12 +411,12 @@ export function DoctorDetailDrawer({
                       type="time"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+                      className="w-full px-2.5 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="sched-end" className="block text-[var(--text-xs)] font-medium text-[var(--color-text)] mb-1">
+                    <label htmlFor="sched-end" className="block text-[length:var(--text-xs)] font-medium text-[var(--color-text)] mb-1">
                       Giờ kết thúc
                     </label>
                     <input
@@ -424,13 +424,13 @@ export function DoctorDetailDrawer({
                       type="time"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
+                      className="w-full px-2.5 py-1.5 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums focus:outline-none focus:ring-1 focus:ring-[var(--color-focus)]"
                     />
                   </div>
                 </div>
 
                 {scheduleError && (
-                  <div className="flex items-center gap-2 p-2.5 rounded-[var(--radius)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-[var(--text-xs)] font-medium">
+                  <div className="flex items-center gap-2 p-2.5 rounded-[var(--radius)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-[length:var(--text-xs)] font-medium">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>{scheduleError}</span>
                   </div>
@@ -440,7 +440,7 @@ export function DoctorDetailDrawer({
                   <button
                     type="submit"
                     disabled={isAddingSchedule}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>{isAddingSchedule ? "Đang gán..." : "Thêm ca này"}</span>
@@ -450,7 +450,7 @@ export function DoctorDetailDrawer({
 
               {/* Ma trận 7 ngày */}
               <div className="space-y-3">
-                <h3 className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
+                <h3 className="text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
                   Lịch trực theo các ngày trong tuần
                 </h3>
 
@@ -470,20 +470,20 @@ export function DoctorDetailDrawer({
                           key={day.value}
                           className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] gap-2"
                         >
-                          <div className="sm:w-28 font-medium text-[var(--text-sm)] text-[var(--color-text)]">
+                          <div className="sm:w-28 font-medium text-[length:var(--text-sm)] text-[var(--color-text)]">
                             {day.label}
                           </div>
 
                           <div className="flex-1 flex flex-wrap items-center gap-2">
                             {daySchedules.length === 0 ? (
-                              <span className="text-[var(--text-xs)] text-[var(--color-text-muted)] italic">
+                              <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] italic">
                                 Không có ca trực
                               </span>
                             ) : (
                               daySchedules.map((sch, sIdx) => (
                                 <div
                                   key={sIdx}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)] text-[var(--text-xs)] font-medium tabular-nums border border-blue-200/50"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)] text-[length:var(--text-xs)] font-medium tabular-nums border border-blue-200/50"
                                 >
                                   <Clock className="w-3.5 h-3.5" />
                                   <span>

@@ -31,10 +31,10 @@ export function FormField({
 
   return (
     <div className={clsx("flex flex-col space-y-1.5", className)}>
-      <label htmlFor={id} className="text-[var(--text-sm)] font-medium text-[var(--color-text)] flex items-center gap-1.5">
+      <label htmlFor={id} className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)] flex items-center gap-1.5">
         <span>{label}</span>
         {required && (
-          <span className="text-[var(--text-xs)] text-[var(--color-danger)] font-normal">
+          <span className="text-[length:var(--text-xs)] text-[var(--color-danger)] font-normal">
             (bắt buộc)
           </span>
         )}
@@ -43,13 +43,13 @@ export function FormField({
       {children}
 
       {hint && !error && (
-        <p id={hintId} className="text-[var(--text-xs)] text-[var(--color-text-muted)]">
+        <p id={hintId} className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
           {hint}
         </p>
       )}
 
       {error && (
-        <p id={errorId} role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)] font-medium">
+        <p id={errorId} role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)] font-medium">
           {error}
         </p>
       )}

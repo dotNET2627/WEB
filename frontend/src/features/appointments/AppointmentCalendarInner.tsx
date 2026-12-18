@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   dateFnsLocalizer,
@@ -102,6 +102,11 @@ export function AppointmentCalendarInner({
   const [view, setView] = useState<View>(Views.WEEK);
   const [date, setDate] = useState(new Date());
 
+  // Màn hình hẹp: mặc định xem theo Ngày để lịch không bị bóp cột.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) setView(Views.DAY);
+  }, []);
+
   const events = useMemo(() => appointments.map(toCalEvent), [appointments]);
 
   // Notify parent whenever the visible range changes
@@ -176,9 +181,21 @@ export function AppointmentCalendarInner({
         <span className="ml-2 text-slate-400">(Kéo-thả để đổi giờ)</span>
       </div>
 
+      {(view === Views.WEEK || view === Views.MONTH) && (
+        <p className="-mb-2 text-xs text-slate-500 lg:hidden">
+          Vuốt ngang để xem đủ các ngày.
+        </p>
+      )}
+
       {/* react-big-calendar */}
-      <div style={{ height: 680 }}>
-        <DragAndDropCalendar
+      <div className="relative overflow-x-auto">
+        <div
+          style={{
+            height: 680,
+            minWidth: view === Views.WEEK || view === Views.MONTH ? 720 : undefined,
+          }}
+        >
+          <DragAndDropCalendar
           localizer={localizer}
           events={events}
           view={view}
@@ -208,6 +225,7 @@ export function AppointmentCalendarInner({
           popup
           resizable
         />
+        </div>
       </div>
     </div>
   );

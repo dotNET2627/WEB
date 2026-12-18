@@ -61,3 +61,11 @@ export interface SwitchClinicResponse {
   roles: string[];
   permissions: string[];
 }
+
+export interface ImpersonateClinicResponse {
+  accessToken: string;
+  expiresIn: number;
+  clinicId: string;
+  roleNames: string[];
+  permissions: string[];
+}

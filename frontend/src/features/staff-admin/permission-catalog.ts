@@ -13,6 +13,8 @@ export const moduleLabels: Record<string, string> = {
   invoices: "Hóa đơn & thu ngân",
   prescriptions: "Đơn thuốc",
   inventory: "Kho vật tư",
+  insurance: "Bảo hiểm & bảo lãnh",
+  shifts: "Ca thu ngân",
   expenses: "Chi phí & vận hành",
   reports: "Báo cáo",
   audit: "Nhật ký chi nhánh",
@@ -62,6 +64,13 @@ const catalog: Record<string, PermissionInfo> = {
   "inventory.import": { module: "inventory", label: "Nhập kho" },
   "inventory.export": { module: "inventory", label: "Xuất kho" },
   "inventory.adjust": { module: "inventory", label: "Điều chỉnh tồn kho" },
+
+  "insurance.read": { module: "insurance", label: "Xem hồ sơ bảo hiểm" },
+  "insurance.create": { module: "insurance", label: "Tạo hồ sơ bảo hiểm" },
+  "insurance.update": { module: "insurance", label: "Cập nhật hồ sơ bảo hiểm" },
+
+  "shifts.read": { module: "shifts", label: "Xem ca thu ngân" },
+  "shifts.manage": { module: "shifts", label: "Quản lý ca thu ngân" },
 
   "expenses.read": { module: "expenses", label: "Xem chi phí" },
   "expenses.create": { module: "expenses", label: "Tạo chi phí" },

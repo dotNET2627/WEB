@@ -206,6 +206,17 @@ public static class ServiceCollectionExtensions
                         QueueLimit = 0
                     }));
 
+            // Impersonate clinic (SuperAdmin only): 10 requests / 1 minute per user
+            options.AddPolicy("auth-impersonate", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.User.FindFirst("sub")?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
             options.AddPolicy("credential-write", httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: httpContext.User.FindFirst("sub")?.Value ?? "anonymous",

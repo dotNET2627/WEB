@@ -219,7 +219,7 @@ export function PrescriptionForm({ patientId, patientName, appointmentId, draft,
           </label>
           <section className="min-w-0 space-y-2 text-sm">
             <h3 className="font-medium">Danh sách thuốc</h3>
-            <div className="overflow-hidden rounded-lg border border-slate-200">
+            <div className="relative overflow-hidden rounded-lg border border-slate-200">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[970px] table-fixed text-left text-sm">
                   <thead className="bg-slate-50 text-slate-800">

@@ -4,8 +4,7 @@ import { useState } from "react";
 import { Records, usePortalData } from "@/features/portal/PortalRecords";
 import { Receipt } from "lucide-react";
 import { dateTime, type Invoice } from "@/features/portal/portal-types";
-import { StatusBadge } from "@/features/portal/portal-status";
-import { EmptyState, ErrorState, ListSkeleton, Pagination } from "@/features/portal/PortalStates";
+import { StatusBadge } from "@/features/portal/portal-status";import { EmptyState, ErrorState, ListSkeleton, Pagination } from "@/features/portal/PortalStates";
 
 export default function PortalInvoicesPage() {
   const [page, setPage] = useState(1);
@@ -33,7 +32,7 @@ export default function PortalInvoicesPage() {
                 {data.items.map((invoice) => (
                   <li key={invoice.invoiceNumber} className="rounded-xl border border-slate-200 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="min-w-0 break-words font-semibold">{invoice.invoiceNumber}</p>
+                      <p className="min-w-0 break-words font-semibold">Hóa đơn</p>
                       <StatusBadge kind="invoice" status={invoice.status} />
                     </div>
                     <time dateTime={invoice.issuedAt} className="mt-1 block text-slate-600">

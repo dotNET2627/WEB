@@ -27,8 +27,7 @@ function PortalAuthOptions({ mode }: { mode: PortalAuthMode }) {
       title={registering ? "Đăng ký tài khoản" : "Đăng nhập sổ khám"}
       description={registering
         ? "Tạo tài khoản bằng email hoặc tiếp tục với Google. Sau khi đăng ký, bạn tạo hồ sơ tại chi nhánh và có thể đặt lịch ngay."
-        : byEmail ? "Dùng email và mật khẩu đã đăng ký." : "Dùng mã bệnh nhân trên phiếu khám và ngày sinh của bạn."}
-      backLabel="Về cổng bệnh nhân">
+        : byEmail ? "Dùng email và mật khẩu đã đăng ký." : "Dùng mã bệnh nhân trên phiếu khám và ngày sinh của bạn."}>
       <div className="space-y-4">
         {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
         {registering || byEmail

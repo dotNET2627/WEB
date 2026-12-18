@@ -52,7 +52,6 @@ export default function PortalProfilePage() {
   const list = data.profiles;
   const active = list.find((profile) => profile.patientId === data.activePatientId);
   const currentName = active?.fullName ?? me?.data?.fullName;
-  const currentCode = active?.patientCode ?? me?.data?.patientCode;
   const currentClinic = active?.clinicName ?? me?.data?.clinicName;
 
   return (
@@ -65,9 +64,8 @@ export default function PortalProfilePage() {
         {currentName ? (
           <dl className="mt-3 space-y-2 text-sm text-slate-700">
             <div className="flex flex-wrap gap-2"><dt className="font-medium text-slate-900">Họ tên:</dt><dd>{currentName}</dd></div>
-            <div className="flex flex-wrap gap-2"><dt className="font-medium text-slate-900">Mã bệnh nhân:</dt><dd>{currentCode ?? "Chưa cấp mã"}</dd></div>
             {currentClinic && <div className="flex flex-wrap gap-2"><dt className="font-medium text-slate-900">Chi nhánh:</dt><dd>{currentClinic}</dd></div>}
-            {active && <div className="flex flex-wrap gap-2"><dt className="font-medium text-slate-900">Quan hệ:</dt><dd>{relationshipLabels[active.relationship] ?? active.relationship}</dd></div>}
+            {active && <div className="flex flex-wrap gap-2"><dt className="font-medium text-slate-900">Quan hệ:</dt><dd>{relationshipLabels[active.relationship] ?? "Khác"}</dd></div>}
           </dl>
         ) : (
           <p className="mt-3 text-sm text-slate-700">Chưa chọn hồ sơ. Hãy chọn hồ sơ bên dưới để tiếp tục.</p>
@@ -93,7 +91,7 @@ export default function PortalProfilePage() {
                 <li key={profile.patientId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
                   <div className="text-sm text-slate-700">
                     <p className="font-semibold text-slate-900">{profile.fullName}</p>
-                    <p>{profile.patientCode ?? "Chưa cấp mã"} · {profile.clinicName} · {relationshipLabels[profile.relationship] ?? profile.relationship}</p>
+                    <p>{profile.clinicName} · {relationshipLabels[profile.relationship] ?? "Khác"}</p>
                   </div>
                   {isActive ? (
                     <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">Đang dùng</span>

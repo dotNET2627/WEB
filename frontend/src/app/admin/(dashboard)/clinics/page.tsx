@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { Plus, LogIn } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
 import { clinicService } from "@/services/clinic-service";
@@ -12,6 +12,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StatusTag } from "@/components/ui/status-tag";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/hooks/useAuth";
 import { adminButton, adminField, adminPrimary } from "@/features/staff-admin/controls";
 
 const DAYS = [
@@ -84,6 +85,7 @@ function updatePayload(clinic: Clinic, isActive = clinic.isActive): UpdateClinic
 
 export default function AdminClinicsPage() {
   const { showToast } = useToast();
+  const { user, impersonateClinic } = useAuth();
   const preferences = useAdminPreferences();
   const filterRef = useRef<HTMLFormElement>(null);
   const [result, setResult] = useState<ClinicListResponse>();
@@ -93,6 +95,8 @@ export default function AdminClinicsPage() {
   const [editing, setEditing] = useState<Clinic | "new">();
   const [statusTarget, setStatusTarget] = useState<Clinic>();
   const [toggling, setToggling] = useState(false);
+
+  const isSuperAdmin = user?.roles?.some((r) => r.toLowerCase() === "superadmin") ?? false;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -160,7 +164,7 @@ export default function AdminClinicsPage() {
       render: (clinic) => (
         <div className="min-w-0 space-y-1">
           <p className="font-semibold text-[var(--color-text)]">{clinic.name}</p>
-          <p className="max-w-80 text-[var(--text-sm)] text-[var(--color-text-muted)]">{clinic.address}</p>
+          <p className="max-w-80 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">{clinic.address}</p>
         </div>
       )
     },
@@ -168,7 +172,7 @@ export default function AdminClinicsPage() {
       key: "contact",
       header: "Liên hệ",
       render: (clinic) => (
-        <div className="space-y-1 text-[var(--text-sm)]">
+        <div className="space-y-1 text-[length:var(--text-sm)]">
           <p className="tabular-nums text-[var(--color-text)]">{clinic.phoneNumber || "—"}</p>
           <p className="break-all text-[var(--color-text-muted)]">{clinic.email || "—"}</p>
         </div>
@@ -177,7 +181,7 @@ export default function AdminClinicsPage() {
     {
       key: "hours",
       header: "Giờ mở cửa",
-      render: (clinic) => <span className="text-[var(--text-sm)] text-[var(--color-text)]">{hoursSummary(clinic.openingHours)}</span>
+      render: (clinic) => <span className="text-[length:var(--text-sm)] text-[var(--color-text)]">{hoursSummary(clinic.openingHours)}</span>
     },
     {
       key: "status",
@@ -187,7 +191,7 @@ export default function AdminClinicsPage() {
     {
       key: "updatedAt",
       header: "Cập nhật",
-      render: (clinic) => <span className="whitespace-nowrap text-[var(--text-xs)] tabular-nums text-[var(--color-text-muted)]">{formatDateTime(clinic.updatedAt)}</span>
+      render: (clinic) => <span className="whitespace-nowrap text-[length:var(--text-xs)] tabular-nums text-[var(--color-text-muted)]">{formatDateTime(clinic.updatedAt)}</span>
     },
     {
       key: "actions",
@@ -195,10 +199,28 @@ export default function AdminClinicsPage() {
       align: "right",
       render: (clinic) => (
         <div className="flex flex-wrap justify-end gap-1.5">
-          <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => setEditing(clinic)}>Sửa</button>
-          <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => setStatusTarget(clinic)}>
+          <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => setEditing(clinic)}>Sửa</button>
+          <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => setStatusTarget(clinic)}>
             {clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
           </button>
+          {isSuperAdmin && clinic.isActive && (
+            <button
+              type="button"
+              className="ui-button-primary px-2.5 py-1.5 text-[length:var(--text-xs)] flex items-center gap-1"
+              onClick={async () => {
+                if (!window.confirm(`Đăng nhập vào cổng quản lý của "${clinic.name}"?`)) return;
+                try {
+                  await impersonateClinic(clinic.id);
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : "Không thể đăng nhập chi nhánh.", "error");
+                }
+              }}
+              title={`Đăng nhập ${clinic.name}`}
+            >
+              <LogIn size={12} aria-hidden="true" />
+              Đăng nhập
+            </button>
+          )}
         </div>
       )
     }
@@ -219,11 +241,11 @@ export default function AdminClinicsPage() {
 
       <AdminPanel padding="compact">
         <form ref={filterRef} className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={search}>
-          <label className="min-w-0 flex-1 space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="min-w-0 flex-1 space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Tìm chi nhánh</span>
             <input type="search" name="search" autoComplete="off" maxLength={200} className={adminField} placeholder="Tên hoặc địa chỉ…" />
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Trạng thái</span>
             <select name="activeOnly" className={adminField}>
               <option value="">Tất cả</option>
@@ -355,37 +377,37 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
       <form className="space-y-5" onSubmit={submit}>
         <fieldset disabled={saving} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-              <span>Tên chi nhánh <span className="text-[var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
+            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+              <span>Tên chi nhánh <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
               <input className={adminField} name="name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} />
-              {errors.name && <span role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)]">{errors.name}</span>}
+              {errors.name && <span role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">{errors.name}</span>}
             </label>
-            <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               <span>Số điện thoại</span>
               <input className={adminField} name="phoneNumber" autoComplete="tel" type="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} maxLength={20} />
             </label>
           </div>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-            <span>Địa chỉ <span className="text-[var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+            <span>Địa chỉ <span className="text-[length:var(--text-xs)] font-normal text-[var(--color-danger)]">(bắt buộc)</span></span>
             <input className={adminField} name="address" autoComplete="street-address" value={address} onChange={(event) => setAddress(event.target.value)} required maxLength={300} />
-            {errors.address && <span role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)]">{errors.address}</span>}
+            {errors.address && <span role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">{errors.address}</span>}
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               <span>Email</span>
               <input className={adminField} name="email" autoComplete="email" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={150} />
-              {errors.email && <span role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)]">{errors.email}</span>}
+              {errors.email && <span role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">{errors.email}</span>}
             </label>
-            <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
               <span>Logo (URL)</span>
               <input className={adminField} name="logo" autoComplete="off" value={logo} onChange={(event) => setLogo(event.target.value)} maxLength={500} />
             </label>
           </div>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Mô tả</span>
             <textarea className="ui-field min-h-20 resize-y" name="description" autoComplete="off" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} />
           </label>
-          <label className="flex items-start gap-2 text-[var(--text-sm)] text-[var(--color-text)]">
+          <label className="flex items-start gap-2 text-[length:var(--text-sm)] text-[var(--color-text)]">
             <input
               type="checkbox"
               className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
@@ -395,19 +417,19 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
             />
             <span>
               <span className="block font-medium">Đang hoạt động</span>
-              <span className="mt-0.5 block text-[var(--text-xs)] text-[var(--color-text-muted)]">
+              <span className="mt-0.5 block text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
                 {clinic ? "Chi nhánh ngừng hoạt động sẽ không nhận lịch hẹn mới." : "Chi nhánh mới luôn được tạo ở trạng thái hoạt động."}
               </span>
             </span>
           </label>
 
           <fieldset className="space-y-2 rounded-[var(--radius)] border border-[var(--color-border)] p-4">
-            <legend className="px-1 text-[var(--text-sm)] font-semibold text-[var(--color-text)]">Giờ mở cửa</legend>
+            <legend className="px-1 text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">Giờ mở cửa</legend>
             {DAYS.map((day) => {
               const value = hours[day.key];
               return (
                 <div key={day.key} className="grid items-center gap-2 sm:grid-cols-[7rem_auto_auto_1fr]">
-                  <label className="flex items-center gap-2 text-[var(--text-sm)] text-[var(--color-text)]">
+                  <label className="flex items-center gap-2 text-[length:var(--text-sm)] text-[var(--color-text)]">
                     <input
                       type="checkbox"
                       className="size-4 accent-[var(--color-primary)]"
@@ -426,7 +448,7 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
                     onChange={(event) => setHours((previous) => ({ ...previous, [day.key]: { ...value, open: event.target.value } }))}
                     aria-label={`${day.label} giờ mở`}
                   />
-                  <span className="text-[var(--text-sm)] text-[var(--color-text-muted)]">đến</span>
+                  <span className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">đến</span>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="time"
@@ -438,7 +460,7 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
                       onChange={(event) => setHours((previous) => ({ ...previous, [day.key]: { ...value, close: event.target.value } }))}
                       aria-label={`${day.label} giờ đóng`}
                     />
-                    {errors[day.key] && <span role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)]">{errors[day.key]}</span>}
+                    {errors[day.key] && <span role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">{errors[day.key]}</span>}
                   </div>
                 </div>
               );

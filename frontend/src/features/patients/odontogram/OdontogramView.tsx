@@ -111,6 +111,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
     let filled = 0;
     let extracted = 0;
     let crown = 0;
+    let bridge = 0;
     let rootCanal = 0;
     let implant = 0;
 
@@ -119,11 +120,12 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
       else if (t.condition === "filled") filled++;
       else if (t.condition === "extracted") extracted++;
       else if (t.condition === "crown") crown++;
+      else if (t.condition === "bridge") bridge++;
       else if (t.condition === "root_canal") rootCanal++;
       else if (t.condition === "implant") implant++;
     });
 
-    return { caries, filled, extracted, crown, rootCanal, implant, totalAffected: Object.keys(teethData).length };
+    return { caries, filled, extracted, crown, bridge, rootCanal, implant, totalAffected: Object.keys(teethData).length };
   }, [teethData]);
 
   // Color helper for tooth surfaces
@@ -145,6 +147,9 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
     if (toothCondition.condition === "crown") {
       return "#FDE68A"; // Amber/gold crown
     }
+    if (toothCondition.condition === "bridge") {
+      return hasSurface ? "#06B6D4" : "#CFFAFE"; // Cyan bridge
+    }
     if (toothCondition.condition === "root_canal") {
       return surface === "O" ? "#C084FC" : "#F3E8FF";
     }
@@ -160,6 +165,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
     const condition = item?.condition || "healthy";
     const isExtracted = condition === "extracted";
     const isCrown = condition === "crown";
+    const isBridge = condition === "bridge";
     const isImplant = condition === "implant";
 
     return (
@@ -229,6 +235,11 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
               <rect x="5" y="5" width="90" height="90" fill="none" stroke="#D97706" strokeWidth="8" rx="8" />
             )}
 
+            {/* Bridge indicator (Cyan double border) */}
+            {isBridge && (
+              <rect x="5" y="5" width="90" height="90" fill="none" stroke="#0891B2" strokeWidth="8" rx="8" />
+            )}
+
             {/* Implant icon marker */}
             {isImplant && (
               <circle cx="50" cy="50" r="16" fill="#0D9488" stroke="#0F766E" strokeWidth="3" />
@@ -253,6 +264,8 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
                 ? "bg-blue-500 ring-1 ring-white"
                 : condition === "crown"
                 ? "bg-amber-500 ring-1 ring-white"
+                : condition === "bridge"
+                ? "bg-cyan-500 ring-1 ring-white"
                 : condition === "extracted"
                 ? "bg-slate-600 ring-1 ring-white"
                 : "bg-purple-500 ring-1 ring-white"
@@ -279,14 +292,14 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
               Sơ đồ răng giải phẫu 5 mặt (FDI Dental Chart)
             </h3>
           </div>
-          <p className="mt-1 text-[var(--text-xs)] text-[var(--color-text-muted)]">
-            Chạm hoặc bấm vào từng răng để cập nhật chẩn đoán sâu răng, miếng trám, răng sứ, nhổ răng hoặc implant.
+          <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
+            Chạm hoặc bấm vào từng răng để cập nhật chẩn đoán sâu răng, miếng trám, răng sứ, cầu răng, nhổ răng hoặc implant.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Pediatric toggle */}
-          <div className="inline-flex rounded-[var(--radius)] border border-[var(--color-border)] p-0.5 bg-[var(--color-bg)] text-[var(--text-xs)] font-medium">
+          <div className="inline-flex rounded-[var(--radius)] border border-[var(--color-border)] p-0.5 bg-[var(--color-bg)] text-[length:var(--text-xs)] font-medium">
             <button
               type="button"
               onClick={() => setIsPediatric(false)}
@@ -314,7 +327,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
           <button
             type="button"
             onClick={loadOdontogram}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Tải lại</span>
@@ -323,7 +336,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>In nha bạ</span>
@@ -332,45 +345,51 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
       </div>
 
       {/* Summary KPI Badges */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5">
         <div className="p-2.5 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] flex flex-col">
-          <span className="text-[var(--text-xs)] text-[var(--color-text-muted)]">Răng can thiệp</span>
+          <span className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">Răng can thiệp</span>
           <span className="text-[18px] font-bold text-[var(--color-text)] tabular-nums mt-0.5">
             {stats.totalAffected}
           </span>
         </div>
         <div className="p-2.5 rounded-[var(--radius)] border border-red-200 bg-red-50 flex flex-col">
-          <span className="text-[var(--text-xs)] text-red-700 font-medium">Sâu răng (Caries)</span>
+          <span className="text-[length:var(--text-xs)] text-red-700 font-medium">Sâu răng (Caries)</span>
           <span className="text-[18px] font-bold text-red-800 tabular-nums mt-0.5">
             {stats.caries}
           </span>
         </div>
         <div className="p-2.5 rounded-[var(--radius)] border border-blue-200 bg-blue-50 flex flex-col">
-          <span className="text-[var(--text-xs)] text-blue-700 font-medium">Đã trám (Filled)</span>
+          <span className="text-[length:var(--text-xs)] text-blue-700 font-medium">Đã trám (Filled)</span>
           <span className="text-[18px] font-bold text-blue-800 tabular-nums mt-0.5">
             {stats.filled}
           </span>
         </div>
         <div className="p-2.5 rounded-[var(--radius)] border border-amber-200 bg-amber-50 flex flex-col">
-          <span className="text-[var(--text-xs)] text-amber-700 font-medium">Bọc sứ (Crown)</span>
+          <span className="text-[length:var(--text-xs)] text-amber-700 font-medium">Bọc sứ (Crown)</span>
           <span className="text-[18px] font-bold text-amber-800 tabular-nums mt-0.5">
             {stats.crown}
           </span>
         </div>
+        <div className="p-2.5 rounded-[var(--radius)] border border-cyan-200 bg-cyan-50 flex flex-col">
+          <span className="text-[length:var(--text-xs)] text-cyan-800 font-medium">Cầu răng (Bridge)</span>
+          <span className="text-[18px] font-bold text-cyan-900 tabular-nums mt-0.5">
+            {stats.bridge}
+          </span>
+        </div>
         <div className="p-2.5 rounded-[var(--radius)] border border-purple-200 bg-purple-50 flex flex-col">
-          <span className="text-[var(--text-xs)] text-purple-700 font-medium">Điều trị tủy (Endo)</span>
+          <span className="text-[length:var(--text-xs)] text-purple-700 font-medium">Điều trị tủy (Endo)</span>
           <span className="text-[18px] font-bold text-purple-800 tabular-nums mt-0.5">
             {stats.rootCanal}
           </span>
         </div>
         <div className="p-2.5 rounded-[var(--radius)] border border-neutral-300 bg-neutral-100 flex flex-col">
-          <span className="text-[var(--text-xs)] text-neutral-700 font-medium">Đã nhổ (Extracted)</span>
+          <span className="text-[length:var(--text-xs)] text-neutral-700 font-medium">Đã nhổ (Extracted)</span>
           <span className="text-[18px] font-bold text-neutral-800 tabular-nums mt-0.5">
             {stats.extracted}
           </span>
         </div>
         <div className="p-2.5 rounded-[var(--radius)] border border-teal-200 bg-teal-50 flex flex-col">
-          <span className="text-[var(--text-xs)] text-teal-700 font-medium">Implant</span>
+          <span className="text-[length:var(--text-xs)] text-teal-700 font-medium">Implant</span>
           <span className="text-[18px] font-bold text-teal-800 tabular-nums mt-0.5">
             {stats.implant}
           </span>
@@ -378,19 +397,19 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
       </div>
 
       {/* Main Interactive Odontogram Board */}
-      <div className="p-6 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-x-auto shadow-xs">
+      <div className="p-3 sm:p-6 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-x-auto shadow-xs">
         {isLoading ? (
           <div className="py-16 text-center">
             <div className="inline-block w-8 h-8 border-3 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin" />
-            <p className="mt-2 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+            <p className="mt-2 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
               Đang tải dữ liệu hồ sơ răng...
             </p>
           </div>
         ) : (
-          <div className="min-w-[760px] mx-auto space-y-6">
+          <div className="min-w-[920px] mx-auto space-y-6">
             {/* UPPER JAW (Hàm trên) */}
             <div>
-              <div className="flex items-center justify-between mb-2 px-2 text-[var(--text-xs)] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">
+              <div className="flex items-center justify-between mb-2 px-2 text-[length:var(--text-xs)] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">
                 <span>PHẢI (Cung 1{isPediatric ? " / 5" : ""})</span>
                 <span className="text-[var(--color-primary)] font-bold">HÀM TRÊN (Maxillary Arch)</span>
                 <span>TRÁI (Cung 2{isPediatric ? " / 6" : ""})</span>
@@ -443,7 +462,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between mt-2 px-2 text-[var(--text-xs)] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">
+              <div className="flex items-center justify-between mt-2 px-2 text-[length:var(--text-xs)] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">
                 <span>PHẢI (Cung 4{isPediatric ? " / 8" : ""})</span>
                 <span className="text-[var(--color-primary)] font-bold">HÀM DƯỚI (Mandibular Arch)</span>
                 <span>TRÁI (Cung 3{isPediatric ? " / 7" : ""})</span>
@@ -452,17 +471,20 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
           </div>
         )}
       </div>
+      <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] md:hidden">
+        Vuốt ngang sơ đồ để xem toàn bộ cung răng.
+      </p>
 
       {/* Legend & Guide (Chú giải màu sắc, ký hiệu theo ADMIN_UI_RULES.md mục 9) */}
       <div className="p-4 rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] space-y-3">
         <div className="flex items-center gap-2">
           <Info className="w-4 h-4 text-[var(--color-text-muted)]" />
-          <h4 className="text-[var(--text-sm)] font-semibold text-[var(--color-text)]">
+          <h4 className="text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
             Chú giải ký hiệu & quy chuẩn 5 mặt giải phẫu
           </h4>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-[var(--text-xs)]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 text-[length:var(--text-xs)]">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded border border-slate-300 bg-white" />
             <span className="text-[var(--color-text)]">Khỏe mạnh (Healthy)</span>
@@ -480,6 +502,10 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
             <span className="text-[var(--color-text)]">Bọc răng sứ (Viền vàng)</span>
           </div>
           <div className="flex items-center gap-2">
+            <div className="w-4 h-4 rounded border-2 border-cyan-600 bg-cyan-100" />
+            <span className="text-[var(--color-text)]">Cầu răng (Viền xanh)</span>
+          </div>
+          <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded bg-slate-300 flex items-center justify-center text-slate-700 font-bold text-[10px]">
               ✕
             </div>
@@ -493,7 +519,7 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
           </div>
         </div>
 
-        <div className="pt-2 border-t border-[var(--color-border)] text-[var(--text-xs)] text-[var(--color-text-muted)] flex items-center gap-4 flex-wrap">
+        <div className="pt-2 border-t border-[var(--color-border)] text-[length:var(--text-xs)] text-[var(--color-text-muted)] flex items-center gap-4 flex-wrap">
           <span><strong>M</strong>: Mặt gần (Mesial)</span>
           <span><strong>D</strong>: Mặt xa (Distal)</span>
           <span><strong>O</strong>: Mặt nhai / Bờ cắn (Occlusal)</span>

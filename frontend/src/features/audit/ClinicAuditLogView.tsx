@@ -29,7 +29,7 @@ export function ClinicAuditLogView() {
           <ShieldAlert size={24} aria-hidden="true" />
         </div>
         <h1 className="mt-4 text-[20px] font-semibold text-[var(--color-text)]">Không có quyền truy cập</h1>
-        <p className="mt-2 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+        <p className="mt-2 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
           Nhật ký chi nhánh chỉ dành cho tài khoản được cấp quyền “Xem nhật ký chi nhánh”.
         </p>
       </section>
@@ -37,7 +37,7 @@ export function ClinicAuditLogView() {
   }
 
   if (!user?.activeClinicId) {
-    return <p className="text-[var(--text-sm)] text-[var(--color-text-muted)]">
+    return <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
       Chọn chi nhánh ở thanh điều hướng để xem nhật ký hoạt động.
     </p>;
   }
@@ -119,7 +119,7 @@ function ClinicAuditScopedView() {
       key: "occurredAt",
       header: "Thời gian",
       render: (entry) => (
-        <time dateTime={entry.occurredAt} className="whitespace-nowrap text-[var(--text-sm)] tabular-nums">
+        <time dateTime={entry.occurredAt} className="whitespace-nowrap text-[length:var(--text-sm)] tabular-nums">
           {formatDateTime(entry.occurredAt)}
         </time>
       )
@@ -139,7 +139,7 @@ function ClinicAuditScopedView() {
         return (
           <div className="min-w-0">
             <p className="truncate font-medium text-[var(--color-text)]">{actor.name}</p>
-            {actor.detail && <p className="truncate text-[var(--text-xs)] text-[var(--color-text-muted)]">{actor.detail}</p>}
+            {actor.detail && <p className="truncate text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{actor.detail}</p>}
           </div>
         );
       }
@@ -148,7 +148,7 @@ function ClinicAuditScopedView() {
       key: "roles",
       header: "Vai trò",
       render: (entry) => (
-        <span className="text-[var(--text-sm)] text-[var(--color-text)]">
+        <span className="text-[length:var(--text-sm)] text-[var(--color-text)]">
           {entry.actorRoles.length > 0 ? entry.actorRoles.join(", ") : "—"}
         </span>
       )
@@ -158,9 +158,9 @@ function ClinicAuditScopedView() {
       header: "Đối tượng",
       render: (entry) => (
         <div className="min-w-0">
-          <p className="whitespace-nowrap text-[var(--text-sm)] text-[var(--color-text)]">{entityLabel(entry.entity)}</p>
+          <p className="whitespace-nowrap text-[length:var(--text-sm)] text-[var(--color-text)]">{entityLabel(entry.entity)}</p>
           {entry.entityId && (
-            <p className="truncate font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">
+            <p className="truncate font-mono text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
               {entry.entityId.slice(0, 8)}…
             </p>
           )}
@@ -174,7 +174,7 @@ function ClinicAuditScopedView() {
       render: (entry) => (
         <button
           type="button"
-          className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]"
+          className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]"
           onClick={(event) => { event.stopPropagation(); setSelected(entry); }}
         >
           <Eye size={14} aria-hidden="true" /> Xem
@@ -187,17 +187,17 @@ function ClinicAuditScopedView() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[var(--text-sm)] font-medium text-[var(--color-text-muted)]">Truy vết hoạt động</p>
+          <p className="text-[length:var(--text-sm)] font-medium text-[var(--color-text-muted)]">Truy vết hoạt động</p>
           <h1 className="mt-1 flex flex-wrap items-center gap-2 text-[24px] font-semibold leading-tight text-[var(--color-text)]">
             Nhật ký chi nhánh
             <StatusTag variant="info">Chỉ chi nhánh hiện tại</StatusTag>
           </h1>
-          <p className="mt-1 max-w-3xl text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="mt-1 max-w-3xl text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Thao tác của nhân sự thuộc chi nhánh và các sự kiện gắn với chi nhánh đang chọn.
           </p>
         </div>
         {result && (
-          <p className="text-[var(--text-sm)] text-[var(--color-text-muted)] tabular-nums">
+          <p className="text-[length:var(--text-sm)] text-[var(--color-text-muted)] tabular-nums">
             {result.totalCount.toLocaleString("vi-VN")} bản ghi
           </p>
         )}
@@ -205,7 +205,7 @@ function ClinicAuditScopedView() {
 
       <section className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
         <form ref={filterRef} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_auto] xl:items-end" onSubmit={filter}>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]" htmlFor="audit-operation">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]" htmlFor="audit-operation">
             <span>Hành động</span>
             <select id="audit-operation" className="ui-field" name="operation" defaultValue={params.get("operation") ?? ""}>
               <option value="">Tất cả hành động</option>
@@ -214,11 +214,11 @@ function ClinicAuditScopedView() {
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]" htmlFor="audit-from">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]" htmlFor="audit-from">
             <span>Từ thời điểm</span>
             <input id="audit-from" className="ui-field" type="datetime-local" name="from" autoComplete="off" />
           </label>
-          <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]" htmlFor="audit-to">
+          <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]" htmlFor="audit-to">
             <span>Đến trước thời điểm</span>
             <input id="audit-to" className="ui-field" type="datetime-local" name="to" autoComplete="off" />
           </label>
@@ -228,7 +228,7 @@ function ClinicAuditScopedView() {
               <FilterX size={14} aria-hidden="true" /> Xóa lọc
             </button>
           </div>
-          {formError && <p role="alert" className="text-[var(--text-sm)] text-[var(--status-danger-fg)] sm:col-span-2 xl:col-span-4">{formError}</p>}
+          {formError && <p role="alert" className="text-[length:var(--text-sm)] text-[var(--status-danger-fg)] sm:col-span-2 xl:col-span-4">{formError}</p>}
         </form>
       </section>
 
@@ -264,15 +264,15 @@ function ClinicAuditScopedView() {
         width="wide"
       >
         {selected && (
-          <div className="space-y-5 text-[var(--text-sm)]">
+          <div className="space-y-5 text-[length:var(--text-sm)]">
             <section aria-label="Mã nhận diện" className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
               <dl className="grid gap-3 sm:grid-cols-[9rem_1fr]">
                 <dt className="text-[var(--color-text-muted)]">Mã bản ghi</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.id}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.id}</dd>
                 <dt className="text-[var(--color-text-muted)]">Mã tài khoản</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.actorId}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.actorId}</dd>
                 <dt className="text-[var(--color-text-muted)]">Mã đối tượng</dt>
-                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.entityId ?? "—"}</dd>
+                <dd className="break-all font-mono text-[length:var(--text-xs)] text-[var(--color-text)]">{selected.entityId ?? "—"}</dd>
               </dl>
             </section>
 
@@ -281,7 +281,7 @@ function ClinicAuditScopedView() {
               <dd className="break-words text-[var(--color-text)]">
                 {actorDisplay(selected).name}
                 {actorDisplay(selected).detail && (
-                  <span className="block text-[var(--text-xs)] text-[var(--color-text-muted)]">{actorDisplay(selected).detail}</span>
+                  <span className="block text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{actorDisplay(selected).detail}</span>
                 )}
               </dd>
               <dt className="text-[var(--color-text-muted)]">Vai trò</dt>
@@ -304,7 +304,7 @@ function ClinicAuditScopedView() {
               <section aria-label="Thay đổi" className="space-y-2">
                 <h3 className="font-semibold text-[var(--color-text)]">Thay đổi</h3>
                 <div className="overflow-x-auto rounded-[var(--radius)] border border-[var(--color-border)]">
-                  <table className="w-full min-w-[36rem] text-left text-[var(--text-xs)]">
+                  <table className="w-full min-w-[36rem] text-left text-[length:var(--text-xs)]">
                     <thead className="bg-[var(--color-bg)] text-[var(--color-text-muted)]">
                       <tr>
                         <th scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">Thông tin</th>

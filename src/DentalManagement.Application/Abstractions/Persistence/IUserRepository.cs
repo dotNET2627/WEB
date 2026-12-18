@@ -14,4 +14,5 @@ public interface IUserRepository
     Task AddAsync(User user, CancellationToken cancellationToken = default);
     Task UpdateLoginStateAsync(User user, CancellationToken cancellationToken = default);
     Task UpdateAsync(User user, CancellationToken cancellationToken = default);
+    Task<bool> AnyWithRoleAsync(Guid roleId, CancellationToken cancellationToken = default);
 }

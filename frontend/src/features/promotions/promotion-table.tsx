@@ -50,7 +50,7 @@ export function PromotionTable({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-slate-700">
+        <table className="w-full min-w-[800px] text-left text-sm text-slate-700">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
             <tr>
               <th className="px-4 py-3">Mã ưu đãi</th>
@@ -210,6 +210,9 @@ export function PromotionTable({
           </tbody>
         </table>
       </div>
+      <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 md:hidden">
+        Vuốt ngang để xem thêm cột.
+      </p>
     </div>
   );
 }

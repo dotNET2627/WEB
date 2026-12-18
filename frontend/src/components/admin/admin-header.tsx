@@ -33,21 +33,21 @@ export function AdminHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
         >
           <Menu size={19} aria-hidden="true" />
         </button>
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
           <Link href="/admin/dashboard" className="hidden hover:text-[var(--color-text)] sm:inline">Quản trị</Link>
           <ChevronRight size={14} className="hidden shrink-0 sm:block" aria-hidden="true" />
           <span className="truncate font-medium text-[var(--color-text)]">{pageLabel}</span>
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        <span className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--color-primary-soft)] px-2.5 py-1 text-[var(--text-xs)] font-semibold text-[var(--color-primary)]">
+        <span className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--color-primary-soft)] px-2.5 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--color-primary)]">
           <Building2 size={14} aria-hidden="true" />
           Toàn chuỗi
         </span>
         {user && (
           <div className="hidden max-w-56 truncate text-right md:block">
-            <p className="truncate text-[var(--text-sm)] font-semibold text-[var(--color-text)]">{user.fullName}</p>
-            <p className="truncate text-[var(--text-xs)] text-[var(--color-text-muted)]">{user.email}</p>
+            <p className="truncate text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">{user.fullName}</p>
+            <p className="truncate text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{user.email}</p>
           </div>
         )}
         <button

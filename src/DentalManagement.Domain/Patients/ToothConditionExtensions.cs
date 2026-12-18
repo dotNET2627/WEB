@@ -11,6 +11,8 @@ public static class ToothConditionTypeExtensions
         ToothConditionType.Extracted => "extracted",
         ToothConditionType.Crown => "crown",
         ToothConditionType.RootCanon => "root_canal",
+        ToothConditionType.Bridge => "bridge",
+        ToothConditionType.Implant => "implant",
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "Unknown tooth condition.")
     };
 
@@ -43,6 +45,12 @@ public static class ToothConditionTypeExtensions
                 return true;
             case "rootcanal":
                 condition = ToothConditionType.RootCanon;
+                return true;
+            case "bridge":
+                condition = ToothConditionType.Bridge;
+                return true;
+            case "implant":
+                condition = ToothConditionType.Implant;
                 return true;
             default:
                 return false;

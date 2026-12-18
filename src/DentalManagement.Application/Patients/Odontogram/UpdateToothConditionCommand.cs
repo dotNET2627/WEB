@@ -98,7 +98,7 @@ public sealed class UpdateToothConditionValidator : AbstractValidator<UpdateToot
         RuleFor(x => x.Condition)
             .NotEmpty().WithMessage("Tình trạng răng là bắt buộc.")
             .Must(token => ToothConditionTypeExtensions.TryParse(token, out _))
-            .WithMessage("Tình trạng răng không hợp lệ (healthy, caries, filled, extracted, crown, root_canal).");
+            .WithMessage("Tình trạng răng không hợp lệ (healthy, caries, filled, extracted, crown, root_canal, bridge, implant).");
         RuleFor(x => x.Surfaces)
             .Must(surfaces => ToothSurfaceExtensions.TryParseAll(surfaces, out _))
             .WithMessage("Mặt răng không hợp lệ. Chỉ chấp nhận M, D, O, B, L.");

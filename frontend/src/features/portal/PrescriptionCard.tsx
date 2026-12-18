@@ -5,7 +5,7 @@ export function PrescriptionCard({ order }: { order: Prescription }) {
   return (
     <article className="rounded-xl border border-slate-200 p-4 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="font-semibold">{order.code}</p>
+        <p className="font-semibold">Toa thuốc</p>
         <StatusBadge kind="prescription" status={order.status} />
       </div>
       {order.issuedAt && (

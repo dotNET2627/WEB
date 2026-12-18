@@ -27,13 +27,13 @@ export default function RootError({
           <h1 className="text-[20px] font-semibold text-[var(--color-text)]">
             Đã xảy ra sự cố không mong muốn
           </h1>
-          <p className="mt-2 text-[var(--text-sm)] text-[var(--color-text-muted)]">
+          <p className="mt-2 text-[length:var(--text-sm)] text-[var(--color-text-muted)]">
             Hệ thống đã ghi nhận sự cố này. Bạn có thể bấm nút thử lại hoặc quay về trang chủ.
           </p>
         </div>
 
         {error?.digest && (
-          <div className="p-2.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[var(--text-xs)] font-mono tabular-nums">
+          <div className="p-2.5 rounded-[var(--radius)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] text-[length:var(--text-xs)] font-mono tabular-nums">
             Mã tham chiếu hỗ trợ: {error.digest}
           </div>
         )}
@@ -42,7 +42,7 @@ export default function RootError({
           <button
             type="button"
             onClick={() => reset()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Thử lại</span>
@@ -50,7 +50,7 @@ export default function RootError({
 
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] border border-[var(--color-border)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
           >
             <Home className="w-4 h-4 text-[var(--color-text-muted)]" />
             <span>Trang chủ</span>

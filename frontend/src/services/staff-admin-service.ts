@@ -48,6 +48,8 @@ interface AssignmentInput {
 }
 
 interface RoleInput {
+  name: string;
+  description: string;
   permissions: string[];
   reason: string;
 }
@@ -69,10 +71,12 @@ export const staffAdminService = {
     apiClient.patch(`${base}/users/${id}/toggle-status`, { isActive, reason }, adminAuth(adminPassword)),
   unlock: (id: string, reason: string, adminPassword: string) =>
     apiClient.post<void, { reason: string }>(`${base}/users/${id}/unlock`, { reason }, adminAuth(adminPassword)),
-  createRole: (data: RoleInput & { name: string; description: string }, adminPassword: string) =>
-    apiClient.post<{ id: string }, typeof data>(`${base}/roles`, data, adminAuth(adminPassword)),
+  createRole: (data: RoleInput, adminPassword: string) =>
+    apiClient.post<{ id: string }, RoleInput>(`${base}/roles`, data, adminAuth(adminPassword)),
   updateRole: (id: string, data: RoleInput, adminPassword: string) =>
-    apiClient.put<void, RoleInput>(`${base}/roles/${id}/permissions`, data, adminAuth(adminPassword)),
+    apiClient.put<void, RoleInput>(`${base}/roles/${id}`, data, adminAuth(adminPassword)),
+  deleteRole: (id: string, reason: string, adminPassword: string) =>
+    apiClient.delete<void, { reason: string }>(`${base}/roles/${id}`, { reason }, adminAuth(adminPassword)),
   listAudit: (params: URLSearchParams, signal: AbortSignal) =>
     apiClient.get<AuditLogPage>(`${base}/audit-logs?${params}`, { signal }),
   auditAlerts: (signal: AbortSignal) =>
