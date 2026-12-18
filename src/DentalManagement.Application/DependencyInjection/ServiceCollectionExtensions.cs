@@ -59,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DentalManagement.Application.Administration.ClinicStaffAdministration>();
         services.AddScoped<DentalManagement.Application.Administration.AuditReview>();
         services.AddScoped<DentalManagement.Application.Administration.AuditLogService>();
+        services.AddScoped<DentalManagement.Application.Administration.PayrollAdministration>();
         services.AddScoped<DentalManagement.Application.Invoices.VietQr.TransferReconciliation>();
         services.AddScoped<DentalManagement.Application.Reports.OperationsOverview>();
         services.AddScoped<DentalManagement.Application.Invoices.Refunds.RecordRefundService>();
