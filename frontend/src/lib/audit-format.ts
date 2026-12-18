@@ -38,13 +38,41 @@ const labels: Record<string, string> = {
   Operation: "Hành động được lọc",
   From: "Từ thời gian",
   To: "Đến thời gian",
-  Count: "Số bản ghi"
+  Count: "Số bản ghi",
+  UserId: "Nhân sự",
+  BaseSalary: "Lương cơ bản",
+  EffectiveFrom: "Ngày hiệu lực",
+  EffectiveTo: "Ngày kết thúc",
+  Note: "Ghi chú",
+  Period: "Kỳ lương",
+  Category: "Loại thưởng",
+  Reason: "Lý do",
+  AwardedAt: "Ngày thưởng",
+  CreatedAt: "Thời điểm tạo",
+  CreatedBy: "Người tạo",
+  ApprovedAt: "Thời điểm duyệt",
+  PaidAt: "Thời điểm chi",
+  VoidReason: "Lý do hủy",
+  VoidedAt: "Thời điểm hủy",
+  TotalSalary: "Tổng lương",
+  TotalBonus: "Tổng thưởng",
+  TotalNetPay: "Tổng chi",
+  ItemCount: "Số nhân sự",
+  GeneratedAt: "Thời điểm tạo bảng lương",
+  LockedAt: "Thời điểm khóa"
 };
 
 const clinicKeys = new Set(["DefaultClinicId", "ClinicId", "clinicId"]);
-const idKeys = new Set(["refundId", "paymentId", "Id"]);
-const moneyKeys = new Set(["paidAmount", "amount", "Amount", "Payment", "Unallocated", "Before", "After"]);
-const dateKeys = new Set(["LockoutEnd", "From", "To"]);
+const idKeys = new Set(["refundId", "paymentId", "Id", "UserId", "CreatedBy"]);
+const moneyKeys = new Set([
+  "paidAmount", "amount", "Amount", "Payment", "Unallocated", "Before", "After",
+  "BaseSalary", "TotalSalary", "TotalBonus", "TotalNetPay"
+]);
+const dateKeys = new Set([
+  "LockoutEnd", "From", "To",
+  "CreatedAt", "ApprovedAt", "PaidAt", "VoidedAt", "GeneratedAt", "LockedAt"
+]);
+const dateOnlyKeys = new Set(["EffectiveFrom", "EffectiveTo", "AwardedAt"]);
 
 const paymentMethods: Record<string, string> = {
   Cash: "Tiền mặt",
@@ -59,6 +87,22 @@ const transferStatuses: Record<string, string> = {
   Applied: "Đã áp dụng",
   Matched: "Đã khớp",
   NeedsReview: "Cần kiểm tra"
+};
+
+const payrollStatuses: Record<string, string> = {
+  pending: "Chờ duyệt",
+  approved: "Đã duyệt",
+  paid: "Đã chi",
+  void: "Đã hủy",
+  draft: "Nháp",
+  locked: "Đã khóa"
+};
+
+const bonusCategories: Record<string, string> = {
+  overtime: "Tăng ca",
+  performance: "Thành tích",
+  holiday: "Lễ",
+  other: "Khác"
 };
 
 function labelFor(key: string): string {
@@ -79,11 +123,16 @@ function formatValue(key: string, value: unknown, context: AuditFormatContext): 
   if (value === null || value === undefined) return "—";
   if (key === "IsActive") return value ? "Hoạt động" : "Vô hiệu hóa";
   if (key === "method") return paymentMethods[String(value)] ?? String(value);
-  if (key === "Status") return transferStatuses[String(value)] ?? String(value);
+  if (key === "Status") return payrollStatuses[String(value)] ?? transferStatuses[String(value)] ?? String(value);
+  if (key === "Category") return bonusCategories[String(value)] ?? String(value);
   if (clinicKeys.has(key)) return context.clinicName(String(value)) ?? String(value);
   if (key === "RoleId") return context.roleName(String(value)) ?? String(value);
   if (dateKeys.has(key) && typeof value === "string" && !Number.isNaN(Date.parse(value)))
     return new Date(value).toLocaleString("vi-VN");
+  if (dateOnlyKeys.has(key) && typeof value === "string") {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  }
   if (typeof value === "boolean") return value ? "Có" : "Không";
   if (typeof value === "number") return moneyKeys.has(key) ? money(value) : value.toLocaleString("vi-VN");
   if (idKeys.has(key)) return shortId(value);
