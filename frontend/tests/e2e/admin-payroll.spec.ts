@@ -354,7 +354,8 @@ test("Sửa lương gửi PUT đúng payload kèm mật khẩu quản trị", as
   await expect(drawer.getByRole("heading", { name: "Sửa lương", exact: true })).toBeVisible();
   const salaryInput = drawer.getByLabel(/Lương cơ bản/);
   await expect(salaryInput).toHaveValue("15000000");
-  await expect(drawer.getByText(/Mốc hiện tại: từ 01\/12\/2026/)).toBeVisible();
+  await expect(drawer.getByText(/Mốc hiện tại: từ 01\/01\/2027/)).toBeVisible();
+  await expect(drawer.getByLabel(/Ghi chú/)).toHaveValue("Điều chỉnh định kỳ");
   await salaryInput.fill("18000000");
   await drawer.getByLabel(/Ngày hiệu lực/).fill("2027-01-01");
   await drawer.getByLabel(/Ghi chú/).fill("Điều chỉnh định kỳ");

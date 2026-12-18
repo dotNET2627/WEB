@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Abstractions.Services;
+using DentalManagement.Application.Appointments;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Auditing;
 using DentalManagement.Domain.Common;
@@ -563,11 +564,12 @@ public sealed class PayrollAdministration(
         audits.AppendAsync(new AuditEntry(Guid.NewGuid(), clock.UtcNow, actor.UserId!.Value, ip, operation, entity,
             entityId, reason, before, after), ct);
 
-    private DateOnly Today() => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+    private DateOnly Today() =>
+        DateOnly.FromDateTime(clock.UtcNow.ToOffset(AppointmentSchedule.ClinicOffset).DateTime);
 
     private string CurrentPeriod()
     {
-        var now = clock.UtcNow.UtcDateTime;
+        var now = clock.UtcNow.ToOffset(AppointmentSchedule.ClinicOffset);
         return $"{now.Year:D4}-{now.Month:D2}";
     }
 

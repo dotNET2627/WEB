@@ -970,15 +970,50 @@ function SalaryDrawer({ row, onClose, onSaved }: {
 }) {
   const [baseSalary, setBaseSalary] = useState(row.baseSalary != null ? String(row.baseSalary) : "");
   const [effectiveFrom, setEffectiveFrom] = useState(() => clinicDate());
+  const [latestEffectiveFrom, setLatestEffectiveFrom] = useState<string | null>(row.salaryEffectiveFrom);
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const noteTouchedRef = useRef(false);
+  const effectiveTouchedRef = useRef(false);
+  const effectiveFromRef = useRef(effectiveFrom);
+  const prefilledRef = useRef(false);
+  const minEffectiveFrom = latestEffectiveFrom ?? row.salaryEffectiveFrom;
   const numericSalary = Number(baseSalary);
   const preview = baseSalary.trim() !== "" && Number.isFinite(numericSalary) && numericSalary >= 0
     ? formatVND(numericSalary)
     : "Chưa nhập";
+
+  useEffect(() => {
+    const controller = new AbortController();
+    payrollService.salaryHistory(row.userId, controller.signal)
+      .then((entries) => {
+        if (controller.signal.aborted || prefilledRef.current) return;
+        prefilledRef.current = true;
+        const latest = entries.reduce<StaffSalaryHistoryEntry | null>(
+          (best, entry) => (!best || entry.effectiveFrom > best.effectiveFrom ? entry : best),
+          null
+        );
+        if (!latest) return;
+        setLatestEffectiveFrom(latest.effectiveFrom);
+        const currentDate = effectiveFromRef.current;
+        const nextDate = !effectiveTouchedRef.current && latest.effectiveFrom > currentDate
+          ? latest.effectiveFrom
+          : currentDate;
+        if (nextDate !== currentDate) {
+          effectiveFromRef.current = nextDate;
+          setEffectiveFrom(nextDate);
+        }
+        if (!noteTouchedRef.current) {
+          const matching = entries.find((entry) => entry.effectiveFrom === nextDate) ?? latest;
+          setNote(matching.note ?? "");
+        }
+      })
+      .catch(() => undefined); // ponytail: lỗi tải lịch sử không chặn sửa lương; hiển thị mốc từ danh sách
+    return () => controller.abort();
+  }, [row.userId]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -988,6 +1023,10 @@ function SalaryDrawer({ row, onClose, onSaved }: {
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom.trim())) {
       setError("Vui lòng chọn ngày hiệu lực hợp lệ.");
+      return;
+    }
+    if (minEffectiveFrom && effectiveFrom.trim() < minEffectiveFrom) {
+      setError(`Ngày hiệu lực không được trước mốc lương mới nhất (${formatDay(minEffectiveFrom)}).`);
       return;
     }
     if (!reason.trim()) {
@@ -1058,12 +1097,18 @@ function SalaryDrawer({ row, onClose, onSaved }: {
               name="effectiveFrom"
               autoComplete="off"
               required
+              min={minEffectiveFrom ?? undefined}
               value={effectiveFrom}
-              onChange={(event) => { setEffectiveFrom(event.target.value); if (error) setError(""); }}
+              onChange={(event) => {
+                effectiveTouchedRef.current = true;
+                effectiveFromRef.current = event.target.value;
+                setEffectiveFrom(event.target.value);
+                if (error) setError("");
+              }}
             />
-            {row.salaryEffectiveFrom && (
+            {minEffectiveFrom && (
               <span className="block text-[length:var(--text-xs)] font-normal text-[var(--color-text-muted)]">
-                Mốc hiện tại: từ {formatDay(row.salaryEffectiveFrom)}. Không chọn ngày trước mốc này.
+                Mốc hiện tại: từ {formatDay(minEffectiveFrom)}. Không chọn ngày trước mốc này.
               </span>
             )}
           </label>
@@ -1075,7 +1120,11 @@ function SalaryDrawer({ row, onClose, onSaved }: {
               autoComplete="off"
               maxLength={500}
               value={note}
-              onChange={(event) => { setNote(event.target.value); if (error) setError(""); }}
+              onChange={(event) => {
+                noteTouchedRef.current = true;
+                setNote(event.target.value);
+                if (error) setError("");
+              }}
             />
           </label>
           <label className="block space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
