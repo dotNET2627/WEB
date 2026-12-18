@@ -3,58 +3,34 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Download, FilterX } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
+import {
+  auditOperationLabel as operationLabel,
+  auditOperationLabels as labels,
+  auditEntityLabel,
+  auditActorDisplay
+} from "@/lib/audit-labels";
+import { formatAuditChanges } from "@/lib/audit-format";
+import { describePermission } from "@/features/staff-admin/permission-catalog";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
-import { staffAdminService, type AuditEntry } from "@/services/staff-admin-service";
-import type { PagedResponse } from "@/types/api";
+import { staffAdminService } from "@/services/staff-admin-service";
+import type { AuditLogEntry, AuditLogPage } from "@/types/audit";
 import { AdminActionDialog, AdminPageHeader, AdminPanel } from "@/components/admin/admin-ui";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
+import { StatusTag } from "@/components/ui/status-tag";
 import { useToast } from "@/components/ui/toast";
 import { AuditAlerts } from "@/features/staff-admin/AuditAlerts";
 import { adminButton, adminField, adminPrimary } from "@/features/staff-admin/controls";
-
-const labels: Record<string, string> = {
-  "staff.create": "Tạo tài khoản",
-  "staff.assignments": "Đổi phân công",
-  "staff.activate": "Kích hoạt tài khoản",
-  "staff.deactivate": "Vô hiệu hóa tài khoản",
-  "staff.unlock": "Mở khóa đăng nhập",
-  "staff.change_password": "Đổi mật khẩu",
-  "invoice.refund": "Ghi nhận hoàn tiền",
-  "bank_transfer.receive": "Nhận giao dịch ngân hàng",
-  "bank_transfer.resolve": "Xác nhận đối soát VietQR",
-  "portal.invite": "Cấp mã cổng bệnh nhân",
-  "portal.revoke": "Thu hồi quyền cổng bệnh nhân",
-  "portal.google_link": "Bệnh nhân liên kết tài khoản Google",
-  "portal.otp_link": "Bệnh nhân liên kết số điện thoại",
-  "auth.login_failed": "Đăng nhập thất bại",
-  "patient.create": "Tạo hồ sơ bệnh nhân",
-  "patient.update": "Cập nhật hồ sơ bệnh nhân",
-  "patient.read_detail": "Xem hồ sơ bệnh nhân",
-  "patient.verify": "Xác minh hồ sơ bệnh nhân",
-  "audit.export": "Xuất nhật ký kiểm toán",
-  "role.create": "Tạo vai trò",
-  "role.permissions": "Đổi quyền vai trò"
-};
-
-function operationLabel(operation: string) {
-  return labels[operation] ?? `Chưa có nhãn (${operation})`;
-}
-
-function shortId(id: string | null) {
-  if (!id) return "—";
-  if (id === "00000000-0000-0000-0000-000000000000") return "Chưa xác định";
-  return id.length > 13 ? `${id.slice(0, 8)}…` : id;
-}
 
 export default function AdminAuditLogsPage() {
   const { showToast } = useToast();
   const preferences = useAdminPreferences();
   const filterRef = useRef<HTMLFormElement>(null);
   const [params, setParams] = useState(() => new URLSearchParams({ pageSize: String(readAdminPreferences().pageSize) }));
-  const [result, setResult] = useState<PagedResponse<AuditEntry>>();
+  const [result, setResult] = useState<AuditLogPage>();
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState<AuditEntry>();
+  const [formError, setFormError] = useState("");
+  const [selected, setSelected] = useState<AuditLogEntry>();
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -88,16 +64,22 @@ export default function AdminAuditLogsPage() {
     const operation = String(values.get("operation") ?? "");
     const from = String(values.get("from") ?? "");
     const to = String(values.get("to") ?? "");
+    if (from && to && new Date(from) >= new Date(to)) {
+      setFormError("Thời điểm bắt đầu phải trước thời điểm kết thúc.");
+      return;
+    }
     if (actor) query.set("actorId", actor);
     if (operation) query.set("operation", operation);
     if (from) query.set("from", new Date(from).toISOString());
     if (to) query.set("to", new Date(to).toISOString());
     query.set("pageSize", String(preferences.pageSize));
+    setFormError("");
     load(query);
   }
 
   function clearFilters() {
     filterRef.current?.reset();
+    setFormError("");
     load(new URLSearchParams({ pageSize: String(preferences.pageSize) }));
   }
 
@@ -121,40 +103,65 @@ export default function AdminAuditLogsPage() {
     }
   }
 
-  const columns: Column<AuditEntry>[] = [
+  const roleNames = new Map((result?.roles ?? []).map((role) => [role.id, role.name]));
+  const clinicNames = new Map((result?.clinics ?? []).map((clinic) => [clinic.id, clinic.name]));
+  const formatContext = {
+    roleName: (id: string) => roleNames.get(id),
+    clinicName: (id: string) => clinicNames.get(id),
+    permissionLabel: (permission: string) => describePermission(permission).label
+  };
+  const changes = selected
+    ? formatAuditChanges(selected.before, selected.after, selected.operation, formatContext)
+    : [];
+  const actor = selected ? auditActorDisplay(selected.actorId, selected.actorName, selected.actorEmail) : undefined;
+
+  const columns: Column<AuditLogEntry>[] = [
     {
       key: "occurredAt",
+      width: "9.5rem",
       header: "Thời gian",
       render: (entry) => <time dateTime={entry.occurredAt} className="whitespace-nowrap text-[var(--text-sm)] tabular-nums">{formatDateTime(entry.occurredAt)}</time>
     },
     {
       key: "operation",
+      width: "13rem",
       header: "Hành động",
-      render: (entry) => <span className="font-medium text-[var(--color-text)]">{operationLabel(entry.operation)}</span>
+      render: (entry) => (
+        <div className="min-w-0">
+          <p className="whitespace-nowrap font-medium text-[var(--color-text)]">{operationLabel(entry.operation)}</p>
+          <p className="text-[var(--text-xs)] text-[var(--color-text-muted)]">{auditEntityLabel(entry.entity)}</p>
+        </div>
+      )
     },
     {
       key: "actor",
+      width: "13rem",
       header: "Người thực hiện",
-      render: (entry) => <span className="font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">{shortId(entry.actorId)}</span>
+      render: (entry) => {
+        const display = auditActorDisplay(entry.actorId, entry.actorName, entry.actorEmail);
+        const detail = [display.detail, entry.actorRoles.join(", ")].filter(Boolean).join(" · ");
+        return (
+          <div className="min-w-0">
+            <p className="truncate font-medium text-[var(--color-text)]">{display.name}</p>
+            {detail && <p className="truncate text-[var(--text-xs)] text-[var(--color-text-muted)]">{detail}</p>}
+          </div>
+        );
+      }
     },
     {
-      key: "entity",
-      header: "Đối tượng",
+      key: "clinic",
+      width: "12rem",
+      header: "Chi nhánh",
       render: (entry) => (
-        <span className="text-[var(--text-sm)] text-[var(--color-text)]">
-          {entry.entity}
-          {entry.entityId && <span className="ml-1 font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">{shortId(entry.entityId)}</span>}
+        <span className="break-words text-[var(--text-sm)] text-[var(--color-text)]">
+          {entry.clinicId ? clinicNames.get(entry.clinicId) ?? "—" : "Toàn hệ thống"}
         </span>
       )
     },
     {
-      key: "clinic",
-      header: "Chi nhánh",
-      render: (entry) => <span className="font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">{shortId(entry.clinicId)}</span>
-    },
-    {
       key: "actions",
       header: "Chi tiết",
+      width: "6rem",
       align: "right",
       render: (entry) => (
         <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
@@ -169,7 +176,7 @@ export default function AdminAuditLogsPage() {
       <AdminPageHeader
         eyebrow="Truy vết thay đổi"
         title="Nhật ký kiểm toán"
-        description="Mọi thao tác quản trị nhạy cảm được ghi lại cùng người thực hiện, chi nhánh và lý do."
+        description="Mọi thao tác quản trị nhạy cảm được ghi lại cùng người thực hiện, vai trò, chi nhánh và lý do."
         actions={
           <button type="button" className="ui-button" onClick={() => { setExportError(""); setExportOpen(true); }}>
             <Download size={16} aria-hidden="true" /> Xuất CSV
@@ -198,10 +205,11 @@ export default function AdminAuditLogsPage() {
             <button type="submit" className={adminPrimary}>Lọc</button>
             <button type="button" className={adminButton} onClick={clearFilters}><FilterX size={14} aria-hidden="true" /> Xóa lọc</button>
           </div>
+          {formError && <p role="alert" className="text-[var(--text-sm)] text-[var(--status-danger-fg)] sm:col-span-2 xl:col-span-5">{formError}</p>}
         </form>
       </AdminPanel>
 
-      <DataTable<AuditEntry>
+      <DataTable<AuditLogEntry>
         columns={columns}
         data={result?.items ?? []}
         keyExtractor={(entry) => entry.id}
@@ -222,7 +230,7 @@ export default function AdminAuditLogsPage() {
         isFiltered={Boolean(params.get("actorId") || params.get("operation") || params.get("from") || params.get("to"))}
         onClearFilter={clearFilters}
         density={preferences.density}
-        minWidth="60rem"
+        minWidth="56rem"
       />
 
       <Drawer
@@ -234,24 +242,72 @@ export default function AdminAuditLogsPage() {
         width="wide"
       >
         {selected && (
-          <dl className="grid gap-4 text-[var(--text-sm)] sm:grid-cols-[10rem_1fr]">
-            <dt className="text-[var(--color-text-muted)]">Người thực hiện</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.actorId === "00000000-0000-0000-0000-000000000000" ? "Chưa xác định" : selected.actorId}</dd>
-            <dt className="text-[var(--color-text-muted)]">IP</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.ipAddress ?? "—"}</dd>
-            <dt className="text-[var(--color-text-muted)]">Chi nhánh</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.clinicId ?? "—"}</dd>
-            <dt className="text-[var(--color-text-muted)]">Đối tượng</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.entity}{selected.entityId ? ` · ${selected.entityId}` : ""}</dd>
-            <dt className="text-[var(--color-text-muted)]">Lý do</dt>
-            <dd className="whitespace-pre-wrap break-words text-[var(--color-text)]">{selected.reason || "—"}</dd>
-            <dt className="text-[var(--color-text-muted)]">Giá trị trước</dt>
-            <dd className="whitespace-pre-wrap break-words font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.before || "—"}</dd>
-            <dt className="text-[var(--color-text-muted)]">Giá trị sau</dt>
-            <dd className="whitespace-pre-wrap break-words font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.after || "—"}</dd>
-            <dt className="text-[var(--color-text-muted)]">Mã bản ghi</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.id}</dd>
-          </dl>
+          <div className="space-y-5 text-[var(--text-sm)]">
+            <section aria-label="Mã nhận diện" className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
+              <dl className="grid gap-3 sm:grid-cols-[9rem_1fr]">
+                <dt className="text-[var(--color-text-muted)]">Mã bản ghi</dt>
+                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.id}</dd>
+                <dt className="text-[var(--color-text-muted)]">Mã tài khoản</dt>
+                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.actorId}</dd>
+                <dt className="text-[var(--color-text-muted)]">Mã đối tượng</dt>
+                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.entityId ?? "—"}</dd>
+                <dt className="text-[var(--color-text-muted)]">Mã chi nhánh</dt>
+                <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.clinicId ?? "—"}</dd>
+              </dl>
+            </section>
+
+            <dl className="grid gap-4 sm:grid-cols-[9rem_1fr]">
+              <dt className="text-[var(--color-text-muted)]">Tài khoản</dt>
+              <dd className="break-words text-[var(--color-text)]">
+                {actor?.name}
+                {actor?.detail && <span className="block text-[var(--text-xs)] text-[var(--color-text-muted)]">{actor.detail}</span>}
+              </dd>
+              <dt className="text-[var(--color-text-muted)]">Vai trò</dt>
+              <dd className="flex flex-wrap gap-1.5">
+                {selected.actorRoles.length > 0
+                  ? selected.actorRoles.map((role) => <StatusTag key={role} variant="neutral">{role}</StatusTag>)
+                  : <span className="text-[var(--color-text-muted)]">—</span>}
+              </dd>
+              <dt className="text-[var(--color-text-muted)]">Hành động</dt>
+              <dd className="text-[var(--color-text)]">{operationLabel(selected.operation)}</dd>
+              <dt className="text-[var(--color-text-muted)]">Thời gian</dt>
+              <dd className="text-[var(--color-text)]">{formatDateTime(selected.occurredAt)}</dd>
+              <dt className="text-[var(--color-text-muted)]">Chi nhánh</dt>
+              <dd className="text-[var(--color-text)]">
+                {selected.clinicId ? clinicNames.get(selected.clinicId) ?? "—" : "Toàn hệ thống"}
+              </dd>
+              <dt className="text-[var(--color-text-muted)]">Đối tượng</dt>
+              <dd className="text-[var(--color-text)]">{auditEntityLabel(selected.entity)}</dd>
+              <dt className="text-[var(--color-text-muted)]">Lý do</dt>
+              <dd className="whitespace-pre-wrap break-words text-[var(--color-text)]">{selected.reason || "—"}</dd>
+            </dl>
+
+            {changes.length > 0 && (
+              <section aria-label="Thay đổi" className="space-y-2">
+                <h3 className="font-semibold text-[var(--color-text)]">Thay đổi</h3>
+                <div className="overflow-x-auto rounded-[var(--radius)] border border-[var(--color-border)]">
+                  <table className="w-full min-w-[36rem] text-left text-[var(--text-xs)]">
+                    <thead className="bg-[var(--color-bg)] text-[var(--color-text-muted)]">
+                      <tr>
+                        <th scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">Thông tin</th>
+                        <th scope="col" className="px-3 py-2 font-semibold">Trước</th>
+                        <th scope="col" className="px-3 py-2 font-semibold">Sau</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {changes.map((change) => (
+                        <tr key={change.label} className="border-t border-[var(--color-border)] align-top">
+                          <th scope="row" className="w-[9rem] whitespace-nowrap px-3 py-2 font-medium text-[var(--color-text-muted)]">{change.label}</th>
+                          <td className="whitespace-pre-wrap break-words px-3 py-2 text-[var(--color-text)]">{change.before}</td>
+                          <td className="whitespace-pre-wrap break-words px-3 py-2 text-[var(--color-text)]">{change.after}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+          </div>
         )}
       </Drawer>
 

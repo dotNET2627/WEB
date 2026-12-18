@@ -10,6 +10,7 @@ public interface IUserRepository
     Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<PagedResult<User>> ListAsync(PagedQuery page, string? search, Guid? clinicId, Guid? roleId, bool? isActive, CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListIdsByClinicAsync(Guid clinicId, CancellationToken cancellationToken = default);
     Task AddAsync(User user, CancellationToken cancellationToken = default);
     Task UpdateLoginStateAsync(User user, CancellationToken cancellationToken = default);
     Task UpdateAsync(User user, CancellationToken cancellationToken = default);

@@ -31,7 +31,8 @@ public sealed class MongoAuditRepository(MongoDatabaseContext database, MongoSes
     }
 
     public async Task<PagedResult<AuditEntry>> ListAsync(
-        PagedQuery page, Guid? actorId, string? operation, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
+        PagedQuery page, Guid? actorId, string? operation, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct,
+        Guid? clinicId = null, IReadOnlyCollection<Guid>? clinicActorIds = null)
     {
         var builder = Builders<AuditDocument>.Filter;
         var filter = builder.Empty;
@@ -39,6 +40,13 @@ public sealed class MongoAuditRepository(MongoDatabaseContext database, MongoSes
         if (!string.IsNullOrWhiteSpace(operation)) filter &= builder.Eq(entry => entry.Operation, operation);
         if (from.HasValue) filter &= builder.Gte(entry => entry.CreatedAt, from.Value.ToUniversalTime());
         if (to.HasValue) filter &= builder.Lt(entry => entry.CreatedAt, to.Value.ToUniversalTime());
+        if (clinicId.HasValue)
+        {
+            var clinicScope = builder.Eq(entry => entry.ClinicId, clinicId.Value);
+            if (clinicActorIds is { Count: > 0 })
+                clinicScope |= builder.In(entry => entry.ActorId, clinicActorIds);
+            filter &= clinicScope;
+        }
 
         var count = await database.AuditLogs.CountDocumentsAsync(filter, cancellationToken: ct);
         var documents = await database.AuditLogs.Find(filter).SortByDescending(entry => entry.CreatedAt)

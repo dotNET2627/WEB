@@ -94,6 +94,11 @@ public static class DefaultPermissions
         public const string ManageSettings = "settings.manage";
     }
 
+    public static class Audit
+    {
+        public const string Read = "audit.read";
+    }
+
     public static readonly IReadOnlyList<string> All =
     [
         Clinics.Read, Clinics.Create, Clinics.Update, Clinics.Delete,
@@ -107,6 +112,7 @@ public static class DefaultPermissions
         Insurance.Read, Insurance.Create, Insurance.Update,
         CashierShifts.Read, CashierShifts.Manage,
         Expenses.Read, Expenses.Create, Expenses.Update, Expenses.Delete,
+        Audit.Read,
         System.ViewReports, System.ManageSettings
     ];
 }

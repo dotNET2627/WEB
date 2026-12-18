@@ -52,13 +52,13 @@ public static class StaffAdministrationEndpoints
 
         var audit = admin.MapGroup("/audit-logs").RequireAuthorization(DefaultPermissions.System.ViewReports);
         audit.MapGet("", async (int? page, int? pageSize, Guid? actorId, string? operation, DateTimeOffset? from,
-            DateTimeOffset? to, IAuditRepository repository, HttpContext context, CancellationToken ct) =>
+            DateTimeOffset? to, AuditLogService service, HttpContext context, CancellationToken ct) =>
         {
             if (!ValidPaging(page, pageSize) || !new AuditFilter(actorId, operation, from, to).IsValid)
                 return Results.Problem(statusCode: 400, detail: "Tham số phân trang, hành động hoặc khoảng thời gian không hợp lệ.");
 
             context.Response.Headers.CacheControl = "private, no-store";
-            return Results.Ok(await repository.ListAsync(new PagedQuery(page ?? 1, pageSize ?? 20),
+            return Results.Ok(await service.ListAllAsync(new PagedQuery(page ?? 1, pageSize ?? 20),
                 actorId, operation, from, to, ct));
         });
         audit.MapGet("/security-alerts", async (AuditReview review, HttpContext context, CancellationToken ct) =>

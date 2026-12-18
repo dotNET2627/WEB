@@ -98,6 +98,13 @@ public sealed class MongoUserRepository : IUserRepository
         return new(list.Select(UserDocumentMapper.ToDomain).ToArray(), page.Page, page.PageSize, count);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListIdsByClinicAsync(Guid clinicId, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<UserDocument>.Filter.ElemMatch(user => user.Assignments,
+            assignment => assignment.ClinicId == clinicId);
+        return await _context.Users.Find(filter).Project(user => user.Id).ToListAsync(cancellationToken);
+    }
+
     public async Task UpdateLoginStateAsync(User user, CancellationToken cancellationToken = default)
     {
         var builder = Builders<UserDocument>.Filter;

@@ -407,7 +407,8 @@ public sealed class PatientOnboardingTests
         public Task DeleteAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<PagedResult<AuditEntry>> ListAsync(PagedQuery page, Guid? actor, string? operation,
-            DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) => throw new NotSupportedException();
+            DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct,
+            Guid? clinicId = null, IReadOnlyCollection<Guid>? clinicActorIds = null) => throw new NotSupportedException();
         public Task<IReadOnlyList<SecurityAuditAlert>> FindAlertsAsync(DateTimeOffset since, CancellationToken ct) =>
             throw new NotSupportedException();
     }

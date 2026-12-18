@@ -13,7 +13,9 @@ export const moduleLabels: Record<string, string> = {
   invoices: "Hóa đơn & thu ngân",
   prescriptions: "Đơn thuốc",
   inventory: "Kho vật tư",
+  expenses: "Chi phí & vận hành",
   reports: "Báo cáo",
+  audit: "Nhật ký chi nhánh",
   settings: "Thiết lập hệ thống"
 };
 
@@ -61,7 +63,13 @@ const catalog: Record<string, PermissionInfo> = {
   "inventory.export": { module: "inventory", label: "Xuất kho" },
   "inventory.adjust": { module: "inventory", label: "Điều chỉnh tồn kho" },
 
+  "expenses.read": { module: "expenses", label: "Xem chi phí" },
+  "expenses.create": { module: "expenses", label: "Tạo chi phí" },
+  "expenses.update": { module: "expenses", label: "Cập nhật chi phí" },
+  "expenses.delete": { module: "expenses", label: "Xóa chi phí" },
+
   "reports.view": { module: "reports", label: "Xem báo cáo" },
+  "audit.read": { module: "audit", label: "Xem nhật ký chi nhánh" },
   "settings.manage": { module: "settings", label: "Quản lý thiết lập" }
 };
 

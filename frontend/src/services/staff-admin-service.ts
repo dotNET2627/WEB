@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client";
+import type { AuditLogPage } from "@/types/audit";
 import type { PagedResponse } from "@/types/api";
 
 export interface StaffAssignment {
@@ -29,20 +30,6 @@ export interface StaffClinic {
   id: string;
   name: string;
   isActive: boolean;
-}
-
-export interface AuditEntry {
-  id: string;
-  occurredAt: string;
-  actorId: string;
-  ipAddress: string | null;
-  operation: string;
-  entity: string;
-  entityId: string | null;
-  clinicId: string | null;
-  reason: string | null;
-  before: string | null;
-  after: string | null;
 }
 
 export interface SecurityAuditAlert {
@@ -87,7 +74,7 @@ export const staffAdminService = {
   updateRole: (id: string, data: RoleInput, adminPassword: string) =>
     apiClient.put<void, RoleInput>(`${base}/roles/${id}/permissions`, data, adminAuth(adminPassword)),
   listAudit: (params: URLSearchParams, signal: AbortSignal) =>
-    apiClient.get<PagedResponse<AuditEntry>>(`${base}/audit-logs?${params}`, { signal }),
+    apiClient.get<AuditLogPage>(`${base}/audit-logs?${params}`, { signal }),
   auditAlerts: (signal: AbortSignal) =>
     apiClient.get<SecurityAuditAlert[]>(`${base}/audit-logs/security-alerts`, { signal }),
   exportAudit: (params: URLSearchParams, adminPassword: string) =>

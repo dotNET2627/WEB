@@ -33,6 +33,8 @@ public static class EndpointRouteBuilderExtensions
         endpoints.MapPatientPortalEndpoints();
         endpoints.MapPrescriptionEndpoints();
         endpoints.MapStaffAdministrationEndpoints();
+        endpoints.MapClinicStaffEndpoints();
+        endpoints.MapAuditLogEndpoints();
         endpoints.MapMedicalImageEndpoints();
         endpoints.MapInventoryEndpoints();
         endpoints.MapStockDocumentEndpoints();

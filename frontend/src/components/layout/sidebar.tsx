@@ -24,6 +24,7 @@ import {
   Key,
   CreditCard,
   BellRing,
+  History,
 } from "lucide-react";
 import { SITE } from "@/config/site";
 import Link from "next/link";
@@ -86,6 +87,7 @@ const allSections: NavItem[] = [
     children: [
       { href: "/settings", label: "Thiết lập", icon: Settings },
       { href: "/settings/change-password", label: "Đổi mật khẩu", icon: Key },
+      { href: "/audit-logs", label: "Nhật ký chi nhánh", icon: History, requiredPermission: "audit.read" },
     ],
   },
 ];

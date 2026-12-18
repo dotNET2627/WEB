@@ -1,0 +1,66 @@
+export const auditOperationLabels: Record<string, string> = {
+  "staff.create": "Tạo tài khoản",
+  "staff.assignments": "Đổi phân công",
+  "staff.activate": "Kích hoạt tài khoản",
+  "staff.deactivate": "Vô hiệu hóa tài khoản",
+  "staff.unlock": "Mở khóa đăng nhập",
+  "staff.change_password": "Đổi mật khẩu",
+  "role.create": "Tạo vai trò",
+  "role.update": "Cập nhật vai trò",
+  "role.delete": "Xóa vai trò",
+  "role.permissions": "Đổi quyền vai trò",
+  "invoice.refund": "Ghi nhận hoàn tiền",
+  "receipt.update": "Sửa phiếu thu",
+  "receipt.delete": "Xóa phiếu thu",
+  "bank_transfer.receive": "Nhận giao dịch ngân hàng",
+  "bank_transfer.resolve": "Xác nhận đối soát VietQR",
+  "portal.invite": "Cấp mã cổng bệnh nhân",
+  "portal.revoke": "Thu hồi quyền cổng bệnh nhân",
+  "portal.google_link": "Bệnh nhân liên kết tài khoản Google",
+  "portal.otp_link": "Bệnh nhân liên kết số điện thoại",
+  "portal.approve_email": "Duyệt email cổng bệnh nhân",
+  "portal.profile_created": "Tạo hồ sơ cổng bệnh nhân",
+  "portal.record_login": "Bệnh nhân tra cứu hồ sơ",
+  "auth.login_failed": "Đăng nhập thất bại",
+  "auth.clinic_impersonated": "Chuyển ngữ cảnh chi nhánh",
+  "patient.create": "Tạo hồ sơ bệnh nhân",
+  "patient.update": "Cập nhật hồ sơ bệnh nhân",
+  "patient.read_detail": "Xem hồ sơ bệnh nhân",
+  "patient.verify": "Xác minh hồ sơ bệnh nhân",
+  "audit.export": "Xuất nhật ký kiểm toán",
+  "treatment_plan.delete": "Xóa phác đồ điều trị",
+  "treatment_progress.create": "Ghi nhận tiến độ điều trị",
+  "treatment_progress.update": "Cập nhật tiến độ điều trị",
+  "treatment_progress.delete": "Xóa tiến độ điều trị"
+};
+
+export function auditOperationLabel(operation: string): string {
+  return auditOperationLabels[operation] ?? operation;
+}
+
+export const auditEntityLabels: Record<string, string> = {
+  auditLogs: "Nhật ký kiểm toán",
+  bank_transfer: "Giao dịch ngân hàng",
+  clinic: "Chi nhánh",
+  doctor: "Bác sĩ",
+  invoice: "Hóa đơn",
+  patient: "Bệnh nhân",
+  receipt: "Phiếu thu",
+  role: "Vai trò",
+  services: "Dịch vụ",
+  staff: "Nhân sự",
+  treatment_plan: "Phác đồ điều trị",
+  treatment_progress: "Tiến độ điều trị"
+};
+
+export function auditEntityLabel(entity: string): string {
+  return auditEntityLabels[entity] ?? entity;
+}
+
+export function auditActorDisplay(actorId: string, actorName: string | null, actorEmail: string | null) {
+  if (actorId === "00000000-0000-0000-0000-000000000000")
+    return { name: "Cổng bệnh nhân", detail: "Bệnh nhân tự thao tác" };
+  if (actorName)
+    return { name: actorName, detail: actorEmail ?? "" };
+  return { name: "Không xác định", detail: `${actorId.slice(0, 8)}…` };
+}
