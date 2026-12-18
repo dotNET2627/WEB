@@ -1284,7 +1284,7 @@ function BonusDrawer({ bonus, onClose, onSaved }: {
               name="amount"
               inputMode="numeric"
               autoComplete="off"
-              min={1}
+              min={0}
               max={1_000_000_000_000}
               step={1000}
               required
