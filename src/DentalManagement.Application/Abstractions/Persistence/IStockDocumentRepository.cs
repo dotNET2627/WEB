@@ -1,4 +1,5 @@
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Inventory.Documents;
 using DentalManagement.Domain.Inventory;
 
 namespace DentalManagement.Application.Abstractions.Persistence;
@@ -6,7 +7,8 @@ namespace DentalManagement.Application.Abstractions.Persistence;
 public interface IStockDocumentRepository
 {
     Task<StockDocument?> GetAsync(Guid id, CancellationToken ct);
-    Task<PagedResult<StockDocument>> ListAsync(Guid clinicId, StockDocumentKind? kind, PagedQuery query, CancellationToken ct);
+    Task<IReadOnlyCollection<StockBalance>> BalancesAsync(Guid clinicId, DateOnly? from, DateOnly? to, CancellationToken ct);
+    Task<PagedResult<StockDocument>> ListAsync(Guid clinicId, StockDocumentKind? kind, PagedQuery query, CancellationToken ct, Guid? patientId = null);
     Task AddAsync(StockDocument document, string fingerprint, CancellationToken ct);
     Task<string?> GetFingerprintAsync(Guid id, CancellationToken ct);
     Task UpdateAsync(StockDocument document, CancellationToken ct);

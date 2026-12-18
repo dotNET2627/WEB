@@ -148,7 +148,8 @@ function PostingCard({ doc, canReceive, canCancel, onClosed }: {
       </div>
       <p className="text-sm">{doc.clinicName}{doc.destinationClinicName && ` → ${doc.destinationClinicName}`}</p>
       {doc.supplierName && <p className="text-sm">Nhà cung cấp {doc.supplierName}</p>}
-      {doc.issuePurpose && <p className="text-sm">{doc.issuePurpose === "Disposal" ? "Xuất hủy theo lô" : "Xuất dùng cho thủ thuật"}</p>}
+      {doc.issuePurpose && <p className="text-sm">{doc.issuePurpose === "Disposal" ? "Xuất hủy theo lô"
+        : doc.issuePurpose === "Prescription" ? "Cấp thuốc theo đơn" : "Xuất dùng cho thủ thuật"}</p>}
       {doc.externalReference && <p className="break-words text-sm">Số chứng từ {doc.externalReference}</p>}
       {doc.note && <p className="whitespace-pre-wrap break-words text-sm">{doc.note}</p>}
       <details className="rounded border border-[var(--color-border)]">

@@ -39,6 +39,8 @@ public sealed class InventoryItem : Entity
     public string Unit { get; private set; }
     public int MinimumStock { get; private set; }
     public string? Description { get; private set; }
+    public string? Company { get; private set; }
+    public void SetCompany(string company) => Company = string.IsNullOrWhiteSpace(company) ? null : company.Trim();
     public MedicineDetails? Medicine { get; private set; }
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; }
@@ -144,7 +146,7 @@ public sealed class InventoryItem : Entity
         bool isActive,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
-        MedicineDetails? medicine = null) =>
+        MedicineDetails? medicine = null, string? company = null) =>
         new(id, clinicId, code, name, category, unit, minimumStock, description, isActive, createdAt, updatedAt)
-        { Medicine = medicine };
+        { Medicine = medicine, Company = company };
 }

@@ -45,6 +45,8 @@ export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved, em
       } else {
         await staffAdminService.createStaff({
           ...data,
+          phone: String(values.get("phone") ?? ""),
+          address: String(values.get("address") ?? ""),
           email: String(values.get("email") ?? ""),
           fullName: String(values.get("fullName") ?? ""),
           password: String(values.get("password") ?? "")
@@ -66,6 +68,8 @@ export function StaffAssignmentForm({ user, roles, clinics, onClose, onSaved, em
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-medium"><span>Họ và tên</span><input className={adminField} required maxLength={120} name="fullName" autoComplete="off" /></label>
             <label className="space-y-1 text-sm font-medium"><span>Email nhân viên</span><input className={adminField} required maxLength={254} type="email" name="email" autoComplete="off" /></label>
+            <label className="space-y-1 text-sm font-medium"><span>Số điện thoại</span><input className={adminField} name="phone" type="tel" maxLength={30} /></label>
+            <label className="space-y-1 text-sm font-medium"><span>Địa chỉ</span><input className={adminField} name="address" maxLength={250} /></label>
             <label className="space-y-1 text-sm font-medium"><span>Mật khẩu ban đầu</span><input className={adminField} required minLength={12} maxLength={128} type="password" name="password" autoComplete="new-password" /></label>
           </div>
         )}

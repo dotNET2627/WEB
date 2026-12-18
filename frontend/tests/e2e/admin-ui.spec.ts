@@ -213,7 +213,7 @@ test("Users dùng bảng, filter và drawer tạo tài khoản", async ({ page }
   await page.goto("/admin/users");
   await expect(page.getByRole("table")).toBeVisible();
   await expect(page.getByText("Lễ tân Trung tâm")).toBeVisible();
-  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await page.getByRole("button", { name: "Thêm nhân viên" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Tạo tài khoản nhân sự" })).toBeVisible();
@@ -269,6 +269,14 @@ test("Clinics tạo mới và ngừng hoạt động gửi đúng API", async ({
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel(/Tên chi nhánh/).fill("Nha khoa Mới");
   await drawer.getByLabel(/Địa chỉ/).fill("1 Lê Lợi, Quận 1");
+  await drawer.getByLabel("Email đăng nhập").fill("branch@example.test");
+  const password = drawer.getByLabel("Mật khẩu", { exact: true });
+  await password.fill("Branch-example-123");
+  await expect(password).toHaveAttribute("type", "password");
+  await drawer.getByRole("button", { name: "Hiện mật khẩu" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await drawer.getByRole("button", { name: "Ẩn mật khẩu" }).click();
+  await expect(password).toHaveAttribute("type", "password");
   await drawer.getByRole("button", { name: "Tạo chi nhánh", exact: true }).click();
   await expect(page.getByText("Đã tạo chi nhánh.", { exact: true })).toBeVisible();
   expect(created).toMatchObject({ name: "Nha khoa Mới", address: "1 Lê Lợi, Quận 1" });
@@ -291,7 +299,7 @@ test("Users tạo tài khoản gửi đúng API và mật khẩu quản trị", 
   });
 
   await page.goto("/admin/users");
-  await page.getByRole("button", { name: "Tạo tài khoản", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm nhân viên", exact: true }).click();
   const drawer = page.getByRole("dialog");
   await drawer.getByLabel("Họ và tên", { exact: true }).fill("Lễ tân Mới");
   await drawer.getByLabel("Email nhân viên", { exact: true }).fill("moi@clinic.vn");
@@ -314,6 +322,27 @@ test("Users tạo tài khoản gửi đúng API và mật khẩu quản trị", 
   expect(headers?.["x-admin-password"]).toBe("admin-secret");
 });
 
+test("Users chỉnh sửa hồ sơ từ menu nhân viên", async ({ page }) => {
+  let profile: Record<string, unknown> | undefined;
+  await page.route("**/api/v1/admin/users/*/profile", async route => {
+    expect(route.request().method()).toBe("PUT");
+    profile = route.request().postDataJSON();
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/admin/users");
+  await page.getByRole("button", { name: "Thao tác với " + staffAccount.fullName }).click();
+  await page.getByRole("button", { name: "Chỉnh sửa", exact: true }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByLabel("Họ và tên")).toHaveValue(staffAccount.fullName);
+  await drawer.getByLabel("Số điện thoại").fill("0900000000");
+  await drawer.getByLabel("Địa chỉ").fill("Địa chỉ kiểm thử");
+  await drawer.getByLabel(/Lý do thay đổi/).fill("Cập nhật liên hệ");
+  await drawer.getByLabel(/Mật khẩu quản trị/).fill("admin-secret");
+  await drawer.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(page.getByText("Đã lưu thông tin nhân viên.")).toBeVisible();
+  expect(profile).toMatchObject({ fullName: staffAccount.fullName, phone: "0900000000", address: "Địa chỉ kiểm thử" });
+});
+
 test("Users vô hiệu hóa tài khoản gửi đúng API", async ({ page }) => {
   let body: Record<string, unknown> | undefined;
   await page.route("**/api/v1/admin/users/*/toggle-status", async (route) => {
@@ -322,7 +351,8 @@ test("Users vô hiệu hóa tài khoản gửi đúng API", async ({ page }) => 
   });
 
   await page.goto("/admin/users");
-  await page.getByRole("button", { name: "Vô hiệu hóa", exact: true }).click();
+  await page.getByRole("button", { name: "Thao tác với " + staffAccount.fullName }).click();
+  await page.getByRole("button", { name: "Cấm truy cập", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Lý do thay đổi/).fill("Nhân sự nghỉ việc");
   await dialog.getByLabel(/Mật khẩu quản trị/).fill("admin-secret");

@@ -40,7 +40,20 @@ public static class StockDocumentEndpoints
 
         var documents = endpoints.MapGroup("/api/v1/inventory/documents").WithTags("Stock documents");
         documents.RequireClinic();
-        documents.MapGet("", async (int? page, int? pageSize, string? kind, ICurrentUser actor,
+        documents.MapGet("/balances", async (DateOnly? from, DateOnly? to, ICurrentUser actor,
+            DentalManagement.Application.Abstractions.Persistence.IStockDocumentRepository repository, CancellationToken ct) =>
+        {
+            if (from > to) return InvalidQuery();
+            return Results.Ok(await repository.BalancesAsync(actor.ClinicId!.Value, from, to, ct));
+        }).RequireAuthorization(DefaultPermissions.Inventory.Read);
+        documents.MapGet("/batch-quantities", async (ICurrentUser actor,
+            DentalManagement.Application.Abstractions.Persistence.IInventoryBatchRepository batches, CancellationToken ct) =>
+            Results.Ok((await batches.ListByClinicAsync(actor.ClinicId!.Value, ct)).ToDictionary(b => b.Id, b => b.QuantityOnHand)))
+            .RequireAuthorization(DefaultPermissions.Inventory.Read);
+        documents.MapGet("/material-lots", async (bool? medicines, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            Results.Ok(await service.MaterialLotsAsync(actor.ClinicId!.Value, ct, medicines == true)))
+            .RequireAuthorization(DefaultPermissions.Inventory.Read, DefaultPermissions.Inventory.Export);
+        documents.MapGet("", async (int? page, int? pageSize, string? kind, Guid? patientId, ICurrentUser actor,
             StockDocumentsService service, CancellationToken ct) =>
         {
             StockDocumentKind? filter = null;
@@ -51,7 +64,12 @@ public static class StockDocumentEndpoints
                     return InvalidQuery();
                 filter = parsed;
             }
-            return Results.Ok(await service.ListAsync(actor.ClinicId!.Value, filter, new(page ?? 1, pageSize ?? 20), ct));
+            if (patientId.HasValue)
+            {
+                if (!actor.HasPermission(DefaultPermissions.Patients.Read)) return Results.Forbid();
+                if (filter != StockDocumentKind.Issue || patientId == Guid.Empty) return InvalidQuery();
+            }
+            return Results.Ok(await service.ListAsync(actor.ClinicId!.Value, filter, new(page ?? 1, pageSize ?? 20), ct, patientId));
         }).RequireAuthorization(DefaultPermissions.Inventory.Read);
         documents.MapGet("/{id:guid}", async (Guid id, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
             await service.GetAsync(actor.ClinicId!.Value, id, ct) is { } doc ? Results.Ok(doc) : Results.NotFound())

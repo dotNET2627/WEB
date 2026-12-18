@@ -10,6 +10,8 @@ internal static class UserDocumentMapper
         Id = user.Id,
         Email = user.Email,
         FullName = user.FullName,
+        Phone = user.Phone,
+        Address = user.Address,
         PasswordHash = user.PasswordHash,
         IsActive = user.IsActive,
         SessionVersion = user.SessionVersion,
@@ -36,5 +38,5 @@ internal static class UserDocumentMapper
             document.CreatedAt,
             document.UpdatedAt,
             document.Assignments.Select(a => new RoleAssignment(a.RoleId, a.ClinicId, a.AssignedAt, a.AssignedBy)),
-            document.SessionVersion);
+            document.SessionVersion, document.Phone, document.Address);
 }

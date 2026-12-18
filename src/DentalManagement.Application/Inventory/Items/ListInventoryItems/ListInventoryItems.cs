@@ -19,7 +19,7 @@ public sealed record InventoryItemDto(
     bool IsLowStock,
     string? Description,
     bool IsActive,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt, DateTimeOffset CreatedAt, string? Company);
 
 public sealed class ListInventoryItemsHandler : IQueryHandler<ListInventoryItemsQuery, Result<IReadOnlyList<InventoryItemDto>>>
 {
@@ -66,7 +66,7 @@ public sealed class ListInventoryItemsHandler : IQueryHandler<ListInventoryItems
                     totalStock <= item.MinimumStock,
                     item.Description,
                     item.IsActive,
-                    item.UpdatedAt);
+                    item.UpdatedAt, item.CreatedAt, item.Company);
             })
             .ToList();
 

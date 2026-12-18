@@ -131,7 +131,7 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
   const [error, setError] = useState("");
   const catalog: Choice[] = canIssue ? services.map(service => ({
     key: "service:" + service.id, serviceId: service.id, description: service.name,
-    quantity: 1, unitPrice: service.unitPrice, total: service.unitPrice, paid: 0,
+    quantity: 1, unitPrice: service.unitPrice, total: service.unitPrice, paid: 0, paidConfirmed: false,
     group: "Dịch vụ mới", needsInvoice: true,
   })) : [];
   const byKey = new Map([...choices, ...catalog].map(l => [l.key, l]));
@@ -142,7 +142,9 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
     if (s.categoryId && !groups.has(s.categoryId)) groups.set(s.categoryId, s.categoryName || "Nhóm khác");
   }
   if ([...byKey.values()].some(l => categoryOf(l) === "other")) groups.set("other", "Chưa phân nhóm");
-  const appliedRows = allocating ? rows.filter(r => Number(r.amount) > 0) : [];
+  const debtOnly = total !== "" && Number(total) === 0;
+  const appliedRows = allocating ? rows.filter(r => debtOnly ? !!r.key : Number(r.amount) > 0) : [];
+  const validTotal = Number(total) > 0 || (debtOnly && appliedRows.length > 0);
   const allocated = sum(appliedRows);
   const difference = round(Number(total) - allocated);
   const issuing = appliedRows.filter(row => byKey.get(row.key)?.needsInvoice);
@@ -160,13 +162,13 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
 
   function update(next: Row[]) {
     setRows(next);
-    if (!total || sum(next) > Number(total)) setTotal(String(sum(next) || ""));
+    setTotal(String(sum(next)));
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (Number(total) <= 0 || difference < 0 || appliedRows.some(r => !byKey.has(r.key) || Number(r.amount) > limit(byKey.get(r.key)!))) {
+    if (!validTotal || difference < 0 || appliedRows.some(r => !byKey.has(r.key) || Number(r.amount) > limit(byKey.get(r.key)!))) {
       setError("Số tiền phân bổ không được vượt số tiền thu hoặc số còn nợ của thủ thuật.");
       return;
     }
@@ -194,7 +196,7 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
       footer={<div className="flex w-full flex-wrap items-center justify-end gap-3">
         {error && <span role="alert" className="mr-auto text-sm text-red-700">{error}</span>}
         <button type="button" disabled={busy} onClick={onClose} className="ui-button">Đóng</button>
-        <button type="submit" form="patient-receipt" disabled={busy || (allocating && loading) || !(Number(total) > 0) || difference < 0} className="ui-button-primary">
+        <button type="submit" form="patient-receipt" disabled={busy || (allocating && loading) || !validTotal || difference < 0} className="ui-button-primary">
           {busy ? "Đang lưu…" : receipt ? "Lưu thay đổi" : "Lưu phiếu thu"}
         </button>
       </div>}>
@@ -207,7 +209,7 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
             <input className={field} value={source} onChange={e => setSource(e.target.value)} maxLength={160} list="receipt-source" /></label>
           <datalist id="receipt-source"><option>Bệnh nhân</option><option>Người thân</option><option>Bảo hiểm</option></datalist>
           <label className={label}>Tiền thanh toán (VNĐ)
-            <input className={field} type="number" min="0.01" step="0.01" required value={total}
+            <input className={field} type="number" min="0" step="0.01" required value={total}
               placeholder="Nhập số tiền thu" onChange={e => allocating ? distribute(e.target.value, rows) : setTotal(e.target.value)} /></label>
           <label className={label}>Trừ vào công nợ
             <select className={field} aria-label="Trừ vào công nợ" value={allocating ? "yes" : "no"}
@@ -287,7 +289,7 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
             return (
               <div key={index} className="grid min-w-0 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1.35fr_2fr_1fr_1.1fr_1fr_auto] lg:items-start">
                 <label className={label}>Y bác sĩ
-                  <select className={field} aria-label="Y bác sĩ" value={row.doctorId} required={Number(row.amount) > 0 && (!prior || !!prior.doctorId)}
+                  <select className={field} aria-label="Y bác sĩ" value={row.doctorId} required={appliedRows.includes(row) && (!prior || !!prior.doctorId)}
                     onChange={e => setRows(replace({ ...row, doctorId: e.target.value }))}>
                     <option value="">Chọn bác sĩ</option>
                     {row.doctorId && row.doctorId !== primary && !doctors.some(d => d.id === row.doctorId) &&
@@ -343,6 +345,7 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
           {byKey.size > rows.length && <button type="button" disabled={rows.some(r => !r.key)}
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 py-2 font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50"
             onClick={() => setRows([...rows, makeRow(primary)])}><Plus className="size-4" />Thêm thủ thuật</button>}
+          {debtOnly && appliedRows.length > 0 && <p className="text-sm text-teal-800">Số tiền thu là 0 ₫. Số tiền còn nợ của dịch vụ sẽ được ghi trên hóa đơn.</p>}
           {issuing.length > 0 && <label key={issuing.map(r => r.key).join(",")} className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
             <input type="checkbox" required className="mt-0.5 size-4 shrink-0 accent-teal-700" />
             <span>Tôi xác nhận lập hóa đơn cho {issuing.length} thủ thuật mới hoặc chưa liên kết khi lưu phiếu.</span>

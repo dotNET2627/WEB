@@ -11,6 +11,9 @@ export interface AuditChangeRow {
 }
 
 const labels: Record<string, string> = {
+  FullName: "Họ và tên",
+  Phone: "Số điện thoại",
+  Address: "Địa chỉ",
   IsActive: "Trạng thái tài khoản",
   AccessFailedCount: "Số lần đăng nhập sai",
   LockoutEnd: "Khóa đăng nhập đến",

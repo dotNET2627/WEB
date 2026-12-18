@@ -1,7 +1,7 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
-using DentalManagement.Application.Inventory.Batches.ConsumeStockFefo;
+using DentalManagement.Application.Inventory.Documents;
 using DentalManagement.Application.Patients;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
@@ -17,14 +17,14 @@ public sealed record PrescriptionLineInput(
 
 public sealed record SavePrescriptionRequest(
     Guid? AppointmentId, string? Diagnosis, string? Notes, IReadOnlyList<PrescriptionLineInput>? Lines,
-    Guid? TreatmentProgressId = null, PrescriptionHeader? Header = null);
+    Guid? TreatmentProgressId = null, PrescriptionHeader? Header = null, Guid? RequestId = null);
 
 public sealed record PrescriptionView(
     Guid Id, string Code, Guid PatientId, Guid? AppointmentId, string? DoctorName, bool OwnsPrescription,
     string Status, string Diagnosis, string? Notes, IReadOnlyList<PrescriptionLine> Lines,
     DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt, DateTimeOffset? DispensedAt,
     string? PatientName = null, string? PatientCode = null, Guid? TreatmentProgressId = null, bool CanEditDraft = false,
-    PrescriptionHeader? Header = null, Guid? DoctorId = null, string? RequestedDoctorName = null);
+    PrescriptionHeader? Header = null, Guid? DoctorId = null, string? RequestedDoctorName = null, bool StockPosted = false);
 
 public sealed record PrescriptionCatalogItem(Guid Id, string Code, string Name, string Unit, string? Route = null);
 
@@ -44,7 +44,7 @@ public sealed record PrescriptionPage(
 public sealed class PrescriptionService(
     IPrescriptionRepository prescriptions, IPatientRepository patients, IDoctorRepository doctors,
     IUserRepository users, IAppointmentRepository appointments, IInventoryItemRepository inventory,
-    ConsumeStockFefoHandler stock, IClock clock, ITransactionRunner transactions, ITreatmentProgressRepository progress)
+    StockDocumentsService stock, IClock clock, ITransactionRunner transactions, ITreatmentProgressRepository progress)
 {
     public async Task<Result<PrescriptionPage>> ListAsync(
         ICurrentUser actor, Guid patientId, PagedQuery query, CancellationToken ct)
@@ -148,18 +148,61 @@ public sealed class PrescriptionService(
 
         var assigned = request.Header?.RequestedDoctorId;
         var author = assigned.HasValue && assigned != doctor?.Id ? null : doctor?.Id;
-        var prescription = new Prescription(Guid.NewGuid(), clinicId, patientId, author, request.AppointmentId, creator);
-        var saved = await SaveDraftAsync(prescription, request, ct);
-        if (saved.IsFailure) return Result<Guid>.Failure(saved.Error!.Code, saved.Error.Message);
+        var id = request.RequestId is { } key
+            ? new Guid(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes($"{clinicId:N}/{patientId:N}/{creator:N}/{key:N}")).AsSpan(0, 16))
+            : Guid.NewGuid();
+        var result = await WithStockAsync(async token =>
+        {
+            if (request.RequestId.HasValue && await prescriptions.GetAsync(clinicId, patientId, id, token) is not null)
+                return Result.Success();
+            var prescription = new Prescription(id, clinicId, patientId, author, request.AppointmentId, creator);
+            var saved = await SaveDraftAsync(prescription, request, token);
+            if (saved.IsFailure) return saved;
+            await prescriptions.AddAsync(prescription, token);
+            return Result.Success();
+        }, ct);
+        return result.IsSuccess ? Result<Guid>.Success(id) : Result<Guid>.Failure(result.Error!.Code, result.Error.Message);
+    }
 
-        await prescriptions.AddAsync(prescription, ct);
-        return Result<Guid>.Success(prescription.Id);
+    private static bool CanPost(ICurrentUser actor) =>
+        actor.HasPermission(DefaultPermissions.Prescriptions.Dispense) || actor.HasPermission(DefaultPermissions.Inventory.Export);
+
+    private async Task<Result> WithStockAsync(Func<CancellationToken, Task<Result>> work, CancellationToken ct)
+    {
+        try { return await transactions.ExecuteAsync(work, ct); }
+        catch (DispenseFailure failure) { return Result.Failure(failure.Error.Code, failure.Error.Message); }
+    }
+
+    private async Task SyncStockAsync(Prescription prescription, Guid actor, CancellationToken ct)
+    {
+        var posted = await stock.SyncPrescriptionAsync(prescription, actor, ct);
+        if (posted.IsFailure) throw new DispenseFailure(posted.Error!);
+    }
+
+    // Posting is explicit. Saving a prescription alone never consumes stock.
+    public async Task<Result> PostStockAsync(ICurrentUser actor, Guid patientId, Guid id, CancellationToken ct)
+    {
+        if (!CanPost(actor) || actor.UserId is not { } userId)
+            return Result.Failure("prescription.forbidden", "Bạn không có quyền xuất kho.");
+        var doctor = await GetDoctorAsync(actor, ct);
+        return await WithStockAsync(async token =>
+        {
+            var rx = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
+            if (rx is null || !rx.CanEditDraft(userId, doctor?.Id)) return NotFound();
+            if (rx.StockPosted) return Result.Success();
+            if (!rx.Lines.Any(l => l.InventoryItemId.HasValue))
+                return Result.Failure("prescription.external_medicine", "Đơn chỉ có thuốc ngoài kho.");
+            await SyncStockAsync(rx, userId, token);
+            await prescriptions.ReplaceAsync(rx, token);
+            return Result.Success();
+        }, ct);
     }
 
     public async Task<Result> UpdateAsync(ICurrentUser actor, Guid patientId, Guid id, SavePrescriptionRequest request, CancellationToken ct)
     {
         var doctor = await GetDoctorAsync(actor, ct);
-        return await transactions.ExecuteAsync(async token =>
+        return await WithStockAsync(async token =>
         {
             var prescription = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
             if (prescription is null)
@@ -180,9 +223,35 @@ public sealed class PrescriptionService(
                     return Result.Failure("prescription.forbidden", "Ca khám này thuộc bác sĩ khác.");
                 prescription.AcceptDraft(doctor.Id);
             }
+            if (prescription.StockPosted && !CanPost(actor))
+                return Result.Failure("prescription.forbidden", "Bạn không có quyền điều chỉnh phiếu xuất kho.");
             var saved = await SaveDraftAsync(prescription, request, token);
-            if (saved.IsSuccess) await prescriptions.ReplaceAsync(prescription, token);
+            if (saved.IsFailure) return saved;
+            if (prescription.StockPosted)
+                await SyncStockAsync(prescription, actor.UserId!.Value, token);
+            await prescriptions.ReplaceAsync(prescription, token);
             return saved;
+        }, ct);
+    }
+
+    public async Task<Result> DeleteDraftAsync(ICurrentUser actor, Guid patientId, Guid id, CancellationToken ct)
+    {
+        var doctor = await GetDoctorAsync(actor, ct);
+        return await WithStockAsync(async token =>
+        {
+            var rx = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
+            if (rx is null || actor.UserId is not { } userId || !rx.CanEditDraft(userId, doctor?.Id))
+                return NotFound();
+            if (rx.StockPosted)
+            {
+                if (!CanPost(actor))
+                    return Result.Failure("prescription.forbidden", "Bạn không có quyền hoàn thuốc về kho.");
+                var cancelled = rx.Cancel();
+                if (cancelled.IsFailure) return cancelled;
+                await SyncStockAsync(rx, userId, token);
+            }
+            await prescriptions.DeleteDraftAsync(rx.ClinicId, patientId, id, token);
+            return Result.Success();
         }, ct);
     }
 
@@ -197,43 +266,21 @@ public sealed class PrescriptionService(
         if (actor.UserId is not { } userId)
             return Result.Failure("prescription.forbidden", "Không xác định được nhân viên cấp phát.");
 
-        try
+        return await WithStockAsync(async token =>
         {
-            return await transactions.ExecuteAsync(async token =>
-            {
-                var prescription = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
-                if (prescription is null || prescription.Status == PrescriptionStatus.Draft)
-                    return NotFound();
-                if (prescription.Status == PrescriptionStatus.Dispensed)
-                    return Result.Success();
-
-                var state = prescription.Dispense(userId, clock.UtcNow);
-                if (state.IsFailure) return state;
-
-                var quantities = prescription.Lines.GroupBy(line => line.InventoryItemId!.Value);
-                foreach (var quantity in quantities)
-                {
-                    var item = await inventory.GetByIdAsync(quantity.Key, token);
-                    if (item is null || item.ClinicId != prescription.ClinicId || !item.IsActive ||
-                        quantity.Any(line => line.Unit != item.Unit))
-                        throw new DispenseFailure(new("prescription.inventory_item_unavailable",
-                            "Thuốc trong đơn đã ngừng sử dụng, đổi đơn vị tính hoặc không còn thuộc kho chi nhánh."));
-
-                    var consumed = await stock.ConsumeInTransactionAsync(new(
-                        prescription.ClinicId, quantity.Key, quantity.Sum(line => line.Quantity),
-                        InventoryTransactionType.PrescriptionDispense, prescription.Code), token);
-                    if (consumed.IsFailure)
-                        throw new DispenseFailure(consumed.Error!);
-                }
-
-                await prescriptions.ReplaceAsync(prescription, token);
+            var prescription = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
+            if (prescription is null || prescription.Status == PrescriptionStatus.Draft)
+                return NotFound();
+            if (prescription.Status == PrescriptionStatus.Dispensed)
                 return Result.Success();
-            }, ct);
-        }
-        catch (DispenseFailure failure)
-        {
-            return Result.Failure(failure.Error.Code, failure.Error.Message);
-        }
+
+            var state = prescription.Dispense(userId, clock.UtcNow);
+            if (state.IsFailure) return state;
+            if (!prescription.StockPosted)
+                await SyncStockAsync(prescription, userId, token);
+            await prescriptions.ReplaceAsync(prescription, token);
+            return Result.Success();
+        }, ct);
     }
 
     private async Task<Result> ChangeOwnedAsync(
@@ -243,15 +290,17 @@ public sealed class PrescriptionService(
         if (doctor is null)
             return Result.Failure("prescription.doctor_required", "Chỉ bác sĩ được phân công tại chi nhánh mới có thể sửa đơn.");
 
-        return await transactions.ExecuteAsync(async token =>
+        return await WithStockAsync(async token =>
         {
             var prescription = await prescriptions.GetAsync(actor.ClinicId!.Value, patientId, id, token);
             if (prescription is null || doctor.Id != prescription.DoctorId)
                 return NotFound();
 
             var result = await change(prescription, token);
-            if (result.IsSuccess)
-                await prescriptions.ReplaceAsync(prescription, token);
+            if (result.IsFailure) return result;
+            if (prescription.Status == PrescriptionStatus.Cancelled && prescription.StockPosted)
+                await SyncStockAsync(prescription, actor.UserId!.Value, token);
+            await prescriptions.ReplaceAsync(prescription, token);
             return result;
         }, ct);
     }
@@ -337,7 +386,7 @@ public sealed class PrescriptionService(
             patientsById.GetValueOrDefault(item.PatientId)?.FullName,
             patientsById.GetValueOrDefault(item.PatientId)?.PatientCode, item.TreatmentProgressId,
             item.CanEditDraft(userId, doctorId), item.Header, item.DoctorId,
-            item.Header?.RequestedDoctorId is Guid requested ? namesByDoctor.GetValueOrDefault(requested) : null)).ToArray();
+            item.Header?.RequestedDoctorId is Guid requested ? namesByDoctor.GetValueOrDefault(requested) : null, item.StockPosted)).ToArray();
     }
 
     private static Result NotFound() => Result.Failure("prescription.not_found", "Không tìm thấy đơn thuốc.");

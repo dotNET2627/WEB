@@ -20,6 +20,9 @@ import {
   Stethoscope,
   Building2,
   Warehouse,
+  Boxes,
+  PackagePlus,
+  PackageMinus,
   Settings,
   Key,
   CreditCard,
@@ -79,7 +82,15 @@ const allSections: NavItem[] = [
       { href: "/dental/clinic-users", label: "Tài khoản nhân sự", icon: UserCheck, requiredPermission: "settings.manage" },
     ],
   },
-  { href: "/dental/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
+  {
+    label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read",
+    children: [
+      { href: "/dental/inventory/items", label: "Danh sách", icon: ClipboardList },
+      { href: "/dental/inventory/stock", label: "Tồn kho", icon: Boxes },
+      { href: "/dental/inventory/receipts", label: "Nhập kho", icon: PackagePlus },
+      { href: "/dental/inventory/issues", label: "Xuất kho", icon: PackageMinus },
+    ],
+  },
   {
     label: "Hệ thống",
     icon: Settings,

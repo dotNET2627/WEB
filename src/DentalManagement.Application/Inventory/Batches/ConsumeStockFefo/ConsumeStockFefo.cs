@@ -65,7 +65,7 @@ public sealed class ConsumeStockFefoHandler : ICommandHandler<ConsumeStockFefoCo
         _transactionRunner.ExecuteAsync(ct => ConsumeInTransactionAsync(command, ct), cancellationToken);
 
     internal async Task<Result<IReadOnlyList<BatchConsumptionResultDto>>> ConsumeInTransactionAsync(
-        ConsumeStockFefoCommand command, CancellationToken ct)
+        ConsumeStockFefoCommand command, CancellationToken ct, DateTimeOffset? effectiveAt = null)
     {
         var now = _clock.UtcNow;
         var today = DateOnly.FromDateTime(now.UtcDateTime);
@@ -74,6 +74,9 @@ public sealed class ConsumeStockFefoHandler : ICommandHandler<ConsumeStockFefoCo
             command.InventoryItemId,
             today,
             ct);
+
+        if (effectiveAt is { } posted)
+            availableBatches = availableBatches.Where(b => b.CreatedAt < posted.AddDays(1)).ToArray();
 
         var totalAvailable = availableBatches.Sum(b => (long)b.QuantityOnHand);
         if (totalAvailable < command.Quantity)
@@ -114,7 +117,7 @@ public sealed class ConsumeStockFefoHandler : ICommandHandler<ConsumeStockFefoCo
                 batch.UnitCost,
                 command.ReferenceCode,
                 command.Note,
-                now);
+                effectiveAt ?? now);
 
             if (txResult.IsFailure)
             {

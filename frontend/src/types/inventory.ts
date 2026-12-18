@@ -11,9 +11,12 @@ export interface InventoryItem {
   description?: string | null;
   isActive: boolean;
   updatedAt: string;
+  createdAt: string;
+  company?: string | null;
 }
 
 export interface CreateInventoryItemRequest {
+  company?: string;
   code: string;
   name: string;
   category: string;
@@ -23,6 +26,7 @@ export interface CreateInventoryItemRequest {
 }
 
 export interface UpdateInventoryItemRequest {
+  company?: string;
   name: string;
   category: string;
   unit: string;
@@ -59,6 +63,7 @@ export type InventoryTransactionType =
   | "ProcedureExport"
   | "Disposal"
   | "PrescriptionDispense"
+  | "PrescriptionReturn"
   | "Adjustment"
   | "CountIncrease"
   | "CountDecrease"

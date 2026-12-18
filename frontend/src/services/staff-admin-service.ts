@@ -8,6 +8,8 @@ export interface StaffAssignment {
 }
 
 export interface StaffAccount {
+  phone?: string | null;
+  address?: string | null;
   id: string;
   email: string;
   fullName: string;
@@ -63,8 +65,10 @@ export const staffAdminService = {
   staffClinics: (signal: AbortSignal) => apiClient.get<StaffClinic[]>(`${base}/staff-clinics`, { signal }),
   listRoles: (signal: AbortSignal) =>
     apiClient.get<{ roles: StaffRole[]; permissions: string[] }>(`${base}/roles`, { signal }),
-  createStaff: (data: AssignmentInput & { fullName: string; email: string; password: string }, adminPassword: string) =>
+  createStaff: (data: AssignmentInput & { fullName: string; email: string; password: string; phone?: string; address?: string }, adminPassword: string) =>
     apiClient.post<{ id: string }, typeof data>(`${base}/users`, data, adminAuth(adminPassword)),
+  editProfile: (id: string, data: { fullName: string; phone: string; address: string; reason: string }, password: string) =>
+    apiClient.put(`/api/v1/admin/users/${id}/profile`, data, adminAuth(password)),
   saveAssignments: (id: string, data: AssignmentInput, adminPassword: string) =>
     apiClient.put<void, AssignmentInput>(`${base}/users/${id}/assignments`, data, adminAuth(adminPassword)),
   setStatus: (id: string, isActive: boolean, reason: string, adminPassword: string) =>

@@ -28,6 +28,14 @@ public static class InvoiceEndpoints
             var view = await service.Read(user.ClinicId!.Value, patientId, ct);
             return view == null ? Results.NotFound() : Results.Ok(view);
         });
+        finance.MapPost("/apply", async (Guid patientId, ApplyPatientPayments request, ICurrentUser user,
+            PatientFinance service, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } actor) return Results.Unauthorized();
+            var result = await service.ApplyPayments(user.ClinicId!.Value, patientId, actor,
+                user.HasPermission(DefaultPermissions.Invoices.Create), request, ct);
+            return result.IsSuccess ? Results.NoContent() : MapError(result.Error!);
+        }).RequireAuthorization(DefaultPermissions.Invoices.Pay);
         finance.MapPost("/receipts", async (Guid patientId, CollectReceipt request, ICurrentUser user,
             PatientFinance service, CancellationToken ct) =>
         {
@@ -189,6 +197,7 @@ public static class InvoiceEndpoints
         "invoice.paid"        => Results.Problem(statusCode: 422, title: "Hóa đơn đã thanh toán", detail: error.Message),
         "invoice.cancelled"   => Results.Problem(statusCode: 422, title: "Hóa đơn đã hủy", detail: error.Message),
         "invoice.overpayment" => Results.Problem(statusCode: 422, title: "Thanh toán vượt mức", detail: error.Message),
+        "invoice.insufficient_credit" => Results.Problem(statusCode: 422, title: "Chưa đủ tiền thanh toán", detail: error.Message),
         "invoice.no_balance" => Results.Problem(statusCode: 422, detail: error.Message),
         "invoice.invalid_doctor" => Results.Problem(statusCode: 422, title: "Bác sĩ không hợp lệ", detail: error.Message),
         "vietqr.not_configured" => Results.Problem(statusCode: 503, detail: error.Message),

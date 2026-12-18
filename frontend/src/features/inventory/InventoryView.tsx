@@ -34,6 +34,7 @@ const TX_TYPE_LABELS: Record<InventoryTransactionType, { label: string; badgeCla
   ProcedureExport: { label: "Xuất thủ thuật", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" },
   Disposal: { label: "Xuất hủy hỏng", badgeClass: "bg-rose-50 text-rose-700 border-rose-200" },
   PrescriptionDispense: { label: "Cấp thuốc", badgeClass: "bg-violet-50 text-violet-700 border-violet-200" },
+  PrescriptionReturn: { label: "Hoàn thuốc", badgeClass: "bg-teal-50 text-teal-700 border-teal-200" },
   Adjustment: { label: "Điều chỉnh", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" },
   CountIncrease: { label: "Kiểm kê tăng", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   CountDecrease: { label: "Kiểm kê giảm", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -718,6 +719,7 @@ function ClinicInventoryView() {
                 <option value="ProcedureExport">Xuất thủ thuật</option>
                 <option value="Disposal">Xuất hủy hỏng</option>
                 <option value="PrescriptionDispense">Cấp thuốc</option>
+                <option value="PrescriptionReturn">Hoàn thuốc</option>
                 <option value="Adjustment">Kiểm kê điều chỉnh</option>
               </select>
             </div>

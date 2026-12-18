@@ -14,7 +14,7 @@ public sealed record CreateInventoryItemCommand(
     string Category,
     string Unit,
     int MinimumStock,
-    string? Description);
+    string? Description, string? Company = null);
 
 public sealed class CreateInventoryItemValidator : AbstractValidator<CreateInventoryItemCommand>
 {
@@ -25,6 +25,7 @@ public sealed class CreateInventoryItemValidator : AbstractValidator<CreateInven
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Unit).NotEmpty().MaximumLength(50);
         RuleFor(x => x.MinimumStock).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.Company).MaximumLength(200);
     }
 }
 
@@ -63,6 +64,7 @@ public sealed class CreateInventoryItemHandler : ICommandHandler<CreateInventory
             return Result<Guid>.Failure(itemResult.Error!.Code, itemResult.Error.Message);
         }
 
+        if (command.Company is not null) itemResult.Value!.SetCompany(command.Company);
         await _itemRepository.AddAsync(itemResult.Value!, cancellationToken);
         return Result<Guid>.Success(itemResult.Value!.Id);
     }

@@ -10,7 +10,7 @@ using DentalManagement.Domain.Treatments;
 namespace DentalManagement.Application.Invoices;
 
 public sealed record FinanceLine(string Key, string Description, string? Tooth, int Quantity, decimal UnitPrice,
-    decimal Total, decimal Paid, string? Doctor, string? Note, Guid? ServiceId);
+    decimal Total, decimal Paid, string? Doctor, string? Note, Guid? ServiceId, Guid? DoctorId = null, bool PaidConfirmed = false);
 public sealed record FinanceGroup(string Title, DateTimeOffset Date, Guid? InvoiceId, bool Estimated, List<FinanceLine> Lines);
 public sealed record ReceiptRow(Guid Id, DateTimeOffset PaidAt, decimal Amount, string Method, string? Source,
     string? Collector, string? Note, bool HasImage, IEnumerable<ReceiptItem> Items, string Version, string? LockedReason,
@@ -22,13 +22,14 @@ public sealed record ReceiptItem(string Key, decimal Amount, string? Note, Guid?
 public sealed record FinanceView(List<FinanceGroup> Groups, IEnumerable<ReceiptRow> Receipts, bool ReconcileTransfer);
 public sealed record CollectReceipt(Guid RequestId, DateOnly Date, string Method, decimal Amount, string? Source,
     string? Note, List<ReceiptItem> Items, string? Image);
+public sealed record ApplyPatientPayments(List<string> Keys);
 
 public sealed class PatientFinance(IInvoiceRepository invoices, IPatientRepository patients,
     ITreatmentPlanRepository plans, ITreatmentStepRepository steps, IPatientDoctorDirectory doctors,
     IUserRepository users, ITransactionRunner tx, IClock clock, TransferReconciliationOptions transfers, IFileStorage files,
     IServiceRepository services, IAuditRepository audit)
 {
-    private sealed record Charge(Invoice Invoice, int Index, decimal Balance, bool New);
+    private sealed record Charge(Invoice Invoice, int Index, decimal Balance, bool New, Guid? DoctorId, bool PaidConfirmed);
     private sealed record Ledger(List<FinanceGroup> Groups, Dictionary<string, Charge> Charges, List<Invoice> Invoices);
 
     private static string Key(Invoice invoice, int index) => $"{invoice.Id:N}:{index}";
@@ -69,6 +70,8 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
             var recorded = invoice.Payments.SelectMany(p => p.Receipt?.Allocations ?? [])
                 .Where(a => a.DoctorName != null).GroupBy(a => a.LineIndex)
                 .ToDictionary(g => g.Key, g => g.Last().DoctorName);
+            var confirmed = invoice.Payments.SelectMany(p => p.Receipt?.Allocations.Where(a => a.Confirmed) ?? [])
+                .GroupBy(a => a.LineIndex).ToDictionary(g => g.Key, g => g.Sum(a => a.Amount));
             var lines = new List<FinanceLine>();
             string? planName = null;
             for (int i = 0; i < invoice.Lines.Count; i++)
@@ -79,10 +82,12 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
                 if (step != null) billed.Add(step.Id);
                 planName ??= plan?.Name;
                 var key = Key(invoice, i);
+                var doctorId = line.DoctorId ?? step?.DoctorId ?? plan?.DoctorId;
+                var paidConfirmed = net[i] <= 0 || confirmed.GetValueOrDefault(i) >= net[i];
                 lines.Add(new(key, line.Description, line.ToothNumber, line.Quantity, line.UnitPrice, net[i], paid[i],
-                    recorded.GetValueOrDefault(i) ?? names.GetValueOrDefault(step?.DoctorId ?? plan?.DoctorId ?? Guid.Empty),
-                    step?.Notes, line.ServiceId));
-                charges[key] = new(invoice, i, net[i] - paid[i], false);
+                    recorded.GetValueOrDefault(i) ?? names.GetValueOrDefault(doctorId ?? Guid.Empty),
+                    step?.Notes, line.ServiceId, doctorId, paidConfirmed));
+                charges[key] = new(invoice, i, net[i] - paid[i], false, doctorId, paidConfirmed);
             }
             groups.Add(new(planName == null ? invoice.InvoiceNumber : $"{planName} · {invoice.InvoiceNumber}",
                 invoice.IssuedAt, invoice.Id, estimated, lines));
@@ -102,9 +107,10 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
                 invoice.AddLine(new(step.StepName, 1, step.Cost, step.ServiceId, step.ToothNumber, step.Id, step.DoctorId ?? plan.DoctorId));
                 invoice.SetDiscount(step.Cost - net[i]);
                 var key = Key(invoice, 0);
+                var doctorId = step.DoctorId ?? plan.DoctorId;
                 lines.Add(new(key, step.StepName, step.ToothNumber, 1, step.Cost, net[i], 0,
-                    names.GetValueOrDefault(step.DoctorId ?? plan.DoctorId ?? Guid.Empty), step.Notes, step.ServiceId));
-                charges[key] = new(invoice, 0, net[i], true);
+                    names.GetValueOrDefault(doctorId ?? Guid.Empty), step.Notes, step.ServiceId, doctorId, false));
+                charges[key] = new(invoice, 0, net[i], true, doctorId, false);
             }
             if (lines.Count > 0) groups.Add(new(plan.Name, plan.StartDate, null, false, lines));
         }
@@ -159,7 +165,7 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
             return "Giao dịch thuộc kênh đối soát ngân hàng.";
         foreach (var (invoice, payment) in entries)
         {
-            if (payment.Amount <= 0 || payment.RefundedPaymentId.HasValue ||
+            if ((payment.Amount <= 0 && !Invoice.IsDebtReceipt(payment)) || payment.RefundedPaymentId.HasValue ||
                 invoice.Payments.Any(p => p.RefundedPaymentId == payment.Id))
                 return "Giao dịch liên quan đến hoàn tiền.";
             if (payment.Method.Equals("Transfer", StringComparison.OrdinalIgnoreCase) &&
@@ -169,15 +175,147 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
         return null;
     }
 
+    public async Task<Result> ApplyPayments(Guid clinic, Guid patient, Guid actor, bool canIssue,
+        ApplyPatientPayments request, CancellationToken ct)
+    {
+        if (request.Keys is not { Count: > 0 and <= 200 } || request.Keys.Any(string.IsNullOrWhiteSpace) ||
+            request.Keys.Distinct(StringComparer.Ordinal).Count() != request.Keys.Count)
+            return Result.Failure("invoice.invalid_receipt", "Hãy chọn ít nhất một thủ thuật cần thanh toán.");
+
+        return await tx.ExecuteAsync(async token =>
+        {
+            if (await patients.GetByIdAsync(clinic, patient, token) == null)
+                return Result.Failure("patient.not_found", "Không tìm thấy bệnh nhân tại chi nhánh.");
+            var all = await invoices.GetByClinicAsync(clinic, null, null, patient, token);
+            var ledger = await Load(clinic, patient, token, all);
+            var charges = new List<Charge>();
+            foreach (var key in request.Keys)
+            {
+                if (!ledger.Charges.TryGetValue(key, out var charge) ||
+                    (charge.Balance <= 0 && charge.PaidConfirmed))
+                    return Result.Failure("invoice.stale", "Một thủ thuật đã được thanh toán hoặc thay đổi. Hãy làm mới công nợ.");
+                if (charge.New && !canIssue)
+                    return Result.Failure("invoice.permission", "Bạn không có quyền tạo hóa đơn cho thủ thuật mới.");
+                charges.Add(charge);
+            }
+
+            var credits = (await invoices.GetUnallocatedAsync(clinic, patient, null, token))
+                .Where(r => r.Payment.Amount > 0 && LockedReason([], r) == null)
+                .OrderBy(r => r.Payment.PaidAt).ThenBy(r => r.Id).ToList();
+            var dueCharges = charges.Where(c => c.Balance > 0).ToList();
+            var required = dueCharges.Sum(c => c.Balance);
+            if (credits.Sum(r => r.Payment.Amount) < required)
+                return Result.Failure("invoice.insufficient_credit", "Số tiền phiếu thu chưa phân bổ chưa đủ thanh toán các thủ thuật đã chọn.");
+            if (required == 0 && charges.All(c => c.PaidConfirmed))
+                return Result.Failure("invoice.stale", "Các thủ thuật đã được xác nhận thanh toán.");
+
+            var doctorNames = await doctors.GetNamesAsync(clinic, charges.Select(c => c.DoctorId).OfType<Guid>().Distinct(), token);
+            var remaining = credits.ToDictionary(r => r.Id, r => r.Payment.Amount);
+            var allocations = new Dictionary<(Guid ReceiptId, Invoice Invoice), List<ReceiptAllocation>>();
+            var receiptById = credits.ToDictionary(r => r.Id);
+            foreach (var charge in dueCharges)
+            {
+                var left = charge.Balance;
+                foreach (var credit in credits)
+                {
+                    var available = remaining[credit.Id];
+                    if (available <= 0) continue;
+                    var amount = Math.Min(left, available);
+                    var key = (credit.Id, charge.Invoice);
+                    if (!allocations.TryGetValue(key, out var lines)) allocations[key] = lines = [];
+                    lines.Add(new(charge.Index, amount, null, charge.DoctorId,
+                        doctorNames.GetValueOrDefault(charge.DoctorId ?? Guid.Empty), Confirmed: true));
+                    remaining[credit.Id] -= amount;
+                    left -= amount;
+                    if (left == 0) break;
+                }
+                if (left > 0)
+                    return Result.Failure("invoice.insufficient_credit", "Số dư phiếu thu đã thay đổi. Hãy làm mới công nợ.");
+            }
+
+            var changed = new HashSet<Invoice>();
+            foreach (var ((receiptId, invoice), lines) in allocations)
+            {
+                var credit = receiptById[receiptId];
+                var detail = credit.Payment.Receipt;
+                var receipt = new ReceiptDetail(receiptId, detail?.CollectorId ?? actor, detail?.Source,
+                    lines, detail?.ImageKey);
+                var payment = new Payment(lines.Sum(l => l.Amount), credit.Payment.Method, credit.Payment.PaidAt,
+                    Note: credit.Payment.Note, Id: Guid.NewGuid(), Receipt: receipt);
+                var registered = invoice.RegisterPayment(payment);
+                if (registered.IsFailure) return registered;
+                changed.Add(invoice);
+            }
+
+            // Convert any old implicit allocations into explicit line allocations and persist the
+            // cashier's confirmation separately, so merely selecting a fully paid line doesn't mark it paid.
+            foreach (var invoiceGroup in charges.GroupBy(c => c.Invoice))
+            {
+                var invoice = invoiceGroup.Key;
+                var targetLines = invoiceGroup.Where(c => !c.PaidConfirmed).Select(c => c.Index).ToHashSet();
+                if (targetLines.Count == 0) continue;
+                var history = InvoiceAllocation.PaymentAllocations(invoice);
+                foreach (var payment in invoice.Payments.Where(p => p.Amount > 0).ToArray())
+                {
+                    var existing = payment.Receipt?.Allocations ?? [];
+                    var allocationsForPayment = existing.Count > 0
+                        ? existing.ToList()
+                        : history.TryGetValue(payment.Id ?? Guid.Empty, out var applied)
+                            ? applied.Select((amount, index) => (amount, index))
+                                .Where(x => x.amount > 0)
+                                .Select(x => new ReceiptAllocation(x.index, x.amount, null,
+                                    invoice.Lines[x.index].DoctorId)).ToList()
+                            : [];
+                    var next = allocationsForPayment.Select(item =>
+                        targetLines.Contains(item.LineIndex) && !item.Confirmed ? item with { Confirmed = true } : item).ToList();
+                    if (!next.Where(item => targetLines.Contains(item.LineIndex)).Any(item => item.Confirmed)) continue;
+                    var receiptId = payment.Receipt?.ReceiptId ?? payment.Id ?? Guid.NewGuid();
+                    var detail = new ReceiptDetail(receiptId, payment.Receipt?.CollectorId ?? actor,
+                        payment.Receipt?.Source, next, payment.Receipt?.ImageKey);
+                    var result = invoice.CorrectPayment(payment.Id!.Value, payment with { Receipt = detail });
+                    if (result.IsFailure) return result;
+                    changed.Add(invoice);
+                }
+                var confirmedTotal = invoice.Payments.SelectMany(p => p.Receipt?.Allocations ?? [])
+                    .Where(a => targetLines.Contains(a.LineIndex) && a.Confirmed).Sum(a => a.Amount);
+                var net = InvoiceAllocation.Balances(invoice).Net;
+                var targetTotal = targetLines.Sum(index => net[index]);
+                if (confirmedTotal < targetTotal && invoiceGroup.All(c => c.Balance <= 0))
+                    return Result.Failure("invoice.stale", "Không tìm thấy khoản thu khớp với thủ thuật đã chọn.");
+            }
+            foreach (var invoice in changed)
+                if (!InvoiceAllocation.IsValid(invoice))
+                    return Result.Failure("invoice.overpayment", "Số tiền đã chọn vượt số dư của thủ thuật.");
+
+            foreach (var invoice in changed)
+            {
+                if (all.All(existing => existing.Id != invoice.Id)) await invoices.AddAsync(invoice, token);
+                else await invoices.ReplaceAsync(invoice, token);
+            }
+            foreach (var credit in credits.Where(r => remaining[r.Id] != r.Payment.Amount))
+            {
+                var left = remaining[credit.Id];
+                await invoices.SaveUnallocatedAsync(clinic, patient, credit.Id,
+                    left > 0 ? credit.Payment with { Amount = left } : null, token);
+            }
+            await audit.AppendAsync(new(Guid.NewGuid(), clock.UtcNow, actor, null, "receipt.allocate",
+                "patient", patient, null,
+                System.Text.Json.JsonSerializer.Serialize(new { Receipts = credits.Where(r => remaining[r.Id] != r.Payment.Amount).Select(r => r.Id), Keys = request.Keys }),
+                System.Text.Json.JsonSerializer.Serialize(new { Amount = required, Keys = request.Keys }), clinic), token);
+            return Result.Success();
+        }, ct);
+    }
+
     public async Task<Result> ChangeReceipt(Guid clinic, Guid patient, Guid actor, Guid receiptId,
         string version, EditReceipt? edit, CancellationToken ct, bool canIssue = false)
     {
         var today = DateOnly.FromDateTime(clock.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
-        if (edit != null && ((edit.Image != null && edit.RemoveImage) || edit.Date == default || edit.Date > today || edit.Amount <= 0 ||
+        if (edit != null && ((edit.Image != null && edit.RemoveImage) || edit.Date == default || edit.Date > today || edit.Amount < 0 ||
             edit.Amount > 200_000_000_000_000m || decimal.Round(edit.Amount, 2) != edit.Amount ||
             edit.Method is not ("Cash" or "Card" or "Transfer" or "Insurance" or "Other") ||
             edit.Source?.Length > 160 || edit.Note?.Length > 1000 || edit.Items is not { Count: <= 200 } ||
-            edit.Items.Any(i => i == null || string.IsNullOrWhiteSpace(i.Key) || i.Amount <= 0 ||
+            (edit.Amount == 0 && edit.Items.Count == 0) ||
+            edit.Items.Any(i => i == null || string.IsNullOrWhiteSpace(i.Key) || i.Amount < 0 || (i.Amount == 0 && edit.Amount > 0) ||
                 i.Amount > 1_000_000_000_000m || decimal.Round(i.Amount, 2) != i.Amount || i.Note?.Length > 500) ||
             edit.Items.DistinctBy(i => i.Key).Count() != edit.Items.Count ||
             (edit.Unallocate && edit.Items.Count > 0) || edit.Items.Sum(i => i.Amount) > edit.Amount))
@@ -262,7 +400,8 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
                         if (!allocations.TryGetValue(charge.Invoice, out var lines))
                             allocations[charge.Invoice] = lines = [];
                         lines.Add(new(charge.Index, item.Amount, item.Note?.Trim(), doctorId, doctorName,
-                            old?.CatalogSale == true || item.Key.StartsWith("service:", StringComparison.Ordinal)));
+                            old?.CatalogSale == true || item.Key.StartsWith("service:", StringComparison.Ordinal),
+                            old?.Confirmed == true));
                         if (charge.New) issued.Add(charge.Invoice);
                     }
                     foreach (var (invoice, lines) in allocations)
@@ -340,7 +479,7 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
                     return Result.Failure("invoice.catalog", "Dịch vụ hoặc đơn giá đã thay đổi. Vui lòng mở lại phiếu thu.");
                 var added = sale.AddLine(new(service.Name, 1, service.UnitPrice, service.Id));
                 if (added.IsFailure) return added;
-                ledger.Charges.Add(item.Key, new(sale, sale.Lines.Count - 1, service.UnitPrice, true));
+                ledger.Charges.Add(item.Key, new(sale, sale.Lines.Count - 1, service.UnitPrice, true, null, false));
             }
         }
         return Result.Success();
@@ -352,10 +491,11 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
         if (request.RequestId == Guid.Empty || request.Date == default || request.Date > DateOnly.FromDateTime(now.DateTime)
             || request.Method is not ("Cash" or "Card" or "Transfer" or "Insurance" or "Other")
             || request.Source?.Length > 160 || request.Note?.Length > 1000
-            || request.Amount <= 0 || request.Amount > 200_000_000_000_000m || decimal.Round(request.Amount, 2) != request.Amount
+            || request.Amount < 0 || request.Amount > 200_000_000_000_000m || decimal.Round(request.Amount, 2) != request.Amount
             || request.Items is not { Count: <= 200 }
+            || (request.Amount == 0 && request.Items.Count == 0)
             || request.Items.Any(i => i == null || string.IsNullOrWhiteSpace(i.Key) || i.Note?.Length > 500 ||
-                i.Amount <= 0 || i.Amount > 1_000_000_000_000m || decimal.Round(i.Amount, 2) != i.Amount)
+                i.Amount < 0 || (i.Amount == 0 && request.Amount > 0) || i.Amount > 1_000_000_000_000m || decimal.Round(i.Amount, 2) != i.Amount)
             || request.Items.DistinctBy(i => i.Key).Count() != request.Items.Count
             || request.Items.Sum(i => i.Amount) > request.Amount)
             return Result.Failure("invoice.invalid_receipt", "Kiểm tra ngày thu, hình thức và số tiền phân bổ cho từng thủ thuật.");

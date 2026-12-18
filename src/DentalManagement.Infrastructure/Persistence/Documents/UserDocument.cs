@@ -10,6 +10,12 @@ public sealed class UserDocument : MongoDocument
     [BsonElement("fullName")]
     public string FullName { get; init; } = string.Empty;
 
+    [BsonElement("phone"), BsonIgnoreIfNull]
+    public string? Phone { get; init; }
+
+    [BsonElement("address"), BsonIgnoreIfNull]
+    public string? Address { get; init; }
+
     [BsonElement("passwordHash")]
     public string PasswordHash { get; init; } = string.Empty;
 

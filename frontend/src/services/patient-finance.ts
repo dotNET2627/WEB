@@ -12,6 +12,8 @@ export interface FinanceLine {
   paid: number;
   doctor?: string | null;
   note?: string | null;
+  doctorId?: string | null;
+  paidConfirmed: boolean;
 }
 export interface FinanceGroup {
   title: string;
@@ -59,6 +61,8 @@ const receiptUrl = (patient: string, receipt: Receipt) =>
   base(patient) + "/receipts/" + receipt.id + "?version=" + encodeURIComponent(receipt.version);
 export const financeService = {
   read: (patient: string) => apiClient.get<FinanceView>(base(patient)),
+  apply: (patient: string, keys: string[]) =>
+    apiClient.post<void, { keys: string[] }>(base(patient) + "/apply", { keys }),
   collect: (patient: string, body: CreateReceipt) =>
     apiClient.post<{ id: string }, CreateReceipt>(base(patient) + "/receipts", body),
   edit: (patient: string, receipt: Receipt, body: EditReceipt) =>

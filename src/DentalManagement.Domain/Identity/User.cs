@@ -18,6 +18,16 @@ public sealed class User : AuditableEntity
 
     public string Email { get; private set; }
     public string FullName { get; private set; }
+    public string? Phone { get; private set; }
+    public string? Address { get; private set; }
+    public void UpdateContact(string fullName, string? phone, string? address)
+    {
+        FullName = fullName.Trim();
+        Phone = phone?.Trim();
+        Address = address?.Trim();
+        Touch();
+    }
+
     public string PasswordHash { get; private set; }
     public bool IsActive { get; private set; }
     public long SessionVersion { get; private set; }
@@ -52,6 +62,13 @@ public sealed class User : AuditableEntity
     {
         AccessFailedCount = 0;
         LockoutEnd = null;
+        Touch();
+    }
+
+    public void ChangeEmail(string email)
+    {
+        Email = email.Trim().ToLowerInvariant();
+        SessionVersion++;
         Touch();
     }
 
@@ -128,12 +145,14 @@ public sealed class User : AuditableEntity
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
         IEnumerable<RoleAssignment> assignments,
-        long sessionVersion = 0)
+        long sessionVersion = 0, string? phone = null, string? address = null)
     {
         var user = new User(id, email, fullName, passwordHash, defaultClinicId)
         {
             IsActive = isActive,
             SessionVersion = sessionVersion,
+            Phone = phone,
+            Address = address,
             AccessFailedCount = accessFailedCount,
             LockoutEnd = lockoutEnd
         };

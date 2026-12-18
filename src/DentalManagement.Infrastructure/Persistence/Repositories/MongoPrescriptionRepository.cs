@@ -69,6 +69,15 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
             ? context.Prescriptions.InsertOneAsync(session, ToDocument(prescription), cancellationToken: ct)
             : context.Prescriptions.InsertOneAsync(ToDocument(prescription), cancellationToken: ct);
 
+    public async Task DeleteDraftAsync(Guid clinicId, Guid patientId, Guid id, CancellationToken ct)
+    {
+        var session = sessions.Current ?? throw new InvalidOperationException("Prescription deletion requires a transaction.");
+        var result = await context.Prescriptions.DeleteOneAsync(session,
+            doc => doc.Id == id && doc.ClinicId == clinicId && doc.PatientId == patientId &&
+                doc.Status == nameof(PrescriptionStatus.Draft), cancellationToken: ct);
+        if (result.DeletedCount != 1) throw new InvalidOperationException("The draft no longer exists.");
+    }
+
     public async Task ReplaceAsync(Prescription prescription, CancellationToken ct)
     {
         var session = sessions.Current ?? throw new InvalidOperationException("Prescription updates require a MongoDB transaction.");
@@ -96,7 +105,9 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
         UpdatedAt = prescription.UpdatedAt,
         IssuedAt = prescription.IssuedAt,
         DispensedAt = prescription.DispensedAt,
-        DispensedBy = prescription.DispensedBy
+        DispensedBy = prescription.DispensedBy,
+        StockPosted = prescription.StockPosted,
+        SharedIssueId = prescription.SharedIssueId
     };
 
     private static Prescription ToDomain(PrescriptionDocument doc) =>
@@ -104,5 +115,5 @@ public sealed class MongoPrescriptionRepository(MongoDatabaseContext context, Mo
             Enum.Parse<PrescriptionStatus>(doc.Status), doc.Diagnosis, doc.Notes,
             doc.Lines.Select(line => new PrescriptionLine(
                 line.InventoryItemId, line.Name, line.Unit, line.Quantity, line.Dosage, line.Instructions, line.Directions)).ToArray(),
-            doc.CreatedAt, doc.UpdatedAt, doc.IssuedAt, doc.DispensedAt, doc.DispensedBy, doc.TreatmentProgressId, doc.CreatedBy, doc.Header);
+            doc.CreatedAt, doc.UpdatedAt, doc.IssuedAt, doc.DispensedAt, doc.DispensedBy, doc.TreatmentProgressId, doc.CreatedBy, doc.Header, doc.StockPosted, doc.SharedIssueId);
 }

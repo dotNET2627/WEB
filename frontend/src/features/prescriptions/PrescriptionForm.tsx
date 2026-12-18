@@ -70,7 +70,7 @@ export function PrescriptionForm({ patientId, patientName, appointmentId, draft,
   draft?: Prescription;
   progress?: TreatmentProgressEntry[];
   onClose: () => void;
-  onSaved: (id: string) => void;
+  onSaved: (id: string, updatedStock: boolean) => void;
 }) {
   const { user, hasPermission } = useAuth();
   const clinicId = user?.activeClinicId ?? undefined;
@@ -88,6 +88,9 @@ export function PrescriptionForm({ patientId, patientName, appointmentId, draft,
   const [notes, setNotes] = useState(draft?.notes ?? "");
   const [rows, setRows] = useState<Row[]>(() => draft?.lines.map((line, key) => newRow(key, line)) ?? []);
   const counter = useRef(rows.length);
+  const requestId = useRef<string | null>(null);
+  const inStock = rows.some(row => !!row.inventoryItemId);
+  const sync = !!draft?.stockPosted;
   const catalog = useMedicineOptions();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -151,10 +154,11 @@ export function PrescriptionForm({ patientId, patientName, appointmentId, draft,
       };
       if (draft) {
         await prescriptionService.update(chosenId, draft.id, input);
-        onSaved(draft.id);
+        onSaved(draft.id, sync);
       } else {
-        const created = await prescriptionService.create(chosenId, input);
-        onSaved(created.id);
+        requestId.current ??= crypto.randomUUID();
+        const created = await prescriptionService.create(chosenId, { ...input, requestId: requestId.current });
+        onSaved(created.id, sync);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không lưu được đơn thuốc.");
@@ -167,6 +171,10 @@ export function PrescriptionForm({ patientId, patientName, appointmentId, draft,
       description={patientName ?? draft?.patientName} onClose={() => { if (!saving) onClose(); }}
       footer={<div className="w-full space-y-2">
         {error && <p role="alert" className="text-center text-sm text-red-700">{error}</p>}
+        {(sync || inStock) && <p className="text-center text-sm text-slate-600">
+          {sync ? "Khi lưu, kho chỉ điều chỉnh phần số lượng thay đổi."
+            : "Lưu đơn chưa trừ tồn kho. Khi giao thuốc, chọn Xuất kho tại tab Dụng cụ vật liệu."}
+        </p>}
         <div className="flex justify-center gap-4">
           <button form="prescription-form" disabled={saving} className={primaryClass + " min-w-32"} type="submit">{saving ? "Đang lưu…" : "Lưu"}</button>
           <button disabled={saving} type="button" className={buttonClass + " min-w-32"} onClick={onClose}>Đóng</button>

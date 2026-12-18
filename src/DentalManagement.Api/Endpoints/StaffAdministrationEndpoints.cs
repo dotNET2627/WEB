@@ -36,6 +36,9 @@ public static class StaffAdministrationEndpoints
         var writes = staff.MapGroup("").RequireRateLimiting("credential-write").AddEndpointFilter<AdminPasswordFilter>();
         writes.MapPost("/users", async (CreateStaff request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
             ToCreated(await service.CreateAsync(request, IpAddress(context), ct), "/api/v1/admin/users"));
+        writes.MapPut("/users/{id:guid}/profile",
+            async (Guid id, EditStaffProfile request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
+                ToResponse(await service.EditProfileAsync(id, request, IpAddress(context), ct)));
         writes.MapPut("/users/{id:guid}/assignments",
             async (Guid id, SaveStaffAssignments request, StaffAdministration service, HttpContext context, CancellationToken ct) =>
                 ToResponse(await service.SaveAssignmentsAsync(id, request, IpAddress(context), ct)));

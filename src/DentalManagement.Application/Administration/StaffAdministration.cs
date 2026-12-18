@@ -12,11 +12,12 @@ namespace DentalManagement.Application.Administration;
 
 public sealed record StaffAssignment(Guid RoleId, Guid? ClinicId);
 public sealed record StaffView(Guid Id, string Email, string FullName, bool IsActive, DateTimeOffset? LockoutEnd,
-    Guid? DefaultClinicId, IReadOnlyList<StaffAssignment> Assignments, bool IsSystemAccount);
+    Guid? DefaultClinicId, IReadOnlyList<StaffAssignment> Assignments, bool IsSystemAccount, string? Phone = null, string? Address = null);
 public sealed record StaffRole(Guid Id, string Name, string? Description, bool IsSystem, IReadOnlyCollection<string> Permissions);
 public sealed record SaveStaffAssignments(Guid DefaultClinicId, IReadOnlyList<StaffAssignment>? Assignments, string? Reason);
 public sealed record CreateStaff(string? Email, string? FullName, string? Password, Guid DefaultClinicId,
-    IReadOnlyList<StaffAssignment>? Assignments, string? Reason);
+    IReadOnlyList<StaffAssignment>? Assignments, string? Reason, string? Phone = null, string? Address = null);
+public sealed record EditStaffProfile(string? FullName, string? Phone, string? Address, string? Reason);
 public sealed record SetStaffStatus(bool? IsActive, string? Reason);
 public sealed record CreateStaffRole(string? Name, string? Description, IReadOnlyList<string>? Permissions, string? Reason);
 public sealed record UpdateStaffRole(string? Name, string? Description, IReadOnlyList<string>? Permissions, string? Reason);
@@ -47,7 +48,7 @@ public sealed partial class StaffAdministration(
         var email = request.Email?.Trim();
         var fullName = request.FullName?.Trim();
         if (string.IsNullOrEmpty(email) || email.Length > 254 || !MailAddress.TryCreate(email, out var parsed) ||
-            parsed.Address != email || string.IsNullOrEmpty(fullName) || fullName.Length > 120 ||
+            parsed.Address != email || string.IsNullOrEmpty(fullName) || fullName.Length > 120 || request.Phone?.Length > 30 || request.Address?.Length > 250 ||
             request.Password is not { Length: >= 12 and <= 128 } || string.IsNullOrWhiteSpace(request.Password) ||
             !ValidReason(request.Reason))
             return Result<Guid>.Failure("staff.invalid", "Kiểm tra tên, email, lý do và mật khẩu từ 12 đến 128 ký tự.");
@@ -60,6 +61,7 @@ public sealed partial class StaffAdministration(
             return Result<Guid>.Failure(assignments.Error!.Code, assignments.Error.Message);
 
         var user = new User(Guid.NewGuid(), email, fullName, passwords.Hash(request.Password), request.DefaultClinicId);
+        user.UpdateContact(fullName, request.Phone, request.Address);
         SetAssignments(user, request.DefaultClinicId, assignments.Value!);
         try
         {
@@ -84,6 +86,15 @@ public sealed partial class StaffAdministration(
         if (assignments.IsFailure) return assignments;
         return await UpdateStaffAsync(id, "staff.assignments", request.Reason!, ip,
             user => SetAssignments(user, request.DefaultClinicId, assignments.Value!), ct);
+    }
+
+    public Task<Result> EditProfileAsync(Guid id, EditStaffProfile request, string? ip, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Length > 120 ||
+            request.Phone?.Length > 30 || request.Address?.Length > 250)
+            return Task.FromResult(Result.Failure("staff.invalid", "Kiểm tra họ tên, điện thoại và địa chỉ."));
+        return UpdateStaffAsync(id, "staff.profile", request.Reason, ip,
+            user => user.UpdateContact(request.FullName, request.Phone, request.Address), ct);
     }
 
     public Task<Result> SetStatusAsync(Guid id, SetStaffStatus request, string? ip, CancellationToken ct)
@@ -247,11 +258,11 @@ public sealed partial class StaffAdministration(
 
     private static bool IsSystemAccount(User user) => user.Assignments.Any(item => item.ClinicId is null);
     private static StaffView ToView(User user) => new(user.Id, user.Email, user.FullName, user.IsActive,
-        user.LockoutEnd, user.DefaultClinicId, ToAssignments(user), IsSystemAccount(user));
+        user.LockoutEnd, user.DefaultClinicId, ToAssignments(user), IsSystemAccount(user), user.Phone, user.Address);
     private static StaffAssignment[] ToAssignments(User user) => user.Assignments.Select(item =>
         new StaffAssignment(item.RoleId, item.ClinicId)).OrderBy(item => item.ClinicId).ThenBy(item => item.RoleId).ToArray();
     private static string SnapshotUser(User user) =>
-        JsonSerializer.Serialize(new { user.IsActive, user.AccessFailedCount, user.LockoutEnd, user.DefaultClinicId, Assignments = ToAssignments(user) });
+        JsonSerializer.Serialize(new { user.FullName, user.Phone, user.Address, user.IsActive, user.AccessFailedCount, user.LockoutEnd, user.DefaultClinicId, Assignments = ToAssignments(user) });
     private static string SnapshotRole(Role role) => JsonSerializer.Serialize(new
     {
         role.Name,

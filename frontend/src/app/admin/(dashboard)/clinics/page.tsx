@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus, LogIn } from "lucide-react";
+import { Eye, EyeOff, LogIn, Plus } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
 import { clinicService } from "@/services/clinic-service";
@@ -320,7 +320,8 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
   const [phoneNumber, setPhoneNumber] = useState(clinic?.phoneNumber ?? "");
   const [email, setEmail] = useState(clinic?.email ?? "");
   const [description, setDescription] = useState(clinic?.description ?? "");
-  const [logo, setLogo] = useState(clinic?.logo ?? "");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [hours, setHours] = useState<Hours>(() => parseHours(clinic?.openingHours));
   const [isActive, setIsActive] = useState(clinic?.isActive ?? true);
   const [saving, setSaving] = useState(false);
@@ -350,7 +351,8 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
       email: email.trim() || undefined,
       description: description.trim() || undefined,
       openingHours: serializeHours(hours),
-      logo: logo.trim() || undefined
+      logo: clinic?.logo ?? undefined,
+      password: password || undefined
     };
     setSaving(true);
     setError("");
@@ -394,14 +396,28 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
-              <span>Email</span>
-              <input className={adminField} name="email" autoComplete="email" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={150} />
+              <span>Email đăng nhập</span>
+              <input className={adminField} name="email" required={!clinic || Boolean(password)} autoComplete="off" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={150} />
               {errors.email && <span role="alert" className="text-[length:var(--text-xs)] text-[var(--color-danger)]">{errors.email}</span>}
             </label>
-            <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
-              <span>Logo (URL)</span>
-              <input className={adminField} name="logo" autoComplete="off" value={logo} onChange={(event) => setLogo(event.target.value)} maxLength={500} />
-            </label>
+            <div className="space-y-1 text-[length:var(--text-sm)] font-medium">
+              <label htmlFor="clinic-password">Mật khẩu</label>
+              <div className="relative">
+                <input id="clinic-password" name="password" className={adminField + " pr-12"}
+                  type={showPassword ? "text" : "password"} autoComplete="new-password"
+                  value={password} onChange={event => setPassword(event.target.value)}
+                  required={!clinic} minLength={12} maxLength={128}
+                  aria-describedby="clinic-password-hint" />
+                <button type="button" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-600"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword}
+                  onClick={() => setShowPassword(value => !value)}>
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              <p id="clinic-password-hint" className="text-xs font-normal text-slate-600">
+                {clinic ? "Nhập từ 12 ký tự để đặt mật khẩu. Để trống để giữ nguyên." : "Mật khẩu đăng nhập từ 12 đến 128 ký tự."}
+              </p>
+            </div>
           </div>
           <label className="space-y-1 text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Mô tả</span>

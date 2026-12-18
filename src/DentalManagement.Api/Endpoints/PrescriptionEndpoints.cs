@@ -1,6 +1,7 @@
 using DentalManagement.Api.Extensions;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Inventory.Documents;
 using DentalManagement.Application.Prescriptions;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
@@ -15,6 +16,11 @@ public static class PrescriptionEndpoints
             .WithTags("Prescriptions")
             .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Prescriptions.Read);
         group.RequireClinic();
+
+        group.MapGet("/stock-issues", async (Guid patientId, ICurrentUser user,
+            StockDocumentsService stock, CancellationToken ct) =>
+            await stock.PatientMedicineIssuesAsync(user.ClinicId!.Value, patientId, ct) is { } issues
+                ? Results.Ok(issues) : Results.NotFound());
 
         group.MapGet("", async (Guid patientId, int? page, int? pageSize, ICurrentUser user,
             PrescriptionService service, CancellationToken ct) =>
@@ -48,6 +54,10 @@ public static class PrescriptionEndpoints
             PrescriptionService service, CancellationToken ct) =>
             ToResponse(await service.UpdateAsync(user, patientId, id, request, ct)));
 
+        group.MapDelete("/{id:guid}", async (Guid patientId, Guid id, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+            ToResponse(await service.DeleteDraftAsync(user, patientId, id, ct)));
+
         group.MapPost("/{id:guid}/issue", async (Guid patientId, Guid id, ICurrentUser user,
             PrescriptionService service, CancellationToken ct) =>
             ToResponse(await service.IssueAsync(user, patientId, id, ct)))
@@ -57,6 +67,10 @@ public static class PrescriptionEndpoints
             PrescriptionService service, CancellationToken ct) =>
             ToResponse(await service.CancelAsync(user, patientId, id, ct)))
             .RequireAuthorization(DefaultPermissions.Prescriptions.Create);
+
+        group.MapPost("/{id:guid}/post-stock", async (Guid patientId, Guid id, ICurrentUser user,
+            PrescriptionService service, CancellationToken ct) =>
+            ToResponse(await service.PostStockAsync(user, patientId, id, ct)));
 
         group.MapPost("/{id:guid}/dispense", async (Guid patientId, Guid id, ICurrentUser user,
             PrescriptionService service, CancellationToken ct) =>

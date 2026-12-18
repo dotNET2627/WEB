@@ -43,6 +43,7 @@ export interface PrescriptionLine {
 }
 
 export interface PrescriptionInput {
+  requestId?: string;
   header?: { requestedDoctorId: string | null; date: string; printDate: string } | null;
   appointmentId: string | null;
   treatmentProgressId?: string | null;
@@ -62,19 +63,35 @@ export interface Prescription extends PrescriptionInput {
   requestedDoctorName?: string | null;
   ownsPrescription: boolean;
   canEditDraft: boolean;
+  stockPosted?: boolean;
   status: "Draft" | "Issued" | "Cancelled" | "Dispensed";
   createdAt: string;
   issuedAt?: string;
   dispensedAt?: string;
 }
 
-export type PrescriptionAction = "issue" | "cancel" | "dispense";
+export type PrescriptionAction = "issue" | "cancel" | "dispense" | "post-stock";
 
 function patientPrescriptions(patientId: string) {
   return `/api/v1/patients/${patientId}/prescriptions`;
 }
 
 export const prescriptionService = {
+  remove: (patientId: string, id: string) =>
+    apiClient.delete<void>(`${patientPrescriptions(patientId)}/${id}`),
+  async pending(patientId: string, signal: AbortSignal) {
+    const orders = new Map<string, Prescription>();
+    for (let page = 1; ; page++) {
+      const result = await apiClient.get<{ items: Prescription[]; totalCount: number; pageSize: number }>(
+        `${patientPrescriptions(patientId)}?page=${page}&pageSize=100`, { signal });
+      for (const rx of result.items) {
+        if (!rx.stockPosted && (rx.status === "Draft" || rx.status === "Issued") &&
+            rx.lines.some(line => line.inventoryItemId)) orders.set(rx.id, rx);
+      }
+      if (!result.items.length || page * (result.pageSize || 100) >= result.totalCount) break;
+    }
+    return [...orders.values()];
+  },
   list: (patientId: string, page: number, signal: AbortSignal) =>
     apiClient.get<{ items: Prescription[]; totalCount: number; canPrescribe: boolean }>(
       `${patientPrescriptions(patientId)}?page=${page}&pageSize=10`, { signal }

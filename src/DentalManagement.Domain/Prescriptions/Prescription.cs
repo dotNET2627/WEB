@@ -37,6 +37,13 @@ public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid? d
     public DateTimeOffset? IssuedAt { get; private set; }
     public DateTimeOffset? DispensedAt { get; private set; }
     public Guid? DispensedBy { get; private set; }
+    public bool StockPosted { get; private set; }
+    public Guid? SharedIssueId { get; private set; }
+    public void SetStockPosted(bool posted, Guid? sharedIssueId = null)
+    {
+        StockPosted = posted;
+        SharedIssueId = posted ? sharedIssueId : null;
+    }
 
     public Result SaveDraft(string diagnosis, string? notes, IReadOnlyCollection<PrescriptionLine> lines,
         Guid? treatmentProgressId = null, PrescriptionHeader? header = null)
@@ -114,7 +121,8 @@ public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid? d
         Guid id, Guid clinicId, Guid patientId, Guid? doctorId, Guid? appointmentId, PrescriptionStatus status,
         string diagnosis, string? notes, IReadOnlyList<PrescriptionLine> lines, DateTimeOffset createdAt,
         DateTimeOffset updatedAt, DateTimeOffset? issuedAt, DateTimeOffset? dispensedAt, Guid? dispensedBy,
-        Guid? treatmentProgressId = null, Guid? createdBy = null, PrescriptionHeader? header = null)
+        Guid? treatmentProgressId = null, Guid? createdBy = null, PrescriptionHeader? header = null, bool stockPosted = false,
+        Guid? sharedIssueId = null)
     {
         var prescription = new Prescription(id, clinicId, patientId, doctorId, appointmentId, createdBy)
         {
@@ -126,7 +134,9 @@ public sealed class Prescription(Guid id, Guid clinicId, Guid patientId, Guid? d
             Lines = lines,
             IssuedAt = issuedAt,
             DispensedAt = dispensedAt,
-            DispensedBy = dispensedBy
+            DispensedBy = dispensedBy,
+            StockPosted = stockPosted,
+            SharedIssueId = sharedIssueId
         };
         prescription.SetAuditDates(createdAt, updatedAt);
         return prescription;

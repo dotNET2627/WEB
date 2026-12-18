@@ -14,7 +14,8 @@ public sealed record CreateClinicCommand(
     string? Email = null,
     string? Description = null,
     IReadOnlyDictionary<string, string>? OpeningHours = null,
-    string? Logo = null) : ICommand;
+    string? Logo = null,
+    string? Password = null) : ICommand;
 
 public interface ICommand;
 
@@ -42,18 +43,24 @@ public sealed class CreateClinicCommandValidator : AbstractValidator<CreateClini
     }
 }
 
-public sealed class CreateClinicCommandHandler : ICommandHandler<CreateClinicCommand, Result<ClinicDto>>
+public sealed class CreateClinicCommandHandler(IClinicRepository clinics, ITransactionRunner transactions,
+    ClinicLoginAccount login) : ICommandHandler<CreateClinicCommand, Result<ClinicDto>>
 {
-    private readonly IClinicRepository _clinicRepository;
-
-    public CreateClinicCommandHandler(IClinicRepository clinicRepository)
-    {
-        _clinicRepository = clinicRepository;
-    }
-
     public async Task<Result<ClinicDto>> Handle(CreateClinicCommand command, CancellationToken cancellationToken)
     {
-        if (await _clinicRepository.NameExistsAsync(command.Name, null, cancellationToken))
+        try
+        {
+            return await transactions.ExecuteAsync(ct => SaveAsync(command, ct), cancellationToken);
+        }
+        catch (DuplicateIdentityException)
+        {
+            return Result<ClinicDto>.Failure("clinic.duplicate_email", "Email đăng nhập đã tồn tại.");
+        }
+    }
+
+    private async Task<Result<ClinicDto>> SaveAsync(CreateClinicCommand command, CancellationToken cancellationToken)
+    {
+        if (await clinics.NameExistsAsync(command.Name, null, cancellationToken))
         {
             return Result<ClinicDto>.Failure("clinic.duplicate_name", "Tên phòng khám đã tồn tại trong hệ thống.");
         }
@@ -69,7 +76,9 @@ public sealed class CreateClinicCommandHandler : ICommandHandler<CreateClinicCom
             command.Logo,
             isActive: true);
 
-        await _clinicRepository.AddAsync(clinic, cancellationToken);
+        var account = await login.SyncAsync(clinic, command.Password, false, cancellationToken);
+        if (account.IsFailure) return Result<ClinicDto>.Failure(account.Error!.Code, account.Error.Message);
+        await clinics.AddAsync(clinic, cancellationToken);
 
         var dto = new ClinicDto(
             clinic.Id,

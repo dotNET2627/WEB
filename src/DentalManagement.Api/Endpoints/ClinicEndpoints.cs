@@ -67,7 +67,8 @@ public static class ClinicEndpoints
                 request.Email,
                 request.Description,
                 request.OpeningHours,
-                request.Logo);
+                request.Logo,
+                request.Password);
 
             var result = await handler.Handle(command, cancellationToken);
 
@@ -76,6 +77,8 @@ public static class ClinicEndpoints
                 var error = result.Error!;
                 return error.Code switch
                 {
+                    "clinic.account_forbidden" => Results.Forbid(),
+                    "clinic.duplicate_email" => Results.Conflict(new { detail = error.Message }),
                     "clinic.duplicate_name" => Results.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "Trùng tên phòng khám",
@@ -108,7 +111,8 @@ public static class ClinicEndpoints
                 request.Description,
                 request.OpeningHours,
                 request.Logo,
-                request.IsActive);
+                request.IsActive,
+                request.Password);
 
             var result = await handler.Handle(command, cancellationToken);
 
@@ -121,6 +125,8 @@ public static class ClinicEndpoints
                         statusCode: StatusCodes.Status404NotFound,
                         title: "Không tìm thấy phòng khám",
                         detail: error.Message),
+                    "clinic.account_forbidden" => Results.Forbid(),
+                    "clinic.duplicate_email" => Results.Conflict(new { detail = error.Message }),
                     "clinic.duplicate_name" => Results.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "Trùng tên phòng khám",
@@ -177,7 +183,8 @@ public sealed record CreateClinicRequest(
     string? Email = null,
     string? Description = null,
     IReadOnlyDictionary<string, string>? OpeningHours = null,
-    string? Logo = null);
+    string? Logo = null,
+    string? Password = null);
 
 public sealed record UpdateClinicRequest(
     string Name,
@@ -187,4 +194,5 @@ public sealed record UpdateClinicRequest(
     string? Description = null,
     IReadOnlyDictionary<string, string>? OpeningHours = null,
     string? Logo = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    string? Password = null);
