@@ -52,7 +52,8 @@ public sealed class PayrollAdministration(
     {
         var result = await users.ListAsync(page, search, null, null, null, ct);
         var ids = result.Items.Select(user => user.Id).ToArray();
-        var salaryByUser = (await salaries.GetByUserIdsAsync(ids, ct)).ToDictionary(item => item.UserId);
+        var asOf = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var salaryByUser = (await salaries.GetCurrentByUserIdsAsync(ids, asOf, ct)).ToDictionary(item => item.UserId);
         var bonusByUser = (await bonuses.ListByUserIdsAsync(ids, ct))
             .GroupBy(item => item.UserId)
             .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
@@ -79,11 +80,20 @@ public sealed class PayrollAdministration(
             var user = await users.GetByIdAsync(userId, token);
             if (user is null) return Result.Failure("payroll.not_found", "Không tìm thấy nhân sự.");
 
-            var before = (await salaries.GetByUserIdsAsync([userId], token)).FirstOrDefault();
             var now = clock.UtcNow;
-            await salaries.UpsertAsync(new StaffSalary(userId, baseSalary, now, actor.UserId), token);
+            // ponytail: compile-only shim; Task 2 replaces with full effective-dated history logic.
+            var effectiveFrom = DateOnly.FromDateTime(now.UtcDateTime);
+            var before = await salaries.GetCurrentAsync(userId, effectiveFrom, token);
+            var saved = before is not null && before.EffectiveFrom == effectiveFrom
+                ? before with { BaseSalary = baseSalary, Note = request.Reason!.Trim(), UpdatedAt = now, UpdatedBy = actor.UserId }
+                : new StaffSalaryRecord(Guid.NewGuid(), userId, baseSalary, effectiveFrom, null,
+                    request.Reason!.Trim(), now, actor.UserId, now, actor.UserId);
+            if (before is not null && before.EffectiveFrom == effectiveFrom)
+                await salaries.UpdateAsync(saved, token);
+            else
+                await salaries.AddAsync(saved, token);
             await LogAsync("payroll.salary_update", "staff", userId, request.Reason!, ip,
-                before is null ? null : Snapshot(before), Snapshot(new StaffSalary(userId, baseSalary, now, actor.UserId)), token);
+                before is null ? null : Snapshot(before), Snapshot(saved), token);
             return Result.Success();
         }, ct);
     }
@@ -100,7 +110,7 @@ public sealed class PayrollAdministration(
             {
                 usersById.TryGetValue(bonus.UserId, out var user);
                 return new PayrollBonusRow(bonus.Id, bonus.UserId, user?.FullName ?? "", user?.Email ?? "",
-                    bonus.Amount, bonus.Reason, bonus.AwardedAt, bonus.CreatedAt);
+                    bonus.Amount, bonus.Reason, ToDateTimeOffset(bonus.AwardedAt), bonus.CreatedAt);
             })
             .Where(row => string.IsNullOrEmpty(term) ||
                 row.FullName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
@@ -123,8 +133,10 @@ public sealed class PayrollAdministration(
         if (user is null) return Result<Guid>.Failure("payroll.not_found", "Không tìm thấy nhân sự.");
 
         var now = clock.UtcNow;
-        var bonus = new StaffBonus(Guid.NewGuid(), request.UserId, amount, request.Reason!.Trim(),
-            request.AwardedAt!.Value, now, now, actor.UserId);
+        var awardedDate = DateOnly.FromDateTime(request.AwardedAt!.Value.UtcDateTime);
+        var bonus = new StaffBonus(Guid.NewGuid(), request.UserId, ToPeriod(awardedDate), amount,
+            BonusCategoryToken.Other, request.Reason!.Trim(), awardedDate, BonusStatusToken.Pending,
+            now, actor.UserId, now, null, null, null, null, null, null, null);
         await transactions.ExecuteAsync(async token =>
         {
             await bonuses.AddAsync(bonus, token);
@@ -145,11 +157,13 @@ public sealed class PayrollAdministration(
             if (existing is null) return Result.Failure("payroll.not_found", "Không tìm thấy khoản thưởng.");
 
             var before = Snapshot(existing);
+            var awardedDate = DateOnly.FromDateTime(request.AwardedAt!.Value.UtcDateTime);
             var updated = existing with
             {
                 Amount = amount,
                 Reason = request.Reason!.Trim(),
-                AwardedAt = request.AwardedAt!.Value,
+                AwardedAt = awardedDate,
+                Period = ToPeriod(awardedDate),
                 UpdatedAt = clock.UtcNow
             };
             await bonuses.UpdateAsync(updated, token);
@@ -168,8 +182,19 @@ public sealed class PayrollAdministration(
             var existing = await bonuses.GetByIdAsync(id, token);
             if (existing is null) return Result.Failure("payroll.not_found", "Không tìm thấy khoản thưởng.");
 
-            await bonuses.DeleteAsync(id, token);
-            await LogAsync("payroll.bonus_delete", "bonus", id, request.Reason!, ip, Snapshot(existing), null, token);
+            // ponytail: compile-only shim; Task 2 replaces delete with full void workflow.
+            var now = clock.UtcNow;
+            var updated = existing with
+            {
+                Status = BonusStatusToken.Void,
+                VoidReason = request.Reason!.Trim(),
+                VoidedAt = now,
+                VoidedBy = actor.UserId,
+                UpdatedAt = now
+            };
+            await bonuses.UpdateAsync(updated, token);
+            await LogAsync("payroll.bonus_delete", "bonus", id, request.Reason!, ip,
+                Snapshot(existing), Snapshot(updated), token);
             return Result.Success();
         }, ct);
     }
@@ -186,14 +211,21 @@ public sealed class PayrollAdministration(
         .Select(item => new StaffAssignment(item.RoleId, item.ClinicId))
         .OrderBy(item => item.ClinicId).ThenBy(item => item.RoleId).ToArray();
     private static bool IsSystemAccount(User user) => user.Assignments.Any(item => item.ClinicId is null);
-    private static string Snapshot(StaffSalary salary) => JsonSerializer.Serialize(new { salary.UserId, salary.BaseSalary });
+    private static DateTimeOffset ToDateTimeOffset(DateOnly date) =>
+        new(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+    private static string ToPeriod(DateOnly date) => $"{date.Year:D4}-{date.Month:D2}";
+    private static string Snapshot(StaffSalaryRecord salary) =>
+        JsonSerializer.Serialize(new { salary.UserId, salary.BaseSalary, salary.EffectiveFrom });
     private static string Snapshot(StaffBonus bonus) => JsonSerializer.Serialize(new
     {
         bonus.Id,
         bonus.UserId,
+        bonus.Period,
         bonus.Amount,
+        bonus.Category,
         bonus.Reason,
         bonus.AwardedAt,
+        bonus.Status,
         bonus.CreatedAt,
         bonus.CreatedBy
     });

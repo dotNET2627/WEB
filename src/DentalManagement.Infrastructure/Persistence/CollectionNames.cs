@@ -35,7 +35,9 @@ public static class CollectionNames
     public const string RefreshTokens = "refresh_tokens";
     public const string ServiceCategories = "serviceCategories";
     public const string Expenses = "expenses";
-    public const string StaffSalaries = "staffSalaries";
+    public const string StaffSalaryHistory = "staffSalaryHistory";
     public const string StaffBonuses = "staffBonuses";
+    public const string PayrollPeriods = "payrollPeriods";
+    public const string PayrollItems = "payrollItems";
 }
 

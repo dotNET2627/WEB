@@ -275,10 +275,35 @@ public sealed class MongoIndexInitializer
             cancellationToken: cancellationToken);
 
         // Payroll
-        await _context.StaffSalaries.Indexes.CreateOneAsync(
-            new CreateIndexModel<StaffSalaryDocument>(
-                Builders<StaffSalaryDocument>.IndexKeys.Ascending(document => document.UserId),
-                new CreateIndexOptions { Unique = true, Name = "ix_staff_salaries_userId" }),
+        await _context.StaffSalaryHistory.Indexes.CreateOneAsync(
+            new CreateIndexModel<StaffSalaryHistoryDocument>(
+                Builders<StaffSalaryHistoryDocument>.IndexKeys
+                    .Ascending(document => document.UserId)
+                    .Ascending(document => document.EffectiveFrom),
+                new CreateIndexOptions { Unique = true, Name = "ix_staff_salary_history_user_effective" }),
+            cancellationToken: cancellationToken);
+
+        await _context.StaffBonuses.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<StaffBonusDocument>(
+                    Builders<StaffBonusDocument>.IndexKeys
+                        .Ascending(document => document.Period)
+                        .Ascending(document => document.UserId),
+                    new CreateIndexOptions { Name = "ix_staff_bonuses_period_user" }),
+                new CreateIndexModel<StaffBonusDocument>(
+                    Builders<StaffBonusDocument>.IndexKeys
+                        .Ascending(document => document.UserId)
+                        .Descending(document => document.AwardedAt),
+                    new CreateIndexOptions { Name = "ix_staff_bonuses_user_awarded" })
+            ],
+            cancellationToken: cancellationToken);
+
+        await _context.PayrollItems.Indexes.CreateOneAsync(
+            new CreateIndexModel<PayrollItemDocument>(
+                Builders<PayrollItemDocument>.IndexKeys
+                    .Ascending(document => document.Period)
+                    .Ascending(document => document.UserId),
+                new CreateIndexOptions { Unique = true, Name = "ix_payroll_items_period_user" }),
             cancellationToken: cancellationToken);
 
         // Treatment Steps (Doctor Revenue & Clinic Dashboard reporting)
