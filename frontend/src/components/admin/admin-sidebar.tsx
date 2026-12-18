@@ -1,8 +1,10 @@
 ﻿"use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Building2, ClipboardList, LayoutDashboard, Settings, ShieldCheck, Users } from "lucide-react";
+import { Building2, ClipboardList, LayoutDashboard, Loader2, LogOut, Settings, ShieldCheck, User, Users } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import { SITE } from "@/config/site";
 
 const sections = [
@@ -16,9 +18,9 @@ const sections = [
   {
     label: "Quản trị",
     items: [
-      { href: "/admin/users", label: "Nhân sự", icon: Users },
       { href: "/admin/roles", label: "Vai trò & phân quyền", icon: ShieldCheck },
-      { href: "/admin/clinics", label: "Chi nhánh", icon: Building2 }
+      { href: "/admin/clinics", label: "Chi nhánh", icon: Building2 },
+      { href: "/admin/users", label: "Quản lý nhân sự", icon: Users }
     ]
   },
   {
@@ -27,8 +29,15 @@ const sections = [
   }
 ];
 
-export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
+export function AdminSidebar({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout?: () => void }) {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  const handleLogout = async () => {
+    setBusy(true);
+    try { await logout("/admin/login"); } finally { setBusy(false); }
+  };
 
   return (
     <aside className="flex h-full flex-col bg-white lg:w-[var(--sidebar-w)] lg:overflow-y-auto lg:border-r lg:border-slate-200">
@@ -71,14 +80,31 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-slate-200 p-4">
-        <Link
-          href="/dashboard"
-          onClick={onNavigate}
-          className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+      <div className="shrink-0 space-y-2 border-t border-slate-200 px-3 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-600">
+            <User size={17} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {user?.fullName || "Quản trị viên"}
+            </p>
+            <p className="truncate text-xs text-slate-500">
+              {user?.email || "admin@clinic.vn"}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout ?? handleLogout}
+          disabled={busy}
+          className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Đăng xuất"
+          title="Đăng xuất khỏi hệ thống"
         >
-          <ArrowLeft size={16} aria-hidden="true" /> Cổng nhân viên
-        </Link>
+          {busy ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <LogOut size={15} className="text-slate-400" aria-hidden="true" />}
+          <span>{busy ? "Đang thoát..." : "Đăng xuất"}</span>
+        </button>
       </div>
     </aside>
   );
