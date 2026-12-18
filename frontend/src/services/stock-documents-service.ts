@@ -25,6 +25,7 @@ export interface TransferDestination {
 }
 
 export interface StockPostingLine {
+  isMedicine?: boolean | null;
   itemId: string;
   itemCode: string;
   itemName: string;
@@ -41,6 +42,11 @@ export interface StockPostingLine {
 export interface StockPosting {
   id: string;
   number: string;
+  postingDate?: string | null;
+  paid?: boolean | null;
+  imageDataUrl?: string | null;
+  patientId?: string | null;
+  patientName?: string | null;
   clinicId: string;
   clinicName: string;
   destinationClinicId?: string | null;
@@ -48,7 +54,7 @@ export interface StockPosting {
   supplierName?: string | null;
   externalReference?: string | null;
   kind: StockDocumentKind;
-  issuePurpose?: StockIssuePurpose | null;
+  issuePurpose?: StockIssuePurpose | "Prescription" | null;
   status: StockDocumentStatus;
   note?: string | null;
   createdAt: string;
@@ -65,6 +71,9 @@ interface BaseRequest {
 }
 
 export interface ReceiptRequest extends BaseRequest {
+  postingDate?: string;
+  paid?: boolean;
+  imageDataUrl?: string;
   supplierId?: string;
   externalReference: string;
   lines: Array<{ itemId: string; batchNumber: string; expirationDate: string; quantity: number; unitCost: number }>;
@@ -79,14 +88,60 @@ export interface TransferRequest extends BaseRequest {
   lines: Array<{ itemId: string; quantity: number }>;
 }
 
+export interface MaterialLot {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  unit: string;
+  batchId: string;
+  batchNumber: string;
+  available: number;
+  unitCost: number;
+  expirationDate: string;
+  receivedDate: string;
+}
+
 export interface IssueRequest extends BaseRequest {
+  imageDataUrl?: string;
+  postingDate?: string;
+  externalReference?: string;
+  patientId?: string;
   purpose: StockIssuePurpose;
-  lines: Array<{ itemId: string; quantity: number; batchId?: string }>;
+  lines: Array<{ itemId: string; quantity: number; batchId?: string; prescriptionId?: string }>;
 }
 
 const root = "/api/v1/inventory";
 
+export interface StockBalance {
+  itemId: string;
+  imported: number;
+  exported: number;
+  disposed: number;
+  remaining: number;
+}
+
 export const stockDocumentsService = {
+  balances: (from: string, to: string, signal: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    return apiClient.get<StockBalance[]>(`${root}/documents/balances?${params}`, { signal });
+  },
+  quantities: (signal: AbortSignal) =>
+    apiClient.get<Record<string, number>>(`${root}/documents/batch-quantities`, { signal }),
+  get: (id: string, signal: AbortSignal) => apiClient.get<StockPosting>(`${root}/documents/${id}`, { signal }),
+  materialLots: (signal: AbortSignal, medicines = false) =>
+    apiClient.get<MaterialLot[]>(`${root}/documents/material-lots${medicines ? "?medicines=true" : ""}`, { signal }),
+  async all(kind: "Receipt" | "Issue", signal: AbortSignal, patientId?: string) {
+    const docs = new Map<string, StockPosting>();
+    for (let page = 1; ; page++) {
+      const result = await apiClient.get<PagedResponse<StockPosting>>(
+        `${root}/documents?kind=${kind}&page=${page}&pageSize=100${patientId ? `&patientId=${encodeURIComponent(patientId)}` : ""}`, { signal });
+      for (const doc of result.items) docs.set(doc.id, doc);
+      if (!result.items.length || page * result.pageSize >= result.totalCount) break;
+    }
+    return Array.from(docs.values());
+  },
   list: (kind: StockDocumentKind | "", page: number, signal: AbortSignal) =>
     apiClient.get<PagedResponse<StockPosting>>(`${root}/documents?${new URLSearchParams({ kind, page: String(page) })}`, { signal }),
   suppliers: (search: string, page: number, activeOnly: boolean, signal: AbortSignal) =>

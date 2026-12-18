@@ -14,7 +14,7 @@ public sealed record UpdateInventoryItemCommand(
     string Unit,
     int MinimumStock,
     string? Description,
-    bool IsActive);
+    bool IsActive, string? Company = null);
 
 public sealed class UpdateInventoryItemValidator : AbstractValidator<UpdateInventoryItemCommand>
 {
@@ -25,6 +25,7 @@ public sealed class UpdateInventoryItemValidator : AbstractValidator<UpdateInven
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Unit).NotEmpty().MaximumLength(50);
         RuleFor(x => x.MinimumStock).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.Company).MaximumLength(200);
     }
 }
 
@@ -61,6 +62,7 @@ public sealed class UpdateInventoryItemHandler : ICommandHandler<UpdateInventory
             return updateResult;
         }
 
+        if (command.Company is not null) item.SetCompany(command.Company);
         await _itemRepository.ReplaceAsync(item, cancellationToken);
         return Result.Success();
     }

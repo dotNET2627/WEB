@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
@@ -26,8 +26,9 @@ export function PatientPrescriptionsTab({ patient }: { patient: PatientDetail })
   const [error, setError] = useState("");
   const [form, setForm] = useState<"new" | Prescription | null>(null);
   const [selected, setSelected] = useState<Prescription | null>(null);
-  const [action, setAction] = useState<PrescriptionAction>();
+  const [action, setAction] = useState<PrescriptionAction | "delete">();
   const [busy, setBusy] = useState(false);
+  const canPost = hasPermission("inventory.export") || hasPermission("prescriptions.dispense");
 
   function reload(nextPage = page) {
     setLoading(true);
@@ -58,9 +59,15 @@ export function PatientPrescriptionsTab({ patient }: { patient: PatientDetail })
     if (!selected || !action || busy) return;
     setBusy(true);
     try {
-      await prescriptionService.action(patient.id, selected.id, action);
-      showToast("Đã cập nhật đơn thuốc.", "success");
-      reload();
+      if (action === "delete") {
+        await prescriptionService.remove(patient.id, selected.id);
+        showToast(selected.stockPosted ? "Đã xóa đơn và hoàn thuốc về kho." : "Đã xóa đơn thuốc.", "success");
+        reload(data?.items.length === 1 && page > 1 ? page - 1 : page);
+      } else {
+        await prescriptionService.action(patient.id, selected.id, action);
+        showToast("Đã cập nhật đơn thuốc.", "success");
+        reload();
+      }
     } catch (cause) {
       showToast(cause instanceof Error ? cause.message : "Không cập nhật được đơn thuốc.", "error");
     } finally {
@@ -85,10 +92,24 @@ export function PatientPrescriptionsTab({ patient }: { patient: PatientDetail })
       <button type="button" className="cursor-pointer py-3 text-left font-medium text-teal-800 hover:underline"
         onClick={event => { event.stopPropagation(); setSelected(row); }}>
         {row.diagnosis}
-        {row.status === "Cancelled" && <span className="ml-2 text-xs text-red-700">Đã hủy</span>}
+        <span className="block text-xs font-normal text-slate-600">
+          {row.lines.map(l => `${l.name} × ${l.quantity} ${l.unit}`).join(", ")}
+        </span>
       </button> },
     { key: "createdAt", header: "Ngày lập đơn", width: "18%", align: "center", render: row =>
       <time dateTime={row.header?.date ?? row.createdAt}>{row.header?.date.split("-").reverse().join("/") ?? date.format(new Date(row.createdAt))}</time> },
+    { key: "actions", header: "Thao tác", width: "130px", align: "right", render: row => {
+      if (row.status !== "Draft") return <span className="text-sm text-slate-500">
+        {row.status === "Cancelled" ? "Đã hủy" : row.status === "Dispensed" ? "Đã cấp thuốc" : "Đã phát hành"}
+      </span>;
+      if (!row.canEditDraft || (row.stockPosted && !canPost)) return "—";
+      return <div className="flex justify-end gap-2" onClick={e => e.stopPropagation()}>
+        <button type="button" aria-label="Sửa đơn thuốc" title="Sửa" className="ui-button-primary size-9 !p-0"
+          disabled={busy} onClick={() => setForm(row)}><Pencil size={16}/></button>
+        <button type="button" aria-label="Xóa đơn thuốc" title="Xóa" className="ui-button size-9 !border-red-200 !p-0 !text-red-600 hover:bg-red-50"
+          disabled={busy} onClick={() => { setSelected(row); setAction("delete"); }}><Trash2 size={16}/></button>
+      </div>;
+    } },
   ];
 
   return (
@@ -100,17 +121,17 @@ export function PatientPrescriptionsTab({ patient }: { patient: PatientDetail })
         </button>
       </div>
       <DataTable columns={columns} data={data?.items ?? []} keyExtractor={row => row.id}
-        isLoading={loading} error={error} onRetry={() => reload()} minWidth="720px"
+        isLoading={loading} error={error} onRetry={() => reload()} minWidth="920px"
         page={page} pageSize={10} totalCount={data?.totalCount ?? 0} onPageChange={reload}
         emptyTitle="Chưa có đơn thuốc" emptyDescription="Đơn thuốc của bệnh nhân tại chi nhánh này sẽ hiển thị ở đây."
         onRowClick={setSelected} />
       {form && (
           <PrescriptionForm patientId={patient.id} patientName={patient.fullName} appointmentId={null} progress={progress}
             draft={form === "new" ? undefined : form} onClose={() => setForm(null)}
-            onSaved={() => {
+            onSaved={(_, updatedStock) => {
               setForm(null);
               reload(form === "new" ? 1 : page);
-              showToast("Đã lưu đơn nháp.", "success");
+              showToast(updatedStock ? "Đã lưu đơn và cập nhật kho." : "Đã lưu đơn.", "success");
             }} />
       )}
       {selected && !action && (
@@ -120,7 +141,11 @@ export function PatientPrescriptionsTab({ patient }: { patient: PatientDetail })
             onEdit={() => { setForm(selected); setSelected(null); }} onAction={setAction} hasPermission={hasPermission} />
         </Drawer>
       )}
-      {action && <ConfirmDialog isOpen title={actions[action].label} description={actions[action].description}
+      {action === "delete" ? <ConfirmDialog isOpen title="Xóa đơn thuốc?"
+        description={`${patient.fullName} · ${selected?.lines.map(l => l.name + " × " + l.quantity + " " + l.unit).join(", ")}. ${selected?.stockPosted ? "Thuốc đã xuất sẽ được hoàn về đúng lô. " : ""}Thao tác này không thể hoàn tác.`}
+        confirmLabel="Xóa đơn thuốc" isDestructive isLoading={busy}
+        onClose={() => { if (!busy) { setAction(undefined); setSelected(null); } }} onConfirm={confirm}/>
+        : action && <ConfirmDialog isOpen title={actions[action].label} description={actions[action].description}
         confirmLabel={actions[action].label} isDestructive={action === "cancel"} isLoading={busy}
         onClose={() => setAction(undefined)} onConfirm={confirm} />}
     </section>

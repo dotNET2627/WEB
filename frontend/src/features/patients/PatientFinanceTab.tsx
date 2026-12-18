@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Pencil, Plus, ReceiptText, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, CreditCard, Pencil, Plus, ReceiptText, RefreshCw, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
 import { formatDate, formatVND } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS } from "@/types/invoice";
 import type { PatientDetail } from "@/types/patient";
-import { financeService, type FinanceGroup, type FinanceView, type Receipt } from "@/services/patient-finance";
+import { balance, financeService, type FinanceGroup, type FinanceLine, type FinanceView, type Receipt } from "@/services/patient-finance";
 import { PatientReceiptForm } from "./PatientReceiptForm";
 import { ReceiptActionDialog } from "./ReceiptActionDialog";
 
@@ -17,7 +17,7 @@ function Totals({ lines, selected, compact = false, receiptTotal }: {
 }) {
   const total = lines.reduce((sum, l) => sum + l.total, 0);
   const paid = receiptTotal ?? lines.reduce((sum, l) => sum + l.paid, 0);
-  const selectedPaid = lines.reduce((sum, l) => selected.has(l.key) ? sum + l.paid : sum, 0);
+  const selectedPaid = lines.reduce((sum, l) => selected.has(l.key) || l.paidConfirmed ? sum + l.paid : sum, 0);
   const stats = [
     { title: compact ? "Tổng tiền" : "Tổng công nợ", value: total, color: "text-rose-700" },
     { title: "Đã thanh toán", value: paid, color: "text-emerald-700" },
@@ -36,7 +36,7 @@ function Totals({ lines, selected, compact = false, receiptTotal }: {
 }
 
 function ProcedureTable({ group, selected, toggle }: {
-  group: FinanceGroup; selected: ReadonlySet<string>; toggle: (key: string) => void;
+  group: FinanceGroup; selected: ReadonlySet<string>; toggle: (line: FinanceLine) => void;
 }) {
   const [open, setOpen] = useState(true);
   return (
@@ -62,7 +62,7 @@ function ProcedureTable({ group, selected, toggle }: {
             <tbody className="divide-y divide-slate-100">
               {group.lines.map(line => {
                 const gross = line.quantity * line.unitPrice;
-                const checked = selected.has(line.key);
+                const checked = selected.has(line.key) && !line.paidConfirmed;
                 return (
                   <tr key={line.key} className={checked ? "bg-teal-50" : "hover:bg-slate-50"}>
                     <td className="min-w-44 max-w-64 whitespace-normal text-left">
@@ -73,8 +73,10 @@ function ProcedureTable({ group, selected, toggle }: {
                     <td>{gross ? +((gross - line.total) * 100 / gross).toFixed(2) : 0}%</td>
                     <td>{formatVND(gross - line.total)}</td><td>{formatVND(line.total)}</td>
                     <td className="text-center">
-                      <input type="checkbox" className="size-4 cursor-pointer accent-teal-700" aria-label={"Chọn " + line.description}
-                        checked={checked} onChange={() => toggle(line.key)} />
+                      {line.paidConfirmed
+                        ? <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">Đã thanh toán</span>
+                        : <input type="checkbox" className="size-4 cursor-pointer accent-teal-700" aria-label={"Chọn " + line.description}
+                          checked={checked} onChange={() => toggle(line)} />}
                     </td>
                     <td className="max-w-48 whitespace-normal text-left text-slate-500">{line.note || "—"}</td>
                   </tr>
@@ -95,8 +97,14 @@ function readSelection(storageKey: string | null, view: FinanceView) {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
     if (Array.isArray(saved)) {
-      const valid = new Set(view.groups.flatMap(group => group.lines.map(line => line.key)));
-      for (const key of saved) if (typeof key === "string" && valid.has(key)) selected.add(key);
+      const valid = new Map(view.groups.flatMap(group => group.lines.map(line => [line.key, line])));
+      for (const key of saved) {
+        if (typeof key !== "string") continue;
+        const line = valid.get(key);
+        if (line && !line.paidConfirmed) selected.add(key);
+      }
+      if (selected.size) localStorage.setItem(storageKey, JSON.stringify([...selected]));
+      else localStorage.removeItem(storageKey);
     }
   } catch {
     // Storage may be disabled or contain a malformed preference.
@@ -117,7 +125,10 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const scrollAfterPayment = useRef(false);
   const [creating, setCreating] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [action, setAction] = useState<{ receipt: Receipt; mode: "edit" | "delete" } | null>(null);
   const [filter, setFilter] = useState("");
 
@@ -127,7 +138,8 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
     setRevision(v => v + 1);
   }
 
-  function toggleSelection(key: string) {
+  function toggleSelection(line: FinanceLine) {
+    const key = line.key;
     const next = new Set(selected);
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -152,6 +164,13 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
     return () => { current = false; };
   }, [patient.id, revision, selectionKey]);
 
+  useEffect(() => {
+    if (data && scrollAfterPayment.current) {
+      scrollAfterPayment.current = false;
+      summaryRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [data]);
+
   async function download(r: Receipt) {
     try {
       const url = URL.createObjectURL(await financeService.image(patient.id, r.id));
@@ -163,18 +182,40 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
     } catch { showToast("Không tải được chứng từ.", "error"); }
   }
 
+  async function applySelected() {
+    if (paying || !actionable.length || shortfall > 0) return;
+    setPaying(true);
+    try {
+      await financeService.apply(patient.id, actionable.map(line => line.key));
+      scrollAfterPayment.current = true;
+      showToast(`Đã xác nhận thanh toán ${actionable.length} thủ thuật.`, "success");
+      reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Chưa thanh toán được các thủ thuật đã chọn.", "error");
+      reload();
+    } finally {
+      setPaying(false);
+    }
+  }
+
   if (error) return <p role="alert" className="text-red-700">{error} <button className="ui-button" onClick={reload}>Thử lại</button></p>;
   if (!data) return <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải kế hoạch tài chính…</p>;
   const lines = data.groups.flatMap(g => g.lines.map(line => ({ ...line, group: g.title, needsInvoice: !g.invoiceId })));
   const chosen = lines.filter(line => selected.has(line.key));
+  const actionable = chosen.filter(line => !line.paidConfirmed);
+  const allPaid = lines.length > 0 && lines.every(line => line.paidConfirmed);
+  const payableTotal = actionable.reduce((sum, line) => sum + Math.max(0, balance(line)), 0);
+  const availableCredit = data.receipts.reduce((sum, receipt) =>
+    sum + (!receipt.lockedReason ? receipt.unallocatedAmount ?? 0 : 0), 0);
+  const shortfall = Math.max(0, payableTotal - availableCredit);
   const planned = lines.filter(line => line.needsInvoice);
   const receipts = data.receipts.filter(r => !filter || r.method === filter);
   return (
     <section aria-label="Kế hoạch tài chính" className="min-w-0 space-y-4 text-sm text-slate-900">
-      <div className="space-y-2" aria-live="polite">
+      <div ref={summaryRef} className="scroll-mt-4 space-y-2" aria-live="polite">
         <Totals lines={lines.filter(line => !line.needsInvoice)} selected={selected}
           receiptTotal={data.receipts.reduce((sum, receipt) => sum + receipt.amount, 0)} />
-        <p className="text-xs text-slate-600">Số tiền còn lại chỉ trừ khoản đã thu của các thủ thuật được tích chọn.</p>
+        <p className="text-xs text-slate-600">Chọn dịch vụ rồi bấm Thanh toán để xác nhận khoản đã thu.</p>
       </div>
       {planned.length > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
         Dự kiến <strong>{formatVND(planned.reduce((sum, line) => sum + line.total, 0))}</strong> cho {planned.length} thủ thuật chưa liên kết hóa đơn.
@@ -182,6 +223,24 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
       </p>}
       {data.groups.map(g => <ProcedureTable key={g.lines[0]?.key ?? g.title} group={g} selected={selected}
         toggle={toggleSelection} />)}
+      {canPay && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="text-sm text-slate-600">
+          {actionable.length > 0
+            ? <>Đã chọn <strong className="text-slate-900">{actionable.length}</strong> thủ thuật chờ xác nhận thanh toán. Cần phân bổ thêm <strong className="text-teal-800">{formatVND(payableTotal)}</strong>.</>
+            : allPaid
+              ? <strong className="text-emerald-800">Tất cả dịch vụ đã được thanh toán.</strong>
+              : "Chọn các thủ thuật có số dư cần thanh toán."}
+          <span className="ml-2">Tiền chưa phân bổ: <strong>{formatVND(availableCredit)}</strong></span>
+          {shortfall > 0 && <p id="payment-limit-warning" role="alert" className="mt-1 font-medium text-rose-700">
+            Tổng tiền dịch vụ đã chọn vượt số tiền đã thanh toán còn có thể sử dụng {formatVND(shortfall)}. Vui lòng bỏ bớt dịch vụ.
+          </p>}
+        </div>
+        <button type="button" onClick={applySelected} disabled={paying || !actionable.length || shortfall > 0}
+          aria-describedby={shortfall > 0 ? "payment-limit-warning" : undefined}
+          className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-teal-800 px-4 font-semibold text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50">
+          <CreditCard className="size-4" />{paying ? "Đang thanh toán…" : allPaid ? "Đã thanh toán" : "Thanh toán"}
+        </button>
+      </div>}
       {!lines.length && <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-8 text-center">
         Chưa có thủ thuật hoặc hóa đơn. {canPay && "Bạn vẫn có thể tạo phiếu thu chưa phân bổ. "}
         <Link className="font-medium text-teal-800 underline" href="?tab=treatment-plans">Mở kế hoạch điều trị</Link> để thêm thủ thuật.

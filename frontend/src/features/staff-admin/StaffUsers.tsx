@@ -1,21 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { Ban, Filter, KeyRound, Link2, List, LockKeyhole, Pencil, Plus, Power } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
 import { staffAdminService, type StaffAccount, type StaffClinic, type StaffRole } from "@/services/staff-admin-service";
 import type { PagedResponse } from "@/types/api";
-import { AdminActionDialog, AdminAlert, AdminPageHeader, AdminPanel } from "@/components/admin/admin-ui";
+import { AdminActionDialog, AdminAlert } from "@/components/admin/admin-ui";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusTag } from "@/components/ui/status-tag";
 import { useToast } from "@/components/ui/toast";
-import { adminButton, adminField, adminPrimary } from "./controls";
+import { AdminConfirmationFields, readAdminConfirmation, adminButton, adminField, adminPrimary } from "./controls";
 import { StaffAssignmentForm } from "./StaffAssignmentForm";
 
 type Edit =
-  | { action: "assign" | "status" | "unlock"; user: StaffAccount }
+  | { action: "assign" | "profile" | "status" | "unlock"; user: StaffAccount }
   | { action: "create" };
 
 export function StaffUsers() {
@@ -29,6 +29,7 @@ export function StaffUsers() {
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [edit, setEdit] = useState<Edit>();
+  const [loginLink, setLoginLink] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
 
@@ -88,24 +89,36 @@ export function StaffUsers() {
     reload(new URLSearchParams({ pageSize: String(preferences.pageSize) }));
   }
 
+  async function copyLoginLink() {
+    const url = new URL("/login", window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("Đã sao chép liên kết đăng nhập nhân viên.", "success");
+    } catch {
+      setLoginLink(url);
+    }
+  }
+
   const columns: Column<StaffAccount>[] = useMemo(
     () => [
       {
         key: "staff",
-        header: "Nhân sự",
+        header: "Nhân viên",
         render: (user) => (
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold text-[var(--color-text)]">{user.fullName}</p>
-              {user.isSystemAccount && <StatusTag variant="neutral">Hệ thống</StatusTag>}
-            </div>
-            <p className="break-all text-[var(--text-sm)] text-[var(--color-text-muted)]">{user.email}</p>
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 font-semibold text-teal-800">
+              {user.fullName.split(/\s+/).filter(Boolean).slice(-2).map(word => word[0]).join("").toUpperCase()}
+            </span>
+            <div><p className="font-semibold">{user.fullName}</p>
+              <p className="text-sm text-slate-600">{user.phone || "—"}</p></div>
           </div>
         )
       },
+      { key: "email", header: "Tên tài khoản", render: user => <span className="break-all">{user.email}</span> },
+      { key: "address", header: "Địa chỉ", render: user => user.address || "—" },
       {
         key: "assignments",
-        header: "Phân công",
+        header: "Chức vụ",
         render: (user) => <Assignments user={user} lookups={lookups} />
       },
       {
@@ -130,19 +143,7 @@ export function StaffUsers() {
         render: (user) => {
           if (user.isSystemAccount || !lookups) return <span className="text-[var(--text-xs)] text-[var(--color-text-muted)]">—</span>;
           return (
-            <div className="flex flex-wrap justify-end gap-1.5">
-              <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "assign", user }); }}>
-                Phân quyền
-              </button>
-              <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "status", user }); }}>
-                {user.isActive ? "Vô hiệu hóa" : "Kích hoạt"}
-              </button>
-              {user.lockoutEnd && new Date(user.lockoutEnd) > new Date() && (
-                <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => { setActionError(""); setEdit({ action: "unlock", user }); }}>
-                  Mở khóa
-                </button>
-              )}
-            </div>
+            <StaffActions user={user} onChoose={action => { setActionError(""); setEdit({ action, user }); }} />
           );
         }
       }
@@ -152,20 +153,18 @@ export function StaffUsers() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader
-        eyebrow="Quản trị nhân sự"
-        title="Tài khoản nhân sự"
-        description="Cấp tài khoản, phân quyền theo chi nhánh và kiểm soát trạng thái đăng nhập."
-        actions={lookups && !edit ? (
-          <button type="button" className="ui-button-primary" onClick={() => { setActionError(""); setEdit({ action: "create" }); }}>
-            <Plus size={16} aria-hidden="true" /> Tạo tài khoản
-          </button>
-        ) : undefined}
-      />
-
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Nhân viên</h1>
+        <div className="flex flex-wrap gap-2">
+          <button className={adminButton} onClick={copyLoginLink}><Link2 size={16} /> Liên kết đăng nhập nhân viên</button>
+          <button className={adminPrimary} disabled={!lookups} onClick={() => setEdit({ action: "create" })}><Plus size={16} /> Thêm nhân viên</button>
+        </div>
+      </header>
+      {loginLink && <label className="block text-sm">Liên kết đăng nhập nhân viên<input className={adminField} readOnly value={loginLink} onFocus={e => e.target.select()} /></label>}
       {lookupsError && <AdminAlert tone="danger">{lookupsError}</AdminAlert>}
 
-      <AdminPanel padding="compact">
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-teal-800"><Filter size={16} /> Bộ lọc</h2>
         <form ref={filterRef} className="grid gap-3 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto] xl:items-end" onSubmit={search}>
           <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]"><span>Tên hoặc email</span><input type="search" name="search" autoComplete="off" maxLength={200} className={adminField} /></label>
           <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
@@ -192,7 +191,7 @@ export function StaffUsers() {
           </label>
           <button type="submit" className={adminButton}>Lọc</button>
         </form>
-      </AdminPanel>
+      </section>
 
       <div className="space-y-3">
         <DataTable<StaffAccount>
@@ -220,6 +219,36 @@ export function StaffUsers() {
         />
       </div>
 
+      {edit?.action === "profile" && (
+        <Drawer isOpen title="Chỉnh sửa nhân viên" description={edit.user.email} placement="right" width="wide"
+          onClose={() => { if (!actionBusy) setEdit(undefined); }}>
+          <form className="space-y-4" onSubmit={async event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            const { reason, password } = readAdminConfirmation(event.currentTarget, values);
+            setActionBusy(true);
+            setActionError("");
+            try {
+              await staffAdminService.editProfile(edit.user.id, {
+                fullName: String(values.get("fullName") ?? ""), phone: String(values.get("phone") ?? ""),
+                address: String(values.get("address") ?? ""), reason
+              }, password);
+              saved("Đã lưu thông tin nhân viên.");
+            } catch (cause) {
+              setActionError(cause instanceof Error ? cause.message : "Không lưu được thông tin nhân viên.");
+            } finally { setActionBusy(false); }
+          }}>
+            <fieldset disabled={actionBusy} className="grid gap-4">
+              <label>Họ và tên<input className={adminField} name="fullName" required maxLength={120} defaultValue={edit.user.fullName} /></label>
+              <label>Số điện thoại<input className={adminField} type="tel" name="phone" maxLength={30} defaultValue={edit.user.phone ?? ""} /></label>
+              <label>Địa chỉ<input className={adminField} name="address" maxLength={250} defaultValue={edit.user.address ?? ""} /></label>
+              <AdminConfirmationFields />
+              {actionError && <p role="alert" className="text-red-700">{actionError}</p>}
+              <button type="submit" className={adminPrimary}>{actionBusy ? "Đang lưu…" : "Lưu thay đổi"}</button>
+            </fieldset>
+          </form>
+        </Drawer>
+      )}
       {edit && lookups && (edit.action === "assign" || edit.action === "create") && (
         <Drawer
           isOpen
@@ -267,6 +296,31 @@ export function StaffUsers() {
       )}
     </div>
   );
+}
+
+function StaffActions({ user, onChoose }: { user: StaffAccount; onChoose: (action: "assign" | "profile" | "status" | "unlock") => void }) {
+  const menu = useRef<HTMLDivElement>(null);
+  const id = "staff-actions-" + user.id;
+  const item = "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100";
+  return <>
+    <button type="button" popoverTarget={id} aria-label={`Thao tác với ${user.fullName}`} title="Thao tác"
+      className="inline-grid size-9 place-items-center rounded-lg bg-teal-800 text-white hover:bg-teal-900"
+      onClick={event => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (!menu.current) return;
+        const above = window.innerHeight - rect.bottom < 190;
+        Object.assign(menu.current.style, { left: Math.max(8, rect.right - 184) + "px",
+          top: above ? "auto" : rect.bottom + 4 + "px", bottom: above ? window.innerHeight - rect.top + 4 + "px" : "auto" });
+      }}><List size={18} /></button>
+    <div id={id} popover="auto" ref={menu} className="fixed inset-auto m-0 w-[184px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+      onClick={() => menu.current?.hidePopover()}>
+      <button className={item} onClick={() => onChoose("assign")}><LockKeyhole size={16} /> Phân quyền</button>
+      <button className={item} onClick={() => onChoose("profile")}><Pencil size={16} /> Chỉnh sửa</button>
+      <button className={item} onClick={() => onChoose("status")}>{user.isActive ? <Ban size={16} className="text-red-700" /> : <Power size={16} />}
+        {user.isActive ? "Cấm truy cập" : "Kích hoạt lại"}</button>
+      {user.lockoutEnd && new Date(user.lockoutEnd) > new Date() && <button className={item} onClick={() => onChoose("unlock")}><KeyRound size={16} /> Mở khóa</button>}
+    </div>
+  </>;
 }
 
 function Assignments({ user, lookups }: { user: StaffAccount; lookups?: { roles: StaffRole[]; clinics: StaffClinic[] } }) {

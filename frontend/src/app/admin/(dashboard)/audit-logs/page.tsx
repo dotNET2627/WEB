@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Download, FilterX } from "lucide-react";
+import { Download, Eye, FilterX } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
 import { staffAdminService, type AuditEntry } from "@/services/staff-admin-service";
@@ -14,12 +14,16 @@ import { AuditAlerts } from "@/features/staff-admin/AuditAlerts";
 import { adminButton, adminField, adminPrimary } from "@/features/staff-admin/controls";
 
 const labels: Record<string, string> = {
+  "staff.profile": "Chỉnh sửa thông tin nhân viên",
   "staff.create": "Tạo tài khoản",
   "staff.assignments": "Đổi phân công",
   "staff.activate": "Kích hoạt tài khoản",
   "staff.deactivate": "Vô hiệu hóa tài khoản",
   "staff.unlock": "Mở khóa đăng nhập",
   "staff.change_password": "Đổi mật khẩu",
+  "receipt.allocate": "Phân bổ tiền thu",
+  "receipt.update": "Chỉnh sửa phiếu thu",
+  "receipt.delete": "Xóa phiếu thu",
   "invoice.refund": "Ghi nhận hoàn tiền",
   "bank_transfer.receive": "Nhận giao dịch ngân hàng",
   "bank_transfer.resolve": "Xác nhận đối soát VietQR",
@@ -45,6 +49,18 @@ function shortId(id: string | null) {
   if (!id) return "—";
   if (id === "00000000-0000-0000-0000-000000000000") return "Chưa xác định";
   return id.length > 13 ? `${id.slice(0, 8)}…` : id;
+}
+
+const entityLabels: Record<string, string> = {
+  patient: "Bệnh nhân", staff: "Nhân viên", user: "Tài khoản", role: "Vai trò", clinic: "Chi nhánh",
+  invoice: "Hóa đơn", receipt: "Phiếu thu", treatment_plan: "Kế hoạch điều trị",
+  treatment_progress: "Quá trình điều trị", bank_transfer: "Chuyển khoản", auditLogs: "Nhật ký kiểm toán"
+};
+
+function targetLabel(entry: AuditEntry) {
+  const kind = entityLabels[entry.entity] ?? entry.entity;
+  const name = entry.entityName || (entry.entityId && shortId(entry.entityId));
+  return name ? `${kind} · ${name}` : kind;
 }
 
 export default function AdminAuditLogsPage() {
@@ -135,30 +151,29 @@ export default function AdminAuditLogsPage() {
     {
       key: "actor",
       header: "Người thực hiện",
-      render: (entry) => <span className="font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">{shortId(entry.actorId)}</span>
+      render: (entry) => <span>{entry.actorName || shortId(entry.actorId)}</span>
     },
     {
       key: "entity",
       header: "Đối tượng",
       render: (entry) => (
         <span className="text-[var(--text-sm)] text-[var(--color-text)]">
-          {entry.entity}
-          {entry.entityId && <span className="ml-1 font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">{shortId(entry.entityId)}</span>}
+          {targetLabel(entry)}
         </span>
       )
     },
     {
       key: "clinic",
       header: "Chi nhánh",
-      render: (entry) => <span className="font-mono text-[var(--text-xs)] text-[var(--color-text-muted)]">{shortId(entry.clinicId)}</span>
+      render: (entry) => <span>{entry.clinicName || shortId(entry.clinicId)}</span>
     },
     {
       key: "actions",
       header: "Chi tiết",
       align: "right",
       render: (entry) => (
-        <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
-          Xem
+        <button type="button" className="inline-flex size-9 items-center justify-center rounded-lg border border-green-600 bg-green-50 text-green-800 hover:bg-green-100 focus-visible:outline-green-700" title="Xem chi tiết" aria-label={`Xem chi tiết · ${operationLabel(entry.operation)} · ${formatDateTime(entry.occurredAt)}`} onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
+          <Eye size={18} aria-hidden="true" />
         </button>
       )
     }
@@ -236,13 +251,13 @@ export default function AdminAuditLogsPage() {
         {selected && (
           <dl className="grid gap-4 text-[var(--text-sm)] sm:grid-cols-[10rem_1fr]">
             <dt className="text-[var(--color-text-muted)]">Người thực hiện</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.actorId === "00000000-0000-0000-0000-000000000000" ? "Chưa xác định" : selected.actorId}</dd>
+            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.actorName && <div>{selected.actorName}</div>}{selected.actorId === "00000000-0000-0000-0000-000000000000" ? "Chưa xác định" : selected.actorId}</dd>
             <dt className="text-[var(--color-text-muted)]">IP</dt>
             <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.ipAddress ?? "—"}</dd>
             <dt className="text-[var(--color-text-muted)]">Chi nhánh</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.clinicId ?? "—"}</dd>
+            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.clinicName && <div>{selected.clinicName}</div>}{selected.clinicId ?? "—"}</dd>
             <dt className="text-[var(--color-text-muted)]">Đối tượng</dt>
-            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.entity}{selected.entityId ? ` · ${selected.entityId}` : ""}</dd>
+            <dd className="break-all font-mono text-[var(--text-xs)] text-[var(--color-text)]">{selected.entityName && <div>{selected.entityName}</div>}{entityLabels[selected.entity] ?? selected.entity}{selected.entityId ? ` · ${selected.entityId}` : ""}</dd>
             <dt className="text-[var(--color-text-muted)]">Lý do</dt>
             <dd className="whitespace-pre-wrap break-words text-[var(--color-text)]">{selected.reason || "—"}</dd>
             <dt className="text-[var(--color-text-muted)]">Giá trị trước</dt>

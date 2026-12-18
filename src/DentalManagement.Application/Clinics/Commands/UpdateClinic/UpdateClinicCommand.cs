@@ -15,7 +15,8 @@ public sealed record UpdateClinicCommand(
     string? Description = null,
     IReadOnlyDictionary<string, string>? OpeningHours = null,
     string? Logo = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    string? Password = null);
 
 public sealed class UpdateClinicCommandValidator : AbstractValidator<UpdateClinicCommand>
 {
@@ -44,28 +45,35 @@ public sealed class UpdateClinicCommandValidator : AbstractValidator<UpdateClini
     }
 }
 
-public sealed class UpdateClinicCommandHandler : ICommandHandler<UpdateClinicCommand, Result<ClinicDto>>
+public sealed class UpdateClinicCommandHandler(IClinicRepository clinics, ITransactionRunner transactions,
+    ClinicLoginAccount login) : ICommandHandler<UpdateClinicCommand, Result<ClinicDto>>
 {
-    private readonly IClinicRepository _clinicRepository;
-
-    public UpdateClinicCommandHandler(IClinicRepository clinicRepository)
-    {
-        _clinicRepository = clinicRepository;
-    }
-
     public async Task<Result<ClinicDto>> Handle(UpdateClinicCommand command, CancellationToken cancellationToken)
     {
-        var clinic = await _clinicRepository.GetByIdAsync(command.Id, cancellationToken);
+        try
+        {
+            return await transactions.ExecuteAsync(ct => SaveAsync(command, ct), cancellationToken);
+        }
+        catch (DuplicateIdentityException)
+        {
+            return Result<ClinicDto>.Failure("clinic.duplicate_email", "Email đăng nhập đã tồn tại.");
+        }
+    }
+
+    private async Task<Result<ClinicDto>> SaveAsync(UpdateClinicCommand command, CancellationToken cancellationToken)
+    {
+        var clinic = await clinics.GetByIdAsync(command.Id, cancellationToken);
         if (clinic is null)
         {
             return Result<ClinicDto>.Failure("clinic.not_found", "Không tìm thấy thông tin phòng khám.");
         }
 
-        if (await _clinicRepository.NameExistsAsync(command.Name, command.Id, cancellationToken))
+        if (await clinics.NameExistsAsync(command.Name, command.Id, cancellationToken))
         {
             return Result<ClinicDto>.Failure("clinic.duplicate_name", "Tên phòng khám đã được sử dụng bởi chi nhánh khác.");
         }
 
+        var statusChanged = clinic.IsActive != command.IsActive;
         clinic.UpdateDetails(
             command.Name,
             command.Address,
@@ -84,7 +92,9 @@ public sealed class UpdateClinicCommandHandler : ICommandHandler<UpdateClinicCom
             clinic.Deactivate();
         }
 
-        await _clinicRepository.ReplaceAsync(clinic, cancellationToken);
+        var account = await login.SyncAsync(clinic, command.Password, statusChanged, cancellationToken);
+        if (account.IsFailure) return Result<ClinicDto>.Failure(account.Error!.Code, account.Error.Message);
+        await clinics.ReplaceAsync(clinic, cancellationToken);
 
         var dto = new ClinicDto(
             clinic.Id,

@@ -13,7 +13,8 @@ public enum InventoryTransactionType
     CountDecrease = 7,
     TransferOut = 8,
     TransferIn = 9,
-    TransferReturn = 10
+    TransferReturn = 10,
+    PrescriptionReturn = 11
 }
 
 public sealed class InventoryTransaction : Entity

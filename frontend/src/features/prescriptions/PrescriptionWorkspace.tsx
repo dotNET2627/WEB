@@ -27,7 +27,8 @@ const statuses: Record<Prescription["status"], { label: string; variant: StatusV
 export const actions: Record<PrescriptionAction, { label: string; description: string }> = {
   issue: { label: "Phát hành đơn", description: "Kiểm tra chẩn đoán, liều dùng và số lượng trước khi phát hành. Đơn đã phát hành được khóa chỉnh sửa." },
   cancel: { label: "Hủy đơn", description: "Đơn sẽ chuyển sang trạng thái đã hủy và vẫn xuất hiện trong hồ sơ bệnh nhân." },
-  dispense: { label: "Cấp phát thuốc", description: "Hệ thống sẽ xuất thuốc từ các lô còn hạn theo thứ tự hạn dùng gần nhất và ghi giao dịch vào kho của chi nhánh." }
+  "post-stock": { label: "Xuất kho", description: "Chỉ xác nhận nếu chưa xuất thủ công cho đơn này. Kho sẽ trừ ngay số lượng trên." },
+  dispense: { label: "Cấp phát thuốc", description: "Xác nhận đã giao thuốc. Đơn đã xuất kho sẽ không bị trừ lần nữa." }
 };
 
 const statusOptions = [

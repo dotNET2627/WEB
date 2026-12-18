@@ -41,7 +41,7 @@ public static class InventoryEndpoints
                 request.Category,
                 request.Unit,
                 request.MinimumStock,
-                request.Description);
+                request.Description, request.Company);
 
             var validationResult = await validator.ValidateAsync(command, cancellationToken);
             if (!validationResult.IsValid)
@@ -84,7 +84,7 @@ public static class InventoryEndpoints
                 request.Unit,
                 request.MinimumStock,
                 request.Description,
-                request.IsActive);
+                request.IsActive, request.Company);
 
             var validationResult = await validator.ValidateAsync(command, cancellationToken);
             if (!validationResult.IsValid)
@@ -309,7 +309,7 @@ public sealed record CreateInventoryItemRequest(
     string Category,
     string Unit,
     int MinimumStock,
-    string? Description);
+    string? Description, string? Company = null);
 
 public sealed record UpdateInventoryItemRequest(
     string Name,
@@ -317,7 +317,7 @@ public sealed record UpdateInventoryItemRequest(
     string Unit,
     int MinimumStock,
     string? Description,
-    bool IsActive);
+    bool IsActive, string? Company = null);
 
 public sealed record ReceiveInventoryBatchRequest(
     Guid InventoryItemId,

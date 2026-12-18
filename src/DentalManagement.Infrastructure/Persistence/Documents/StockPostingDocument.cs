@@ -16,6 +16,11 @@ public sealed class StockPostingDocument : MongoDocument
     [BsonElement("supplierId")] public Guid? SupplierId { get; init; }
     [BsonElement("supplierName")] public string? SupplierName { get; init; }
     [BsonElement("externalReference")] public string? ExternalReference { get; init; }
+    [BsonElement("postingDate")] public DateOnly? PostingDate { get; init; }
+    [BsonElement("paid")] public bool? Paid { get; init; }
+    [BsonElement("imageDataUrl"), BsonIgnoreIfNull] public string? ImageDataUrl { get; init; }
+    [BsonElement("patientId")] public Guid? PatientId { get; init; }
+    [BsonElement("patientName")] public string? PatientName { get; init; }
     [BsonElement("note")] public string? Note { get; init; }
     [BsonElement("createdBy")] public Guid CreatedBy { get; init; }
     [BsonElement("closedBy")] public Guid? ClosedBy { get; init; }
@@ -37,7 +42,9 @@ public sealed record StockPostingLine(
     [property: BsonElement("unitCost")] decimal UnitCost,
     [property: BsonElement("previousQuantity")] int? PreviousQuantity,
     [property: BsonElement("destinationItemId")] Guid? DestinationItemId,
-    [property: BsonElement("destinationBatchId")] Guid? DestinationBatchId);
+    [property: BsonElement("destinationBatchId")] Guid? DestinationBatchId,
+    [property: BsonElement("isMedicine"), BsonIgnoreIfNull] bool? IsMedicine = null,
+    [property: BsonElement("prescriptionId"), BsonIgnoreIfNull] Guid? PrescriptionId = null);
 
 public sealed class SupplierDocument : MongoDocument
 {

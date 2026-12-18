@@ -44,6 +44,12 @@ public sealed class PrescriptionDocument : MongoDocument
     [BsonElement("dispensedAt")]
     public DateTimeOffset? DispensedAt { get; init; }
 
+    [BsonElement("stockPosted")]
+    public bool StockPosted { get; init; }
+
+    [BsonElement("sharedIssueId"), BsonIgnoreIfNull]
+    public Guid? SharedIssueId { get; init; }
+
     [BsonElement("dispensedBy")]
     public Guid? DispensedBy { get; init; }
 }

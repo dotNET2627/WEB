@@ -107,13 +107,18 @@ public sealed class Invoice : AuditableEntity
         return result;
     }
 
+    public static bool IsDebtReceipt(Payment payment) =>
+        payment.Amount == 0 && !payment.RefundedPaymentId.HasValue &&
+        payment.Receipt is { Allocations.Count: > 0 } detail &&
+        detail.Allocations.All(line => line.Amount == 0);
+
     public Result RegisterPayment(Payment payment)
     {
         if (Status == InvoiceStatus.Cancelled)
             return Result.Failure("invoice.cancelled", "Hóa đơn đã hủy không thể nhận thanh toán.");
         if (Status == InvoiceStatus.Paid)
             return Result.Failure("invoice.paid", "Hóa đơn đã thanh toán đầy đủ.");
-        if (payment.Amount <= 0 || payment.RefundedPaymentId.HasValue)
+        if ((payment.Amount <= 0 && !IsDebtReceipt(payment)) || payment.RefundedPaymentId.HasValue)
             return Result.Failure("invoice.invalid_payment", "Số tiền thanh toán phải lớn hơn 0.");
         if (payment.Amount > OutstandingAmount)
             return Result.Failure("invoice.overpayment",
@@ -121,7 +126,8 @@ public sealed class Invoice : AuditableEntity
 
         var paymentId = payment.Id is { } id && id != Guid.Empty ? id : Guid.NewGuid();
         _payments.Add(payment with { Id = paymentId });
-        Status = OutstandingAmount <= 0.01m ? InvoiceStatus.Paid : InvoiceStatus.PartiallyPaid;
+        if (payment.Amount > 0)
+            Status = OutstandingAmount <= 0.01m ? InvoiceStatus.Paid : InvoiceStatus.PartiallyPaid;
         Touch();
         return Result.Success();
     }
@@ -177,13 +183,13 @@ public sealed class Invoice : AuditableEntity
         if (index < 0 || Status == InvoiceStatus.Cancelled)
             return Result.Failure("invoice.payment_not_found", "Không tìm thấy phiếu thu trên hóa đơn đang sử dụng.");
         var old = _payments[index];
-        if (old.Amount <= 0 || old.RefundedPaymentId.HasValue || _payments.Any(p => p.RefundedPaymentId == paymentId))
+        if ((old.Amount <= 0 && !IsDebtReceipt(old)) || old.RefundedPaymentId.HasValue || _payments.Any(p => p.RefundedPaymentId == paymentId))
             return Result.Failure("invoice.refunded", "Không thể thay đổi giao dịch đã liên quan đến hoàn tiền.");
         if (replacement is null)
             _payments.RemoveAt(index);
         else
         {
-            if (replacement.Id != paymentId || replacement.RefundedPaymentId.HasValue || replacement.Amount <= 0 ||
+            if (replacement.Id != paymentId || replacement.RefundedPaymentId.HasValue || (replacement.Amount <= 0 && !IsDebtReceipt(replacement)) ||
                 replacement.Amount > old.Amount + OutstandingAmount)
                 return Result.Failure("invoice.overpayment", "Số tiền mới không hợp lệ hoặc vượt quá công nợ.");
             _payments[index] = replacement;
@@ -279,4 +285,4 @@ public sealed record ReceiptDetail(Guid ReceiptId, Guid CollectorId, string? Sou
 
 // Invoice lines are append-only. The position distinguishes even two identical services.
 public sealed record ReceiptAllocation(int LineIndex, decimal Amount, string? Note,
-    Guid? DoctorId = null, string? DoctorName = null, bool CatalogSale = false);
+    Guid? DoctorId = null, string? DoctorName = null, bool CatalogSale = false, bool Confirmed = false);

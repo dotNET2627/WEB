@@ -1,5 +1,5 @@
-import { InventoryView } from "@/features/inventory/InventoryView";
+import { redirect } from "next/navigation";
 
 export default function InventoryPage() {
-  return <InventoryView />;
+  redirect("/inventory/items");
 }

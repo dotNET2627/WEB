@@ -43,10 +43,46 @@ public sealed class MongoAuditRepository(MongoDatabaseContext database, MongoSes
         var count = await database.AuditLogs.CountDocumentsAsync(filter, cancellationToken: ct);
         var documents = await database.AuditLogs.Find(filter).SortByDescending(entry => entry.CreatedAt)
             .ThenByDescending(entry => entry.Id).Skip((page.Page - 1) * page.PageSize).Limit(page.PageSize).ToListAsync(ct);
+        IEnumerable<Guid> TargetIds(params string[] types) =>
+            documents.Where(e => types.Contains(e.Entity)).Select(e => e.EntityId).OfType<Guid>();
+
+        var staff = await Names(database.Users, documents.Select(e => e.ActorId).Concat(TargetIds("staff", "user")),
+            u => new NamedId(u.Id, u.FullName), ct);
+        var clinics = await Names(database.Clinics, documents.Select(e => e.ClinicId).OfType<Guid>().Concat(TargetIds("clinic")),
+            c => new NamedId(c.Id, c.Name), ct);
+        var patients = await Names(database.Patients, TargetIds("patient"), p => new NamedId(p.Id, p.FullName), ct);
+        var roles = await Names(database.Roles, TargetIds("role"), r => new NamedId(r.Id, r.Name), ct);
+        var invoices = await Names(database.Invoices, TargetIds("invoice", "bank_transfer"), i => new NamedId(i.Id, i.InvoiceNumber), ct);
+        var plans = await Names(database.TreatmentPlans, TargetIds("treatment_plan"), p => new NamedId(p.Id, p.Name), ct);
         var entries = documents.Select(entry => new AuditEntry(entry.Id, entry.CreatedAt, entry.ActorId,
             entry.IpAddress, entry.Operation, entry.Entity, entry.EntityId, entry.Reason, entry.Before,
-            entry.After, entry.ClinicId)).ToArray();
+            entry.After, entry.ClinicId)
+        {
+            ActorName = staff.GetValueOrDefault(entry.ActorId),
+            ClinicName = clinics.GetValueOrDefault(entry.ClinicId.GetValueOrDefault()),
+            EntityName = entry.EntityId is not Guid id ? null : entry.Entity switch
+            {
+                "patient" => patients.GetValueOrDefault(id),
+                "staff" or "user" => staff.GetValueOrDefault(id),
+                "clinic" => clinics.GetValueOrDefault(id),
+                "role" => roles.GetValueOrDefault(id),
+                "invoice" or "bank_transfer" => invoices.GetValueOrDefault(id),
+                "treatment_plan" => plans.GetValueOrDefault(id),
+                _ => null
+            }
+        }).ToArray();
         return new(entries, page.Page, page.PageSize, count);
+    }
+
+    private sealed record NamedId(Guid Id, string Name);
+
+    private static async Task<Dictionary<Guid, string>> Names<T>(IMongoCollection<T> collection, IEnumerable<Guid> ids,
+        System.Linq.Expressions.Expression<Func<T, NamedId>> projection, CancellationToken ct) where T : MongoDocument
+    {
+        var keys = ids.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (keys.Length == 0) return [];
+        var rows = await collection.Find(Builders<T>.Filter.In(row => row.Id, keys)).Project(projection).ToListAsync(ct);
+        return rows.ToDictionary(row => row.Id, row => row.Name);
     }
 
     public async Task<IReadOnlyList<SecurityAuditAlert>> FindAlertsAsync(DateTimeOffset since, CancellationToken ct)

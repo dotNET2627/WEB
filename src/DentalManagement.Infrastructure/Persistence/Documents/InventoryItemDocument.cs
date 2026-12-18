@@ -26,6 +26,9 @@ public sealed class InventoryItemDocument : MongoDocument
     [BsonElement("description")]
     public string? Description { get; init; }
 
+    [BsonElement("company"), BsonIgnoreIfNull]
+    public string? Company { get; init; }
+
     [BsonElement("medicine"), BsonIgnoreIfNull]
     public MedicineDetails? Medicine { get; init; }
 

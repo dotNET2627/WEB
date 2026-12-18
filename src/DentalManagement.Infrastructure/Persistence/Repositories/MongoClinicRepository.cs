@@ -22,9 +22,10 @@ public sealed class MongoClinicRepository : IClinicRepository
 
     public async Task<Clinic?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var document = await _context.Clinics
-            .Find(d => d.Id == id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var query = _sessionAccessor.Current is { } session
+            ? _context.Clinics.Find(session, d => d.Id == id)
+            : _context.Clinics.Find(d => d.Id == id);
+        var document = await query.FirstOrDefaultAsync(cancellationToken);
 
         return document is null ? null : ClinicDocumentMapper.ToDomain(document);
     }

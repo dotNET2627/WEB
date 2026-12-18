@@ -114,12 +114,19 @@ public sealed class MongoUserRepository : IUserRepository
     {
         var document = UserDocumentMapper.ToDocument(user);
 
-        if (_sessionAccessor.Current is { } session)
+        try
         {
-            await _context.Users.ReplaceOneAsync(session, d => d.Id == user.Id, document, cancellationToken: cancellationToken);
-            return;
-        }
+            if (_sessionAccessor.Current is { } session)
+            {
+                await _context.Users.ReplaceOneAsync(session, d => d.Id == user.Id, document, cancellationToken: cancellationToken);
+                return;
+            }
 
-        await _context.Users.ReplaceOneAsync(d => d.Id == user.Id, document, cancellationToken: cancellationToken);
+            await _context.Users.ReplaceOneAsync(d => d.Id == user.Id, document, cancellationToken: cancellationToken);
+        }
+        catch (MongoWriteException exception) when (exception.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            throw new DuplicateIdentityException(exception);
+        }
     }
 }

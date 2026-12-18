@@ -20,6 +20,9 @@ import {
   Stethoscope,
   Building2,
   Warehouse,
+  Boxes,
+  PackagePlus,
+  PackageMinus,
   Settings,
   Key,
   UserCheck,
@@ -52,7 +55,6 @@ const allSections: NavItem[] = [
       { href: "/patients", label: "Bệnh nhân", icon: Users, requiredPermission: "patients.read" },
       { href: "/treatment-plans", label: "Công việc", icon: ClipboardList, requiredPermission: "patients.read" },
       { href: "/prescriptions", label: "Quản lý thuốc", icon: Pill, requiredPermission: "prescriptions.read" },
-      { href: "/recalls", label: "Nhắc tái khám", icon: BellRing, requiredPermission: "patients.read" },
     ],
   },
   {
@@ -80,7 +82,15 @@ const allSections: NavItem[] = [
       { href: "/clinics", label: "Chi nhánh", icon: Building2, requiredPermission: "clinics.read" },
     ],
   },
-  { href: "/inventory", label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read" },
+  {
+    label: "Kho vật tư", icon: Warehouse, requiredPermission: "inventory.read",
+    children: [
+      { href: "/inventory/items", label: "Danh sách", icon: ClipboardList },
+      { href: "/inventory/stock", label: "Tồn kho", icon: Boxes },
+      { href: "/inventory/receipts", label: "Nhập kho", icon: PackagePlus },
+      { href: "/inventory/issues", label: "Xuất kho", icon: PackageMinus },
+    ],
+  },
   {
     label: "Hệ thống",
     icon: Settings,

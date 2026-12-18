@@ -6,7 +6,8 @@ import { apiClient } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { patientService } from "@/services/patient-service";
 import { useToast } from "@/components/ui/toast";
-import { IMAGE_TYPES, type MedicalImage, type MedicalImageType } from "@/types/patient";
+import { IMAGE_TYPES, type MedicalImage } from "@/types/patient";
+import { MedicalImageUploadDialog } from "./MedicalImageUploadDialog";
 import { DicomViewer } from "./DicomViewer";
 import {
   Upload,
@@ -26,7 +27,6 @@ interface MedicalImageGalleryProps {
   patientId: string;
 }
 
-const isDicomFile = (name: string) => /\.(dcm|dicom)$/i.test(name);
 const isDicomType = (type: string) => /^application\/(x-)?dicom$/i.test(type);
 
 function MedicalImagePreview({ image, className }: { image: MedicalImage; className: string }) {
@@ -73,15 +73,6 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
 
   // Upload modal state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadType, setUploadType] = useState<MedicalImageType>("xray");
-  const [uploadTooth, setUploadTooth] = useState<string>("");
-  const [uploadRole, setUploadRole] = useState<"before" | "after" | "regular">("regular");
-  const [uploadDate, setUploadDate] = useState("");
-  const [uploadNotes, setUploadNotes] = useState("");
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadPreview, setUploadPreview] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
 
   // Lightbox Zoom/Pan modal state
   const [lightboxImage, setLightboxImage] = useState<MedicalImage | null>(null);
@@ -94,7 +85,6 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
   const [beforeImage, setBeforeImage] = useState<MedicalImage | null>(null);
   const [afterImage, setAfterImage] = useState<MedicalImage | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const closeLightboxRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -122,73 +112,6 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
   useEffect(() => {
     loadImages();
   }, [loadImages]);
-
-  useEffect(() => {
-    if (!uploadFile || isDicomFile(uploadFile.name)) {
-      setUploadPreview("");
-      return;
-    }
-
-    const previewUrl = URL.createObjectURL(uploadFile);
-    setUploadPreview(previewUrl);
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [uploadFile]);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const dicom = isDicomFile(file.name);
-    if (!dicom && !["image/jpeg", "image/png"].includes(file.type)) {
-      showToast("Vui lòng chọn phim DICOM hoặc ảnh PNG, JPEG.", "error");
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      showToast("Dung lượng ảnh tối đa 15 MB.", "error");
-      return;
-    }
-
-    setUploadFile(dicom ? new File([file], file.name, { type: "application/dicom", lastModified: file.lastModified }) : file);
-    if (!uploadTitle) setUploadTitle(file.name.replace(/\.[^/.]+$/, ""));
-  };
-
-  // Submit upload image
-  const handleUploadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadFile) {
-      showToast("Vui lòng chọn tệp hình ảnh để tải lên.", "error");
-      return;
-    }
-
-    setIsUploading(true);
-    try {
-      const form = new FormData();
-      form.append("file", uploadFile);
-      form.append("title", uploadTitle.trim());
-      form.append("type", uploadType);
-      form.append("comparisonRole", uploadRole);
-      if (uploadTooth) form.append("toothNumber", uploadTooth);
-      if (uploadDate) form.append("capturedAt", `${uploadDate}T00:00:00+07:00`);
-      if (uploadNotes.trim()) form.append("notes", uploadNotes.trim());
-      const newImg = await patientService.uploadMedicalImage(patientId, form);
-
-      setImages((prev) => [newImg, ...prev]);
-      if (newImg.comparisonRole === "before") setBeforeImage(newImg);
-      if (newImg.comparisonRole === "after") setAfterImage(newImg);
-      showToast("Đã tải lên phim X-quang thành công.", "success");
-      setIsUploadOpen(false);
-      // Reset form
-      setUploadTitle("");
-      setUploadFile(null);
-      setUploadTooth("");
-      setUploadNotes("");
-      setUploadRole("regular");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Lỗi khi tải lên hình ảnh y tế.", "error");
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   // Delete image
   const handleDeleteImage = async (imgId: string, title: string) => {
@@ -414,213 +337,16 @@ export function MedicalImageGallery({ patientId }: MedicalImageGalleryProps) {
         </div>
       )}
 
-      {/* Upload Image Modal */}
       {isUploadOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-900/40"
-            onClick={() => !isUploading && setIsUploadOpen(false)}
-            aria-hidden="true"
-          />
-
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="upload-title"
-            className="relative z-10 w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius)] shadow-[var(--shadow-overlay)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-              <div className="flex items-center gap-2">
-                <Upload className="w-5 h-5 text-[var(--color-primary)]" />
-                <h3 id="upload-title" className="text-[18px] font-semibold text-[var(--color-text)]">
-                  Tải lên hình ảnh X-quang y tế
-                </h3>
-              </div>
-              <button
-                type="button"
-                disabled={isUploading}
-                onClick={() => setIsUploadOpen(false)}
-                aria-label="Đóng"
-                className="text-[var(--color-text-muted)] hover:text-[var(--color-text)] p-1 rounded cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUploadSubmit} className="space-y-4">
-              {/* File picker */}
-              <div>
-                <label className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                  Tệp phim chụp (bắt buộc)
-                </label>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/jpeg,image/png,application/dicom,.jpg,.jpeg,.png,.dcm,.dicom"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-
-                {uploadFile && isDicomFile(uploadFile.name) ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-[var(--color-border)] p-3 text-sm">
-                    <span className="break-all">{uploadFile.name}</span>
-                    <button type="button" onClick={() => fileInputRef.current?.click()} className="text-[var(--color-primary)] underline">
-                      Đổi tệp khác
-                    </button>
-                  </div>
-                ) : uploadPreview ? (
-                  <div className="relative aspect-video bg-slate-900 rounded-[var(--radius)] overflow-hidden border border-slate-300">
-                    <Image
-                      src={uploadPreview}
-                      alt="Xem trước phim chụp"
-                      fill
-                      unoptimized
-                      className="w-full h-full object-contain"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="absolute bottom-2 right-2 px-2.5 py-1 rounded-[var(--radius)] bg-slate-900/80 text-white text-[12px] font-medium"
-                    >
-                      Đổi tệp khác
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-[var(--color-border-input)] rounded-[var(--radius)] hover:bg-[var(--color-bg)] cursor-pointer transition text-center"
-                  >
-                    <Upload className="w-8 h-8 text-[var(--color-text-muted)] mb-2" />
-                    <p className="text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-                      Bấm vào đây để chọn tệp ảnh từ máy
-                    </p>
-                    <p className="text-[var(--text-xs)] text-[var(--color-text-muted)] mt-1">
-                      Hỗ trợ DICOM, PNG và JPEG (tối đa 15 MB)
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Title */}
-              <div>
-                <label htmlFor="upload-img-title" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                  Tiêu đề hình ảnh (bắt buộc)
-                </label>
-                <input
-                  id="upload-img-title"
-                  type="text"
-                  required
-                  value={uploadTitle}
-                  onChange={(e) => setUploadTitle(e.target.value)}
-                  placeholder="Ví dụ: Phim toàn cảnh kiểm tra khớp cắn..."
-                  className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-                />
-              </div>
-
-              {/* Type & Tooth */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="upload-img-type" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                    Loại hình ảnh
-                  </label>
-                  <select
-                    id="upload-img-type"
-                    value={uploadType}
-                    onChange={(e) => setUploadType(e.target.value as MedicalImageType)}
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
-                  >
-                    {IMAGE_TYPES.map((t) => (
-                      <option key={t.type} value={t.type}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="upload-img-tooth" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                    Răng liên quan (tùy chọn)
-                  </label>
-                  <input
-                    id="upload-img-tooth"
-                    type="number"
-                    min="11"
-                    max="85"
-                    value={uploadTooth}
-                    onChange={(e) => setUploadTooth(e.target.value)}
-                    placeholder="ví dụ: 16"
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
-                  />
-                </div>
-              </div>
-
-              {/* Comparison Role & Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="upload-img-role" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                    Mục đích so sánh
-                  </label>
-                  <select
-                    id="upload-img-role"
-                    value={uploadRole}
-                    onChange={(e) => setUploadRole(e.target.value as "before" | "after" | "regular")}
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
-                  >
-                    <option value="regular">Thường quy / Định kỳ</option>
-                    <option value="before">Trước can thiệp (Before)</option>
-                    <option value="after">Sau can thiệp (After)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="upload-img-date" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                    Ngày chụp
-                  </label>
-                  <input
-                    id="upload-img-date"
-                    type="date"
-                    value={uploadDate}
-                    onChange={(e) => setUploadDate(e.target.value)}
-                    className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
-                  />
-                </div>
-              </div>
-
-              {/* Clinical Notes */}
-              <div>
-                <label htmlFor="upload-img-notes" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                  Ghi chú chẩn đoán hình ảnh
-                </label>
-                <textarea
-                  id="upload-img-notes"
-                  rows={2}
-                  value={uploadNotes}
-                  onChange={(e) => setUploadNotes(e.target.value)}
-                  placeholder="Ghi nhận tiêu xương, u nang quanh chóp hoặc hướng răng mọc..."
-                  className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)]"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--color-border)]">
-                <button
-                  type="button"
-                  disabled={isUploading}
-                  onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
-                >
-                  Hủy bỏ
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition cursor-pointer"
-                >
-                  {isUploading ? "Đang tải lên..." : "Lưu phim chụp"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <MedicalImageUploadDialog
+          patientId={patientId}
+          onClose={() => setIsUploadOpen(false)}
+          onUploaded={(newImg) => {
+            setImages((prev) => [newImg, ...prev]);
+            if (newImg.comparisonRole === "before") setBeforeImage(newImg);
+            if (newImg.comparisonRole === "after") setAfterImage(newImg);
+          }}
+        />
       )}
 
       {/* Lightbox Zoom / Pan Viewer */}

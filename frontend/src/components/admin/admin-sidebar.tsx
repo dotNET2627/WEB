@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Building2, ClipboardList, LayoutDashboard, Settings, ShieldCheck, Users } from "lucide-react";
+import { Building2, ClipboardList, LayoutDashboard, Settings, ShieldCheck, Users } from "lucide-react";
 import { SITE } from "@/config/site";
 
 const sections = [
@@ -71,15 +71,6 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-slate-200 p-4">
-        <Link
-          href="/dashboard"
-          onClick={onNavigate}
-          className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> Cổng nhân viên
-        </Link>
-      </div>
     </aside>
   );
 }

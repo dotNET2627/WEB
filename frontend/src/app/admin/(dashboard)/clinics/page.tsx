@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { Ban, Eye, EyeOff, Loader2, LogIn, Pencil, Plus, Power } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { formatDateTime } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
 import { clinicService } from "@/services/clinic-service";
@@ -84,6 +86,9 @@ function updatePayload(clinic: Clinic, isActive = clinic.isActive): UpdateClinic
 
 export default function AdminClinicsPage() {
   const { showToast } = useToast();
+  const { switchClinic } = useAuth();
+  const router = useRouter();
+  const [enteringId, setEnteringId] = useState<string>();
   const preferences = useAdminPreferences();
   const filterRef = useRef<HTMLFormElement>(null);
   const [result, setResult] = useState<ClinicListResponse>();
@@ -136,6 +141,18 @@ export default function AdminClinicsPage() {
   function clearFilters() {
     filterRef.current?.reset();
     reload(new URLSearchParams({ page: "1", pageSize: String(preferences.pageSize) }));
+  }
+
+  async function enterClinic(clinic: Clinic) {
+    if (enteringId || !clinic.isActive) return;
+    setEnteringId(clinic.id);
+    try {
+      await switchClinic(clinic.id);
+      router.push("/dashboard");
+    } catch (cause) {
+      setEnteringId(undefined);
+      showToast(cause instanceof Error ? cause.message : "Không thể vào chi nhánh.", "error");
+    }
   }
 
   async function toggleStatus() {
@@ -194,10 +211,24 @@ export default function AdminClinicsPage() {
       header: "Thao tác",
       align: "right",
       render: (clinic) => (
-        <div className="flex flex-wrap justify-end gap-1.5">
-          <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => setEditing(clinic)}>Sửa</button>
-          <button type="button" className="ui-button px-2.5 py-1.5 text-[var(--text-xs)]" onClick={() => setStatusTarget(clinic)}>
-            {clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
+        <div className="flex min-w-max flex-nowrap items-center justify-end gap-1.5">
+          <button type="button" className="ui-button px-2.5" onClick={() => setEditing(clinic)}
+            aria-label={`Sửa ${clinic.name}`} title="Sửa chi nhánh">
+            <Pencil size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className="ui-button px-2.5" onClick={() => setStatusTarget(clinic)}
+            aria-label={`${clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt"} ${clinic.name}`}
+            title={clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt lại"}>
+            {clinic.isActive
+              ? <Ban size={17} className="text-red-700" aria-hidden="true" />
+              : <Power size={17} className="text-teal-700" aria-hidden="true" />}
+          </button>
+          <button type="button" className="ui-button px-2.5 text-teal-700"
+            aria-label={`Vào ${clinic.name}`} title={clinic.isActive ? `Vào ${clinic.name}` : "Chi nhánh đã ngừng hoạt động"}
+            disabled={!clinic.isActive || !!enteringId} onClick={() => enterClinic(clinic)}>
+            {enteringId === clinic.id
+              ? <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+              : <LogIn size={17} aria-hidden="true" />}
           </button>
         </div>
       )
@@ -298,7 +329,8 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
   const [phoneNumber, setPhoneNumber] = useState(clinic?.phoneNumber ?? "");
   const [email, setEmail] = useState(clinic?.email ?? "");
   const [description, setDescription] = useState(clinic?.description ?? "");
-  const [logo, setLogo] = useState(clinic?.logo ?? "");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [hours, setHours] = useState<Hours>(() => parseHours(clinic?.openingHours));
   const [isActive, setIsActive] = useState(clinic?.isActive ?? true);
   const [saving, setSaving] = useState(false);
@@ -328,7 +360,8 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
       email: email.trim() || undefined,
       description: description.trim() || undefined,
       openingHours: serializeHours(hours),
-      logo: logo.trim() || undefined
+      logo: clinic?.logo ?? undefined,
+      password: password || undefined
     };
     setSaving(true);
     setError("");
@@ -372,14 +405,28 @@ function ClinicDrawer({ clinic, onClose, onSaved }: {
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-              <span>Email</span>
-              <input className={adminField} name="email" autoComplete="email" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={150} />
+              <span>Email đăng nhập</span>
+              <input className={adminField} name="email" required={!clinic || Boolean(password)} autoComplete="off" spellCheck={false} type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={150} />
               {errors.email && <span role="alert" className="text-[var(--text-xs)] text-[var(--color-danger)]">{errors.email}</span>}
             </label>
-            <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
-              <span>Logo (URL)</span>
-              <input className={adminField} name="logo" autoComplete="off" value={logo} onChange={(event) => setLogo(event.target.value)} maxLength={500} />
-            </label>
+            <div className="space-y-1 text-[var(--text-sm)] font-medium">
+              <label htmlFor="clinic-password">Mật khẩu</label>
+              <div className="relative">
+                <input id="clinic-password" name="password" className={adminField + " pr-12"}
+                  type={showPassword ? "text" : "password"} autoComplete="new-password"
+                  value={password} onChange={event => setPassword(event.target.value)}
+                  required={!clinic} minLength={12} maxLength={128}
+                  aria-describedby="clinic-password-hint" />
+                <button type="button" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-600"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword}
+                  onClick={() => setShowPassword(value => !value)}>
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              <p id="clinic-password-hint" className="text-xs font-normal text-slate-600">
+                {clinic ? "Nhập từ 12 ký tự để đặt mật khẩu. Để trống để giữ nguyên." : "Mật khẩu đăng nhập từ 12 đến 128 ký tự."}
+              </p>
+            </div>
           </div>
           <label className="space-y-1 text-[var(--text-sm)] font-medium text-[var(--color-text)]">
             <span>Mô tả</span>

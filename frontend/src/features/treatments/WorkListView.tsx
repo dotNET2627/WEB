@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Filter, Plus, RefreshCw, Search } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { useToast } from "@/components/ui/toast";
-import { ProgressForm } from "@/features/patients/PatientTreatmentProgressTab";
+import { MedicalImageUploadDialog } from "@/features/patients/images/MedicalImageUploadDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { patientService } from "@/services/patient-service";
 import type { PagedResponse } from "@/types/api";
-import type { PatientDetail, TreatmentWorkRow } from "@/types/patient";
+import type { MedicalImageType, TreatmentWorkRow } from "@/types/patient";
 
 const scopes = [
   ["patient", "Bệnh nhân", "Tên hoặc mã bệnh nhân"],
@@ -36,7 +36,7 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState("");
-  const [patient, setPatient] = useState<PatientDetail | null>(null);
+  const [upload, setUpload] = useState<(TreatmentWorkRow & { album: MedicalImageType | null }) | null>(null);
   const invalid = !!(filter.from && filter.to && filter.from > filter.to);
   const filtered = !!(filter.search || filter.from || filter.to);
 
@@ -79,13 +79,19 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [filter, invalid, revision]);
 
-  async function add(row: TreatmentWorkRow) {
+  async function openImageUpload(row: TreatmentWorkRow) {
     if (opening) return;
     setOpening(row.id);
     try {
-      setPatient(await patientService.getById(row.patientId));
+      const entries = await patientService.getTreatmentProgress(row.patientId);
+      const entry = entries.find(item => item.id === row.id);
+      if (!entry) {
+        showToast("Không tìm thấy lần điều trị. Vui lòng làm mới danh sách.", "error");
+        return;
+      }
+      setUpload({ ...row, date: entry.date, album: entry.album });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Không mở được hồ sơ bệnh nhân.", "error");
+      showToast(err instanceof Error ? err.message : "Không tải được lần điều trị.", "error");
     } finally {
       setOpening("");
     }
@@ -109,8 +115,8 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
   ];
   if (canAdd) columns.push({
     key: "add", header: "", width: "68px", align: "right", render: row => (
-      <button type="button" disabled={!!opening} onClick={() => add(row)}
-        title="Thêm lần điều trị" aria-label={`Thêm lần điều trị cho ${row.patientName}`}
+      <button type="button" disabled={!!opening} onClick={() => openImageUpload(row)}
+        title="Thêm hình ảnh" aria-label={`Thêm hình ảnh cho ${row.patientName} ngày ${row.date.split("-").reverse().join("/")}`}
         className="inline-grid size-9 cursor-pointer place-items-center rounded-lg bg-teal-800 text-white hover:bg-teal-900 disabled:opacity-60">
         {opening === row.id ? <RefreshCw className="size-4 animate-spin" /> : <Plus className="size-5" />}
       </button>
@@ -161,11 +167,15 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
           emptyTitle="Chưa có lần điều trị nào"
           emptyDescription="Các lần điều trị được ghi trong hồ sơ bệnh nhân tại chi nhánh này sẽ xuất hiện ở đây." />
       )}
-      {patient && <ProgressForm patient={patient} onClose={() => setPatient(null)} onSaved={() => {
-        setPatient(null);
-        change({ ...initial, pageSize: filter.pageSize });
-        showToast("Đã lưu lần điều trị vào hồ sơ bệnh nhân.", "success");
-      }} />}
+      {upload && (
+        <MedicalImageUploadDialog
+          patientId={upload.patientId}
+          description={[upload.patientName, upload.patientCode, upload.date.split("-").reverse().join("/")].filter(Boolean).join(" · ")}
+          initialDate={upload.date}
+          initialType={upload.album}
+          onClose={() => setUpload(null)}
+        />
+      )}
     </section>
   );
 }

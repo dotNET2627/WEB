@@ -6,29 +6,104 @@ using DentalManagement.Application.Common;
 using DentalManagement.Application.Inventory.Batches.ConsumeStockFefo;
 using DentalManagement.Domain.Common;
 using DentalManagement.Domain.Inventory;
+using DentalManagement.Domain.Prescriptions;
 
 namespace DentalManagement.Application.Inventory.Documents;
 
 public sealed record ReceiptLine(Guid ItemId, string? BatchNumber, DateOnly ExpirationDate, int Quantity, decimal UnitCost);
 public sealed record StockCountLine(Guid BatchId, int ExpectedQuantity, int CountedQuantity);
 public sealed record TransferLine(Guid ItemId, int Quantity);
-public sealed record IssueLine(Guid ItemId, int Quantity, Guid? BatchId);
-public sealed record StockReceiptRequest(Guid RequestId, Guid? SupplierId, string? ExternalReference, string? Note, IReadOnlyList<ReceiptLine>? Lines);
+public sealed record IssueLine(Guid ItemId, int Quantity, Guid? BatchId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? PrescriptionId = null);
+public sealed record StockReceiptRequest(Guid RequestId, Guid? SupplierId, string? ExternalReference, string? Note,
+    IReadOnlyList<ReceiptLine>? Lines, DateOnly? PostingDate = null, bool? Paid = null, string? ImageDataUrl = null);
 public sealed record StockCountRequest(Guid RequestId, string? Note, IReadOnlyList<StockCountLine>? Lines);
 public sealed record StockTransferRequest(Guid RequestId, Guid DestinationClinicId, string? Note, IReadOnlyList<TransferLine>? Lines);
-public sealed record StockIssueRequest(Guid RequestId, StockIssuePurpose? Purpose, string? Note, IReadOnlyList<IssueLine>? Lines);
+public sealed record StockIssueRequest(Guid RequestId, StockIssuePurpose? Purpose, string? Note,
+    IReadOnlyList<IssueLine>? Lines, DateOnly? PostingDate = null, string? ExternalReference = null, Guid? PatientId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? ImageDataUrl = null);
+public sealed record MaterialLot(Guid ItemId, string ItemCode, string ItemName, string Unit,
+    Guid BatchId, string BatchNumber, int Available, decimal UnitCost, DateOnly ExpirationDate, DateOnly ReceivedDate);
 public sealed record TransferDestination(Guid Id, string Name);
+public sealed record IssuedMedicine(Guid ItemId, string Name, string Unit, long Quantity);
+public sealed record PatientMedicineIssue(Guid Id, string Reference, DateOnly Date, IReadOnlyList<IssuedMedicine> Lines);
 
 public sealed class StockDocumentsService(
     IStockDocumentRepository documents, ISupplierRepository suppliers, IInventoryItemRepository items,
     IInventoryBatchRepository batches, IInventoryTransactionRepository ledger, IClinicRepository clinics,
-    ConsumeStockFefoHandler fefo, IClock clock, ITransactionRunner transactions)
+    ConsumeStockFefoHandler fefo, IClock clock, ITransactionRunner transactions,
+    IPatientRepository patients, ICurrentUser user, IPrescriptionRepository prescriptions, IDoctorRepository doctors)
 {
-    public Task<PagedResult<StockDocument>> ListAsync(Guid clinic, StockDocumentKind? kind, PagedQuery page, CancellationToken ct) =>
-        documents.ListAsync(clinic, kind, page, ct);
+    private bool CanReadPatients => user.HasPermission(Security.DefaultPermissions.Patients.Read);
+    private StockDocument Visible(StockDocument doc) =>
+        CanReadPatients ? doc : doc with { PatientId = null, PatientName = null };
+
+    // Read the original usage slips. No clinical orders or additional stock movements are created.
+    public async Task<IReadOnlyList<PatientMedicineIssue>?> PatientMedicineIssuesAsync(
+        Guid clinic, Guid patientId, CancellationToken ct)
+    {
+        if (await patients.GetByIdAsync(clinic, patientId, ct) is null) return null;
+        var result = new Dictionary<Guid, PatientMedicineIssue>();
+        for (var page = 1; ; page++)
+        {
+            var issues = await documents.ListAsync(clinic, StockDocumentKind.Issue, new(page, 100), ct, patientId);
+            foreach (var doc in issues.Items.Where(d => d.IssuePurpose == StockIssuePurpose.Procedure))
+            {
+                var medicines = doc.Lines.Where(l => l.IsMedicine == true && !l.PrescriptionId.HasValue)
+                    .GroupBy(l => new { l.ItemId, l.ItemName, l.Unit })
+                    .Select(g => new IssuedMedicine(g.Key.ItemId, g.Key.ItemName, g.Key.Unit, g.Sum(l => (long)l.Quantity)))
+                    .ToArray();
+                if (medicines.Length == 0) continue;
+                var date = doc.PostingDate ?? DateOnly.FromDateTime(doc.CreatedAt.ToOffset(TimeSpan.FromHours(7)).DateTime);
+                result[doc.Id] = new(doc.Id, doc.ExternalReference ?? doc.Number, date, medicines);
+            }
+            if (issues.Items.Count == 0 || (long)page * issues.PageSize >= issues.TotalCount) break;
+        }
+        return result.Values.OrderByDescending(issue => issue.Date).ToArray();
+    }
+
+    public async Task<IReadOnlyList<MaterialLot>> MaterialLotsAsync(Guid clinic, CancellationToken ct, bool medicines = false)
+    {
+        var today = DateOnly.FromDateTime(clock.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var materials = (await items.ListByClinicAsync(clinic, null, ct))
+            .Where(i => i.IsActive && (i.Medicine is not null) == medicines);
+        return (await batches.ListByClinicAsync(clinic, ct))
+            .Where(b => b.QuantityOnHand > 0 && b.ExpirationDate >= today)
+            .Join(materials, b => b.InventoryItemId, i => i.Id, (b, i) =>
+                new MaterialLot(i.Id, i.Code, i.Name, i.Unit, b.Id, b.BatchNumber, b.QuantityOnHand,
+                    b.UnitCost, b.ExpirationDate, DateOnly.FromDateTime(b.CreatedAt.ToOffset(TimeSpan.FromHours(7)).DateTime)))
+            .OrderBy(l => l.ItemName).ThenBy(l => l.ExpirationDate).ThenBy(l => l.ReceivedDate).ToArray();
+    }
+
+    public async Task<PagedResult<StockDocument>> ListAsync(Guid clinic, StockDocumentKind? kind, PagedQuery page, CancellationToken ct, Guid? patientId = null)
+    {
+        var result = await documents.ListAsync(clinic, kind, page, ct, patientId);
+        return result with { Items = result.Items.Select(Visible).ToArray() };
+    }
 
     public async Task<StockDocument?> GetAsync(Guid clinic, Guid id, CancellationToken ct) =>
-        await documents.GetAsync(id, ct) is { } doc && (doc.ClinicId == clinic || doc.DestinationClinicId == clinic) ? doc : null;
+        await documents.GetAsync(id, ct) is { } doc && (doc.ClinicId == clinic || doc.DestinationClinicId == clinic) ? Visible(doc) : null;
+
+    private bool InvalidDate(DateOnly? date) => date is { } value &&
+        (value == DateOnly.MinValue || value > DateOnly.FromDateTime(clock.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime));
+
+    private static bool ValidImage(string? value)
+    {
+        if (value is null) return true;
+        if (value.Length > 2_796_240) return false;
+        var parts = value.Split(',', 2);
+        if (parts.Length != 2) return false;
+        var bytes = new byte[2 * 1024 * 1024];
+        if (!Convert.TryFromBase64String(parts[1], bytes, out var length) || length < 8) return false;
+        return parts[0] switch
+        {
+            "data:image/jpeg;base64" => bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }),
+            "data:image/png;base64" => bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            _ => false
+        };
+    }
 
     public async Task<IReadOnlyList<TransferDestination>> ListDestinationsAsync(Guid clinic, CancellationToken ct) =>
         (await clinics.GetAllAsync(activeOnly: true, ct)).Where(other => other.Id != clinic)
@@ -36,6 +111,8 @@ public sealed class StockDocumentsService(
 
     public Task<Result<StockDocument>> PostReceiptAsync(Guid clinic, Guid actor, StockReceiptRequest request, CancellationToken ct)
     {
+        if (InvalidDate(request.PostingDate)) return Invalid("Ngày nhập không hợp lệ.");
+        if (!ValidImage(request.ImageDataUrl)) return Invalid("Chọn ảnh PNG hoặc JPEG tối đa 2 MB.");
         if (request.Lines is not { Count: > 0 and <= 50 } lines || request.ExternalReference?.Length > 100 ||
             lines.Any(line => line is null || line.ItemId == Guid.Empty || string.IsNullOrWhiteSpace(line.BatchNumber) ||
                 line.BatchNumber.Length > 100 || line.ExpirationDate == DateOnly.MinValue || line.Quantity < 1 ||
@@ -44,6 +121,7 @@ public sealed class StockDocumentsService(
 
         return PostAsync(clinic, actor, request.RequestId, StockDocumentKind.Receipt, request.Note, request, async (doc, token) =>
         {
+            doc = doc with { PostingDate = request.PostingDate, Paid = request.Paid, ImageDataUrl = request.ImageDataUrl };
             var supplier = request.SupplierId.HasValue ? await suppliers.GetAsync(clinic, request.SupplierId.Value, token) : null;
             if (request.SupplierId.HasValue && supplier is not { IsActive: true })
                 throw Failure("supplier.not_found", "Không có nhà cung cấp đang hoạt động tại chi nhánh.");
@@ -52,7 +130,7 @@ public sealed class StockDocumentsService(
             foreach (var line in lines)
             {
                 var item = await ActiveItemAsync(clinic, line.ItemId, token);
-                var batch = Value(InventoryBatch.Create(clinic, item.Id, line.BatchNumber!, line.ExpirationDate, line.Quantity, line.UnitCost, doc.CreatedAt));
+                var batch = Value(InventoryBatch.Create(clinic, item.Id, line.BatchNumber!, line.ExpirationDate, line.Quantity, line.UnitCost, doc.EffectiveAt));
                 await batches.AddAsync(batch, token);
                 await RecordAsync(batch, InventoryTransactionType.Import, line.Quantity, doc, token);
                 posted.Add(Snapshot(item, batch, line.Quantity));
@@ -126,23 +204,178 @@ public sealed class StockDocumentsService(
         }, ct);
     }
 
+    // Runs inside the prescription transaction. The caller must abort on any failure.
+    internal async Task<Result> SyncPrescriptionAsync(Prescription rx, Guid actor, CancellationToken ct)
+    {
+        var shared = rx.SharedIssueId.HasValue;
+        var previous = await documents.GetAsync(rx.SharedIssueId ?? rx.Id, ct);
+        if ((rx.StockPosted && previous is null) || (previous is not null &&
+            (previous.ClinicId != rx.ClinicId || previous.PatientId != rx.PatientId ||
+             previous.Kind != StockDocumentKind.Issue ||
+             (shared ? previous.IssuePurpose != StockIssuePurpose.Procedure || previous.Status != StockDocumentStatus.Posted ||
+                       !previous.Lines.Any(l => l.PrescriptionId == rx.Id)
+                     : previous.IssuePurpose != StockIssuePurpose.Prescription || previous.ExternalReference != rx.Code))))
+            return Result.Failure("inventory.conflict", "Phiếu kho không khớp với đơn thuốc. Vui lòng kiểm tra lại.");
+
+        var at = clock.UtcNow;
+        var clinic = await clinics.GetByIdAsync(rx.ClinicId, ct);
+        var patient = await patients.GetByIdAsync(rx.ClinicId, rx.PatientId, ct);
+        if (clinic is not { IsActive: true } || patient is null)
+            return Result.Failure("prescription.not_found", "Không tìm thấy hồ sơ bệnh nhân tại chi nhánh.");
+
+        var required = rx.Lines.Where(l => rx.Status != PrescriptionStatus.Cancelled && l.InventoryItemId.HasValue)
+            .GroupBy(l => l.InventoryItemId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
+        var lines = new List<StockDocumentLine>();
+        // Keep the original lots first. Only the difference changes physical stock.
+        if (previous?.Status == StockDocumentStatus.Posted)
+        {
+            foreach (var line in previous.Lines.Where(l => !shared || l.PrescriptionId == rx.Id))
+            {
+                var need = required.GetValueOrDefault(line.ItemId);
+                var keep = Math.Min(need, line.Quantity);
+                if (keep > 0)
+                {
+                    if (rx.Lines.Any(l => l.InventoryItemId == line.ItemId && l.Unit != line.Unit))
+                        return Result.Failure("inventory.unit_changed", "Đơn vị tính của thuốc đã thay đổi.");
+                    lines.Add(line with { Quantity = keep });
+                    required[line.ItemId] -= keep;
+                }
+                var returned = line.Quantity - keep;
+                if (returned == 0) continue;
+                if (await batches.GetByIdAsync(line.BatchId, ct) is not { } batch || batch.ClinicId != rx.ClinicId ||
+                    batch.InventoryItemId != line.ItemId || (long)batch.QuantityOnHand + returned > int.MaxValue)
+                    return Result.Failure("inventory.return_conflict", $"Không thể hoàn thuốc vào lô {line.BatchNumber}.");
+                _ = batch.SetCount(batch.QuantityOnHand + returned);
+                await batches.ReplaceAsync(batch, ct);
+                await ledger.AddAsync(InventoryTransaction.Create(rx.ClinicId, line.ItemId, batch.Id, batch.BatchNumber,
+                    InventoryTransactionType.PrescriptionReturn, returned, batch.UnitCost, rx.Code,
+                    rx.Status == PrescriptionStatus.Cancelled ? "Hủy đơn thuốc" : "Điều chỉnh đơn thuốc", at).Value!, ct);
+            }
+        }
+
+        foreach (var (itemId, quantity) in required)
+        {
+            if (quantity == 0) continue;
+            var item = await items.GetByIdAsync(itemId, ct);
+            if (item is null || item.ClinicId != rx.ClinicId || !item.IsActive ||
+                rx.Lines.Any(l => l.InventoryItemId == itemId && l.Unit != item.Unit))
+                return Result.Failure("prescription.inventory_item_unavailable",
+                    "Thuốc trong đơn đã ngừng sử dụng, đổi đơn vị tính hoặc không còn thuộc kho chi nhánh.");
+            var consumed = await fefo.ConsumeInTransactionAsync(new(rx.ClinicId, itemId, quantity,
+                InventoryTransactionType.PrescriptionDispense, rx.Code), ct, at);
+            if (consumed.IsFailure)
+                return Result.Failure(consumed.Error!.Code, $"{item.Name}: {consumed.Error.Message}");
+            lines.AddRange(ToLines(item, consumed.Value!));
+        }
+
+        var posted = lines.Count > 0;
+        if (shared && previous is not null)
+        {
+            // Preserve the other orders, direct sales and supplies on the same slip.
+            var combined = previous.Lines.Where(l => l.PrescriptionId != rx.Id)
+                .Concat(lines.GroupBy(l => l.BatchId).Select(group =>
+                    group.First() with { PrescriptionId = rx.Id, Quantity = group.Sum(l => l.Quantity) })).ToArray();
+            await documents.UpdateAsync(combined.Length > 0
+                ? previous with { Lines = combined, ExternalReference = LotReference(combined) }
+                : previous with { Status = StockDocumentStatus.Cancelled, ClosedBy = actor, ClosedAt = at,
+                    CloseReason = "Đã hoàn thuốc vào kho" }, ct);
+            rx.SetStockPosted(posted, previous.Id);
+            return Result.Success();
+        }
+
+        var doc = new StockDocument(rx.Id, rx.ClinicId, clinic.Name, StockDocumentKind.Issue,
+            posted ? StockDocumentStatus.Posted : StockDocumentStatus.Cancelled, null, null, null, null,
+            rx.Code, "Cấp thuốc theo đơn", previous?.CreatedBy ?? actor, previous?.CreatedAt ?? at,
+            posted ? null : actor, posted ? null : at, posted ? null : "Đã hoàn thuốc vào kho",
+            posted ? lines.GroupBy(l => l.BatchId).Select(g => g.First() with { Quantity = g.Sum(l => l.Quantity) }).ToArray()
+                : previous?.Lines ?? [], StockIssuePurpose.Prescription,
+            PatientId: patient.Id, PatientName: patient.FullName);
+        try
+        {
+            if (previous is null) await documents.AddAsync(doc, rx.Code, ct);
+            await documents.UpdateAsync(doc, ct);
+            rx.SetStockPosted(posted);
+            return Result.Success();
+        }
+        catch (DuplicateStockRecordException)
+        {
+            return Result.Failure("inventory.duplicate_request", "Đã có phiếu kho trùng mã. Vui lòng kiểm tra lại.");
+        }
+    }
+
+    private static string LotReference(IEnumerable<StockDocumentLine> lines)
+    {
+        var batches = lines.Select(l => l.BatchNumber).Distinct().ToArray();
+        var value = string.Join(", ", batches);
+        return value.Length <= 100 ? value : $"{batches.Length} lô";
+    }
+
+    private async Task LinkOrdersAsync(StockDocument doc, IReadOnlyList<StockDocumentLine> posted, CancellationToken ct)
+    {
+        if (doc.PatientId is not { } patientId || !user.HasPermission(Security.DefaultPermissions.Prescriptions.Read))
+            throw Failure("inventory.invalid_state", "Không có quyền xem đơn thuốc của bệnh nhân.");
+        var doctor = user.HasPermission(Security.DefaultPermissions.Prescriptions.Create)
+            ? await doctors.GetByUserIdAsync(doc.CreatedBy, ct) : null;
+        var doctorId = doctor?.IsAssignedTo(doc.ClinicId) == true ? doctor.Id : (Guid?)null;
+        foreach (var group in posted.Where(l => l.PrescriptionId.HasValue).GroupBy(l => l.PrescriptionId!.Value))
+        {
+            var rx = await prescriptions.GetAsync(doc.ClinicId, patientId, group.Key, ct);
+            if (rx is null || rx.StockPosted || (rx.Status == PrescriptionStatus.Issued
+                    ? !user.HasPermission(Security.DefaultPermissions.Prescriptions.Dispense) || rx.Lines.Any(l => !l.InventoryItemId.HasValue)
+                    : !rx.CanEditDraft(doc.CreatedBy, doctorId)))
+                throw Failure("inventory.invalid_state", "Đơn thuốc không còn có thể xuất. Vui lòng tải lại hồ sơ.");
+
+            var expected = rx.Lines.Where(l => l.InventoryItemId.HasValue)
+                .GroupBy(l => (Id: l.InventoryItemId!.Value, l.Unit)).ToDictionary(g => g.Key, g => g.Sum(l => (long)l.Quantity));
+            foreach (var item in group.GroupBy(l => (l.ItemId, l.Unit)))
+                if (!expected.Remove(item.Key, out var required) || required != item.Sum(l => (long)l.Quantity))
+                    throw Failure("inventory.stale_count", "Thuốc hoặc số lượng đã thay đổi. Vui lòng tải lại đơn.");
+            if (expected.Count > 0)
+                throw Failure("inventory.stale_count", "Phiếu xuất thiếu thuốc trong đơn. Vui lòng tải lại đơn.");
+
+            if (rx.Status == PrescriptionStatus.Issued && rx.Dispense(doc.CreatedBy, clock.UtcNow).IsFailure)
+                throw Failure("inventory.invalid_state", "Không thể cấp thuốc cho đơn này.");
+            rx.SetStockPosted(true, doc.Id);
+            await prescriptions.ReplaceAsync(rx, ct);
+        }
+    }
+
     public Task<Result<StockDocument>> PostIssueAsync(Guid clinic, Guid actor, StockIssueRequest request, CancellationToken ct)
     {
         var disposal = request.Purpose == StockIssuePurpose.Disposal;
+        var byLot = !disposal && request.Lines?.Any(l => l?.BatchId is not null) == true;
+        if (byLot && (request.PatientId is null || request.PostingDate is null ||
+            string.IsNullOrWhiteSpace(request.ExternalReference)))
+            return Invalid("Chọn bệnh nhân, nhập lô xuất và ngày xuất.");
+        if (!ValidImage(request.ImageDataUrl)) return Invalid("Chọn ảnh PNG hoặc JPEG tối đa 2 MB.");
+        if (InvalidDate(request.PostingDate) || request.ExternalReference?.Length > 100)
+            return Invalid("Ngày hoặc mã lô xuất không hợp lệ.");
+        if (request.PatientId.HasValue && (disposal || !CanReadPatients))
+            return Invalid("Không thể chọn bệnh nhân cho phiếu này.");
         if (request.Purpose is not (StockIssuePurpose.Procedure or StockIssuePurpose.Disposal) ||
-            request.Lines is not { Count: > 0 and <= 50 } lines ||
+            request.Lines is not { Count: > 0 and <= 500 } lines ||
+            lines.Count(l => l?.PrescriptionId is null) > 50 ||
             string.IsNullOrWhiteSpace(request.Note) ||
             lines.Any(line => line is null || line.ItemId == Guid.Empty || line.Quantity < 1 ||
-                (disposal ? line.BatchId is null || line.BatchId == Guid.Empty : line.BatchId.HasValue)) ||
-            lines.Select(line => (line.ItemId, line.BatchId)).Distinct().Count() != lines.Count)
+                ((disposal || byLot) && (line.BatchId is null || line.BatchId == Guid.Empty))) ||
+            (!byLot && lines.Any(l => l.PrescriptionId.HasValue)) ||
+            lines.Select(line => (line.ItemId, line.BatchId, line.PrescriptionId)).Distinct().Count() != lines.Count)
             return Invalid("Chọn mục đích xuất, điền lý do và số lượng. Khi xuất hủy, chọn lô cụ thể.");
 
         return PostAsync(clinic, actor, request.RequestId, StockDocumentKind.Issue, request.Note, request, async (doc, token) =>
         {
+            doc = doc with { PostingDate = request.PostingDate, ExternalReference = SupplierService.Text(request.ExternalReference),
+                ImageDataUrl = request.ImageDataUrl };
+            if (request.PatientId is { } patientId)
+            {
+                var patient = await patients.GetByIdAsync(clinic, patientId, token)
+                    ?? throw Failure("inventory.patient_not_found", "Không tìm thấy bệnh nhân tại chi nhánh.");
+                doc = doc with { PatientId = patientId, PatientName = patient.FullName };
+            }
             var posted = new List<StockDocumentLine>();
             foreach (var line in lines)
             {
-                if (!disposal)
+                if (!disposal && !byLot)
                 {
                     var item = await ActiveItemAsync(clinic, line.ItemId, token);
                     AddFefoLines(posted, await ConsumeAsync(item, line.Quantity, InventoryTransactionType.ProcedureExport, doc, token));
@@ -150,15 +383,28 @@ public sealed class StockDocumentsService(
                 }
                 if (await batches.GetByIdAsync(line.BatchId!.Value, token) is not { } batch ||
                     batch.ClinicId != clinic || batch.InventoryItemId != line.ItemId)
-                    throw Failure("inventory.batch_not_found", "Không tìm thấy lô cần xuất hủy tại chi nhánh.");
-                if (await items.GetByIdAsync(line.ItemId, token) is not { } itemToDispose || itemToDispose.ClinicId != clinic)
-                    throw Failure("inventory.item_not_found", "Không tìm thấy vật tư của lô cần xuất hủy.");
+                    throw Failure("inventory.batch_not_found", "Không tìm thấy lô của vật tư tại chi nhánh.");
+                if (await items.GetByIdAsync(line.ItemId, token) is not { } material || material.ClinicId != clinic)
+                    throw Failure("inventory.item_not_found", "Không tìm thấy vật tư của lô đã chọn.");
+                if (byLot && !material.IsActive)
+                    throw Failure("inventory.invalid_item", "Chỉ được chọn thuốc, dụng cụ và vật liệu đang hoạt động.");
+                if (byLot && batch.ExpirationDate < DateOnly.FromDateTime(doc.CreatedAt.ToOffset(TimeSpan.FromHours(7)).DateTime))
+                    throw Failure("inventory.expired", $"Lô {batch.BatchNumber} đã hết hạn.");
+                if (doc.PostingDate.HasValue && batch.CreatedAt >= doc.EffectiveAt.AddDays(1))
+                    throw Failure("inventory.invalid_date", "Ngày xuất không thể trước ngày nhập lô.");
                 var removed = batch.Consume(line.Quantity);
                 if (removed.IsFailure)
-                    throw Failure(removed.Error!.Code, $"Lô {batch.BatchNumber} không đủ tồn để xuất hủy.");
+                    throw Failure(removed.Error!.Code, $"Lô {batch.BatchNumber} chỉ còn {batch.QuantityOnHand} {material.Unit}.");
                 await batches.ReplaceAsync(batch, token);
-                await RecordAsync(batch, InventoryTransactionType.Disposal, line.Quantity, doc, token);
-                posted.Add(Snapshot(itemToDispose, batch, line.Quantity));
+                var transactionType = line.PrescriptionId.HasValue ? InventoryTransactionType.PrescriptionDispense :
+                    disposal ? InventoryTransactionType.Disposal : InventoryTransactionType.ProcedureExport;
+                await RecordAsync(batch, transactionType, line.Quantity, doc, token);
+                posted.Add(Snapshot(material, batch, line.Quantity) with { PrescriptionId = line.PrescriptionId });
+            }
+            if (posted.Any(l => l.PrescriptionId.HasValue))
+            {
+                await LinkOrdersAsync(doc, posted, token);
+                doc = doc with { ExternalReference = LotReference(posted) };
             }
             return doc with { IssuePurpose = request.Purpose, Lines = posted };
         }, ct);
@@ -272,16 +518,19 @@ public sealed class StockDocumentsService(
 
     private Task RecordAsync(InventoryBatch batch, InventoryTransactionType type, int quantity, StockDocument doc, CancellationToken ct) =>
         ledger.AddAsync(Value(InventoryTransaction.Create(batch.ClinicId, batch.InventoryItemId, batch.Id, batch.BatchNumber,
-            type, quantity, batch.UnitCost, doc.Number, doc.CloseReason ?? doc.Note, doc.ClosedAt ?? doc.CreatedAt)), ct);
+            type, quantity, batch.UnitCost, doc.Number, doc.CloseReason ?? doc.Note, doc.ClosedAt ?? doc.EffectiveAt)), ct);
 
     private async Task<IReadOnlyList<StockDocumentLine>> ConsumeAsync(InventoryItem item, int quantity,
         InventoryTransactionType type, StockDocument doc, CancellationToken ct)
     {
         var lines = Value(await fefo.ConsumeInTransactionAsync(new(doc.ClinicId, item.Id, quantity, type,
-            doc.Number, doc.Note), ct));
-        return lines.Select(line => new StockDocumentLine(item.Id, item.Code, item.Name, item.Unit, line.BatchId,
-            line.BatchNumber, line.ExpirationDate, line.ConsumedQuantity, line.UnitCost)).ToArray();
+            doc.Number, doc.Note), ct, doc.PostingDate.HasValue ? doc.EffectiveAt : null));
+        return ToLines(item, lines);
     }
+
+    private static StockDocumentLine[] ToLines(InventoryItem item, IEnumerable<BatchConsumptionResultDto> lines) =>
+        lines.Select(line => new StockDocumentLine(item.Id, item.Code, item.Name, item.Unit, line.BatchId,
+            line.BatchNumber, line.ExpirationDate, line.ConsumedQuantity, line.UnitCost, IsMedicine: item.Medicine is not null)).ToArray();
 
     private static void AddFefoLines(List<StockDocumentLine> posted, IEnumerable<StockDocumentLine> lines)
     {
@@ -291,7 +540,8 @@ public sealed class StockDocumentsService(
     }
 
     private static StockDocumentLine Snapshot(InventoryItem item, InventoryBatch batch, int quantity) =>
-        new(item.Id, item.Code, item.Name, item.Unit, batch.Id, batch.BatchNumber, batch.ExpirationDate, quantity, batch.UnitCost);
+        new(item.Id, item.Code, item.Name, item.Unit, batch.Id, batch.BatchNumber, batch.ExpirationDate, quantity, batch.UnitCost,
+            IsMedicine: item.Medicine is not null);
     private static T Value<T>(Result<T> result) => result.IsSuccess ? result.Value! : throw Failure(result.Error!.Code, result.Error.Message);
     private static StockFailure Failure(string code, string message) => new(code, message);
     private static Task<Result<StockDocument>> Invalid(string message) =>

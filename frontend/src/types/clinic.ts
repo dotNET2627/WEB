@@ -20,6 +20,7 @@ export interface CreateClinicRequest {
   description?: string;
   openingHours?: Record<string, string>;
   logo?: string;
+  password?: string;
 }
 
 export interface UpdateClinicRequest {
@@ -30,6 +31,7 @@ export interface UpdateClinicRequest {
   description?: string;
   openingHours?: Record<string, string>;
   logo?: string;
+  password?: string;
   isActive?: boolean;
 }
 

@@ -12,4 +12,5 @@ public interface IPrescriptionRepository
         Guid? draftCreatorId, bool canReview);
     Task AddAsync(Prescription prescription, CancellationToken ct);
     Task ReplaceAsync(Prescription prescription, CancellationToken ct);
+    Task DeleteDraftAsync(Guid clinicId, Guid patientId, Guid id, CancellationToken ct);
 }

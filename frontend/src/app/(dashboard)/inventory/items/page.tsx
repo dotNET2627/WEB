@@ -1,5 +1,5 @@
-import { InventoryView } from "@/features/inventory/InventoryView";
+import { InventoryWorkspace } from "@/features/inventory/InventoryWorkspace";
 
-export default function InventoryItemsPage() {
-  return <InventoryView />;
+export default function Page() {
+  return <InventoryWorkspace view="items" />;
 }

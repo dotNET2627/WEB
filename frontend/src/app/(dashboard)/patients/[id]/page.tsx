@@ -17,6 +17,7 @@ import { PatientTreatmentPlansTab } from "@/features/patients/PatientTreatmentPl
 import { PatientFinanceTab } from "@/features/patients/PatientFinanceTab";
 import { PatientTreatmentProgressTab } from "@/features/patients/PatientTreatmentProgressTab";
 import { PatientPrescriptionsTab } from "@/features/patients/PatientPrescriptionsTab";
+import { PatientMaterialsTab } from "@/features/patients/PatientMaterialsTab";
 import { PatientPortalAccessPanel } from "@/features/patients/portal/PatientPortalAccessPanel";
 import {
   ArrowLeft,
@@ -33,6 +34,7 @@ import {
   ClipboardList,
   Image as ImageIcon,
   Pill,
+  Package,
   ShieldAlert,
   Clock
 } from "lucide-react";
@@ -104,6 +106,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
     { id: "treatment-progress", label: "Quá trình điều trị", icon: ClipboardList },
     { id: "images", label: "Hình ảnh", icon: ImageIcon },
     ...(hasPermission("prescriptions.read") ? [{ id: "prescriptions", label: "Đơn thuốc", icon: Pill }] : []),
+    ...(hasPermission("inventory.read") ? [{ id: "materials", label: "Dụng cụ vật liệu", icon: Package }] : []),
     { id: "history", label: "Tiền sử bệnh lý", icon: ShieldAlert },
     { id: "appointments", label: "Lịch hẹn & Lịch sử khám", icon: Clock },
     ...(canManagePortal ? [{ id: "portal", label: "Cổng bệnh nhân", icon: ShieldCheck }] : []),
@@ -391,6 +394,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
         {activeTab === "treatment-progress" && <PatientTreatmentProgressTab patient={patient} />}
         {activeTab === "images" && <MedicalImageGallery patientId={patient.id} />}
         {activeTab === "prescriptions" && <PatientPrescriptionsTab patient={patient} />}
+        {activeTab === "materials" && <PatientMaterialsTab key={patient.id} patient={patient} />}
         {activeTab === "history" && (
           <MedicalHistoryTab
             patientId={patient.id}
