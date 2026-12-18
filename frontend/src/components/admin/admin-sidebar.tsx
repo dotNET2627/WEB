@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ClipboardList, LayoutDashboard, Loader2, LogOut, Settings, ShieldCheck, User, Users } from "lucide-react";
+import { Building2, ClipboardList, LayoutDashboard, Loader2, LogOut, Settings, ShieldCheck, User, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { SITE } from "@/config/site";
 
@@ -20,7 +20,8 @@ const sections = [
     items: [
       { href: "/admin/roles", label: "Vai trò & phân quyền", icon: ShieldCheck },
       { href: "/admin/clinics", label: "Chi nhánh", icon: Building2 },
-      { href: "/admin/users", label: "Quản lý nhân sự", icon: Users }
+      { href: "/admin/users", label: "Quản lý nhân sự", icon: Users },
+      { href: "/admin/payroll", label: "Lương & Thưởng", icon: Wallet }
     ]
   },
   {
