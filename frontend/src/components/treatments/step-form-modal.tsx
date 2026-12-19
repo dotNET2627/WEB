@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import type { TreatmentStep, CreateTreatmentStepRequest, UpdateTreatmentStepRequest } from "@/types/treatment-step";
 import type { DentalService } from "@/types/service";
 import type { Doctor } from "@/types/doctor";
+import { useAuth } from "@/hooks/useAuth";
 import { X, Check } from "lucide-react";
 
 interface StepFormModalProps {
@@ -25,12 +26,15 @@ export function StepFormModal({
   doctors,
   nextOrderIndex = 0
 }: StepFormModalProps) {
+  const { user, hasPermission } = useAuth();
+  const canManageFinance = hasPermission("invoices.read") || hasPermission("invoices.pay");
+  const currentDoctor = doctors.find((d) => d.userId === user?.id);
   const [stepName, setStepName] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [doctorId, setDoctorId] = useState("");
   const [toothNumber, setToothNumber] = useState("");
   const [cost, setCost] = useState<number>(0);
-  const [orderIndex, setOrderIndex] = useState<number>(0);
+  const [orderIndex, setOrderIndex] = useState<number>(1);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,27 +46,29 @@ export function StepFormModal({
       setDoctorId(initialStep.doctorId || "");
       setToothNumber(initialStep.toothNumber || "");
       setCost(initialStep.cost || 0);
-      setOrderIndex(initialStep.orderIndex || 0);
+      setOrderIndex(initialStep.orderIndex || 1);
       setNotes(initialStep.notes || "");
     } else {
       setStepName("");
       setServiceId("");
-      setDoctorId("");
+      setDoctorId(currentDoctor?.id || "");
       setToothNumber("");
       setCost(0);
       setOrderIndex(nextOrderIndex);
       setNotes("");
     }
     setError(null);
-  }, [initialStep, nextOrderIndex, isOpen]);
+  }, [initialStep, nextOrderIndex, isOpen, currentDoctor?.id]);
 
-  // Tự động điền tên và giá nếu chọn dịch vụ
+  // Tự động điền tên và giá theo dịch vụ đã chọn
   const handleServiceChange = (id: string) => {
     setServiceId(id);
     const selected = services.find((s) => s.id === id);
     if (selected) {
       if (!stepName) setStepName(selected.name);
-      if (cost === 0) setCost(selected.unitPrice || 0);
+      setCost(selected.unitPrice || 0);
+    } else if (!canManageFinance) {
+      setCost(0);
     }
   };
 
@@ -192,21 +198,30 @@ export function StepFormModal({
                 min="0"
                 step="1000"
                 value={cost}
-                onChange={(e) => setCost(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                readOnly={!canManageFinance}
+                disabled={!canManageFinance}
+                onChange={(e) => {
+                  if (canManageFinance) setCost(Number(e.target.value));
+                }}
+                className={`w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm focus:border-brand focus:outline-none ${
+                  !canManageFinance
+                    ? "cursor-not-allowed bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]"
+                    : "bg-[var(--background)]"
+                }`}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Thứ tự giai đoạn (Order)
+                Thứ tự giai đoạn (Tự động)
               </label>
               <input
                 type="number"
-                min="0"
+                min="1"
                 value={orderIndex}
-                onChange={(e) => setOrderIndex(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                readOnly
+                disabled
+                className="w-full cursor-not-allowed rounded-lg border border-[var(--border)] bg-[var(--color-surface-muted)] px-3 py-2 text-sm text-[var(--color-text-muted)] focus:outline-none"
               />
             </div>
           </div>

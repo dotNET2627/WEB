@@ -521,7 +521,7 @@ export function TreatmentStepsManager({ plan, doctors, canEdit, onClose }: Treat
           initialStep={editingStep}
           services={services}
           doctors={doctors}
-          nextOrderIndex={steps.length}
+          nextOrderIndex={steps.length > 0 ? Math.max(...steps.map((s) => s.orderIndex)) + 1 : 1}
         />
       )}
     </div>
