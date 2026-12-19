@@ -1,4 +1,5 @@
 using DentalManagement.Infrastructure.Persistence.Documents;
+using DentalManagement.Application.Administration;
 using DentalManagement.Application.Patients;
 using DentalManagement.Infrastructure.Persistence.Repositories;
 using MongoDB.Bson;
@@ -337,6 +338,11 @@ public sealed class MongoIndexInitializer
                     .Descending(document => document.CompletedAt),
                 new CreateIndexOptions { Name = "ix_treatment_steps_clinic_status_completed_at" }),
             cancellationToken: cancellationToken);
+
+        await _context.Database.GetCollection<EmployeeProfile>(MongoEmployeeRepository.Collection)
+            .Indexes.CreateOneAsync(new CreateIndexModel<EmployeeProfile>(
+                Builders<EmployeeProfile>.IndexKeys.Ascending(x => x.ClinicId).Descending(x => x.CreatedAt).Ascending(x => x.Id),
+                new CreateIndexOptions { Name = "ix_employees_clinic_created" }), cancellationToken: cancellationToken);
 
         // Expenses (Financial Dashboard & Stock Receipt deduplication)
         await _context.Expenses.Indexes.CreateManyAsync(

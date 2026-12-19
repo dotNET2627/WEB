@@ -1,4 +1,6 @@
 export const auditOperationLabels: Record<string, string> = {
+  "employee.create": "Thêm hồ sơ nhân viên",
+  "employee.update": "Cập nhật hồ sơ nhân viên",
   "staff.create": "Tạo tài khoản",
   "staff.profile": "Chỉnh sửa thông tin nhân viên",
   "staff.assignments": "Đổi phân công",
@@ -65,6 +67,7 @@ export const auditEntityLabels: Record<string, string> = {
   bonus: "Khoản thưởng",
   clinic: "Chi nhánh",
   doctor: "Bác sĩ",
+  employee: "Nhân viên",
   invoice: "Hóa đơn",
   patient: "Bệnh nhân",
   payroll_period: "Kỳ lương",

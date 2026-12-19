@@ -27,6 +27,7 @@ import {
   CreditCard,
   History,
   UserCheck,
+  ContactRound,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -81,6 +82,7 @@ const allSections: NavItem[] = [
     icon: Stethoscope,
     children: [
       { href: "/dental/doctors", label: "Bác sĩ & Ca trực", icon: Stethoscope, requiredPermission: "doctors.read" },
+      { href: "/dental/employees", label: "Thông tin nhân viên", icon: ContactRound, requiredPermission: "settings.manage" },
       { href: "/dental/clinic-users", label: "Tài khoản nhân sự", icon: UserCheck, requiredPermission: "settings.manage" },
     ],
   },

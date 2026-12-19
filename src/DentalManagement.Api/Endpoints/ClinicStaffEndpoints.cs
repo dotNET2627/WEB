@@ -39,6 +39,23 @@ public static class ClinicStaffEndpoints
                 ICurrentUser current, HttpContext context, CancellationToken ct) =>
                 ToResponse(await service.RemoveAsync(current.ClinicId!.Value, id, request, IpAddress(context), ct)));
 
+        var profiles = endpoints.MapGroup("/api/v1/clinic/employees")
+            .WithTags("Clinic employees")
+            .RequireAuthorization(DefaultPermissions.System.ManageSettings)
+            .RequireClinic();
+        profiles.MapGet("", async (int? page, int? pageSize, string? search, bool? isActive,
+            EmployeeDirectory directory, CancellationToken ct) =>
+        {
+            if (!ValidPaging(page, pageSize) || search is { Length: > 200 })
+                return Results.Problem(statusCode: 400, detail: "Tham số phân trang hoặc tìm kiếm không hợp lệ.");
+            return Results.Ok(await directory.ListAsync(new(page ?? 1, pageSize ?? 20), search, isActive, ct));
+        });
+        profiles.MapPost("", async (SaveEmployee request, EmployeeDirectory directory, HttpContext context, CancellationToken ct) =>
+            ToResponse(await directory.SaveAsync(null, request, IpAddress(context), ct)));
+        profiles.MapPut("/{id:guid}", async (Guid id, SaveEmployee request, EmployeeDirectory directory,
+            HttpContext context, CancellationToken ct) =>
+            ToResponse(await directory.SaveAsync(id, request, IpAddress(context), ct)));
+
         return endpoints;
     }
 
@@ -53,7 +70,7 @@ public static class ClinicStaffEndpoints
         if (result.IsSuccess) return Results.NoContent();
         var status = result.Error!.Code switch
         {
-            "staff.not_found" => 404,
+            "staff.not_found" or "employee.not_found" => 404,
             "staff.protected" => 403,
             _ => 400
         };

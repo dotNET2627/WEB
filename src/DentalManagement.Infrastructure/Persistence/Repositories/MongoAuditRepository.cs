@@ -94,6 +94,7 @@ public sealed class MongoAuditRepository(MongoDatabaseContext database, MongoSes
             EntityName = entry.EntityId is not Guid id ? null : entry.Entity switch
             {
                 "patient" => patients.GetValueOrDefault(id)?.Name,
+                "employee" => entry.EntityName,
                 "staff" or "user" => id == entry.ActorId || (clinicId.HasValue && entry.ClinicId == clinicId)
                     ? staff.GetValueOrDefault(id) : StaffName(id),
                 "doctor" when doctors.TryGetValue(id, out var doctor) => staff.GetValueOrDefault(doctor.UserId),

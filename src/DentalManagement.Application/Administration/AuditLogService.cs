@@ -87,6 +87,7 @@ public sealed class AuditLogService(
                 "invoice" when canReadInvoices => entry.EntityName,
                 "receipt" or "bank_transfer" when canReadInvoices => entry.EntityName ?? SnapshotName(entry),
                 "doctor" when canReadDoctors => entry.EntityName,
+                "employee" when current.HasPermission(DefaultPermissions.System.ManageSettings) => entry.EntityName,
                 "staff" or "user" => entry.EntityName ?? (entry.EntityId == entry.ActorId ? actor?.FullName : null),
                 "role" or "payroll_period" or "bonus" or "service" or "services" or "auditLogs"
                     => entry.EntityName ?? SnapshotName(entry),

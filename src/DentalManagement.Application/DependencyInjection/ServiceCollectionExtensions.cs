@@ -57,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DentalManagement.Application.Prescriptions.PrescriptionService>();
         services.AddScoped<DentalManagement.Application.Administration.StaffAdministration>();
         services.AddScoped<DentalManagement.Application.Administration.ClinicStaffAdministration>();
+        services.AddScoped<DentalManagement.Application.Administration.EmployeeDirectory>();
         services.AddScoped<DentalManagement.Application.Administration.AuditReview>();
         services.AddScoped<DentalManagement.Application.Administration.AuditLogService>();
         services.AddScoped<DentalManagement.Application.Administration.PayrollAdministration>();

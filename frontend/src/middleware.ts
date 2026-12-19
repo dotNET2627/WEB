@@ -46,6 +46,7 @@ const KNOWN_ROUTE_PREFIXES = [
   "/dental/audit-logs",
   "/dental/clinics",
   "/dental/clinic-users",
+  "/dental/employees",
   "/dental/doctors",
   "/dental/inventory",
   "/dental/invoices",
