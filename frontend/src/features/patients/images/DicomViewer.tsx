@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api-client";
 import { readNativeDicom, type NativeDicom } from "@/lib/dicom";
 import type { MedicalImage } from "@/types/patient";
 
-export function DicomViewer({ image, transform }: { image: MedicalImage; transform: CSSProperties }) {
+export function DicomViewer({ image, transform }: { image: Pick<MedicalImage, "url" | "title">; transform: CSSProperties }) {
   const [result, setResult] = useState<{ data: NativeDicom } | { error: string }>();
   useEffect(() => {
     const controller = new AbortController();

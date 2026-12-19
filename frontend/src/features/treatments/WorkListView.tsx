@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Filter, Plus, RefreshCw, Search } from "lucide-react";
+import { ArrowRight, Filter, ImageIcon, Plus, RefreshCw, Search } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { useToast } from "@/components/ui/toast";
-import { ProgressForm } from "@/features/patients/PatientTreatmentProgressTab";
+import { Drawer } from "@/components/ui/drawer";
+import { MedicalImageUploadDialog } from "@/features/patients/images/MedicalImageUploadDialog";
+import { MedicalImagePreview } from "@/features/patients/images/MedicalImageGallery";
+import { DicomViewer } from "@/features/patients/images/DicomViewer";
 import { useAuth } from "@/hooks/useAuth";
 import { patientService } from "@/services/patient-service";
 import type { PagedResponse } from "@/types/api";
-import type { PatientDetail, TreatmentWorkRow } from "@/types/patient";
+import type { TreatmentWorkRow } from "@/types/patient";
 
 const scopes = [
   ["patient", "Bệnh nhân", "Tên hoặc mã bệnh nhân"],
@@ -29,14 +31,13 @@ export function WorkListView() {
 }
 
 function WorkList({ canAdd }: { canAdd: boolean }) {
-  const { showToast } = useToast();
   const [filter, setFilter] = useState(initial);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<PagedResponse<TreatmentWorkRow>>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [opening, setOpening] = useState("");
-  const [patient, setPatient] = useState<PatientDetail | null>(null);
+  const [dialog, setDialog] = useState<{ mode: "upload" | "view"; row: TreatmentWorkRow }>();
+  const [imageIndex, setImageIndex] = useState(0);
   const invalid = !!(filter.from && filter.to && filter.from > filter.to);
   const filtered = !!(filter.search || filter.from || filter.to);
 
@@ -79,18 +80,6 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [filter, invalid, revision]);
 
-  async function add(row: TreatmentWorkRow) {
-    if (opening) return;
-    setOpening(row.id);
-    try {
-      setPatient(await patientService.getById(row.patientId));
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Không mở được hồ sơ bệnh nhân.", "error");
-    } finally {
-      setOpening("");
-    }
-  }
-
   const columns: Column<TreatmentWorkRow>[] = [
     { key: "patientName", header: "Bệnh nhân", width: "19%", render: row => (
       <Link href={`/dental/patients/${row.patientId}?tab=treatment-progress`} title="Mở quá trình điều trị"
@@ -107,15 +96,19 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
     { key: "date", header: "Thời gian", width: "142px", align: "center", sortable: true, render: row =>
       <time dateTime={row.date} className="whitespace-nowrap tabular-nums">{row.date.split("-").reverse().join("/")}</time> },
   ];
-  if (canAdd) columns.push({
-    key: "add", header: "", width: "68px", align: "right", render: row => (
-      <button type="button" disabled={!!opening} onClick={() => add(row)}
-        title="Thêm lần điều trị" aria-label={`Thêm lần điều trị cho ${row.patientName}`}
-        className="inline-grid size-9 cursor-pointer place-items-center rounded-lg bg-teal-800 text-white hover:bg-teal-900 disabled:opacity-60">
-        {opening === row.id ? <RefreshCw className="size-4 animate-spin" /> : <Plus className="size-5" />}
-      </button>
-    ),
+  columns.push({
+    key: "images", header: "Hình ảnh", width: "86px", align: "center", render: row => {
+      const hasImages = Boolean(row.images?.length);
+      if (!hasImages && !canAdd) return "—";
+      const label = hasImages ? "Xem hình ảnh" : "Thêm hình ảnh";
+      return <button type="button" title={label} aria-label={`${label} · ${row.patientName} · ${row.date}`}
+        onClick={() => { setImageIndex(0); setDialog({ mode: hasImages ? "view" : "upload", row }); }}
+        className="inline-grid size-9 cursor-pointer place-items-center rounded-lg bg-teal-800 text-white hover:bg-teal-900">
+        {hasImages ? <ImageIcon className="size-5" /> : <Plus className="size-5" />}
+      </button>;
+    },
   });
+  const image = dialog?.mode === "view" ? dialog.row.images[imageIndex] : undefined;
 
   return (
     <section aria-label="Công việc" className="min-w-0 space-y-5">
@@ -161,11 +154,27 @@ function WorkList({ canAdd }: { canAdd: boolean }) {
           emptyTitle="Chưa có lần điều trị nào"
           emptyDescription="Các lần điều trị được ghi trong hồ sơ bệnh nhân tại chi nhánh này sẽ xuất hiện ở đây." />
       )}
-      {patient && <ProgressForm patient={patient} onClose={() => setPatient(null)} onSaved={() => {
-        setPatient(null);
-        change({ ...initial, pageSize: filter.pageSize });
-        showToast("Đã lưu lần điều trị vào hồ sơ bệnh nhân.", "success");
-      }} />}
+      {dialog?.mode === "upload" && <MedicalImageUploadDialog patientId={dialog.row.patientId}
+        treatmentProgressId={dialog.row.id} initialDate={dialog.row.date} description={dialog.row.patientName}
+        onClose={() => setDialog(undefined)} onUploaded={reload} />}
+      {dialog?.mode === "view" && image && <Drawer isOpen width="wide" title="Hình ảnh điều trị"
+        description={`${dialog.row.patientName} · ${dialog.row.date.split("-").reverse().join("/")}`}
+        onClose={() => setDialog(undefined)}
+        footer={canAdd && <button type="button" className="ui-button-primary"
+          onClick={() => setDialog({ mode: "upload", row: dialog.row })}><Plus size={16} /> Thêm hình ảnh</button>}>
+        {dialog.row.images.length > 1 && <label className="mb-3 block text-sm">Chọn ảnh
+          <select className="ui-field" value={imageIndex} onChange={event => setImageIndex(Number(event.target.value))}>
+            {dialog.row.images.map((item, index) => <option key={item.id} value={index}>{item.title}</option>)}
+          </select></label>}
+        <figure>
+          <div className="relative flex h-[min(56vh,32rem)] flex-col overflow-hidden rounded-lg bg-slate-900">
+            {image.contentType.startsWith("image/")
+              ? <MedicalImagePreview image={image} className="object-contain" />
+              : <DicomViewer key={image.id} image={image} transform={{}} />}
+          </div>
+          <figcaption className="mt-2 text-sm">{image.title}</figcaption>
+        </figure>
+      </Drawer>}
     </section>
   );
 }

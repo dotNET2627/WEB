@@ -15,8 +15,10 @@ public sealed record TreatmentProgressEntry(Guid Id, Guid ClinicId, Guid Patient
 public sealed record TreatmentWorkQuery(int Page = 1, int PageSize = 20, string Scope = "patient",
     string? Search = null, DateOnly? From = null, DateOnly? To = null, bool Ascending = false);
 
+public sealed record TreatmentWorkImage(Guid Id, string Title, string ContentType, string Url);
+
 public sealed record TreatmentWorkRow(Guid Id, Guid PatientId, string PatientName, string? PatientCode,
-    string? DoctorName, string CurrentTreatment, string NextTreatment, DateOnly Date);
+    string? DoctorName, string CurrentTreatment, string NextTreatment, DateOnly Date, IReadOnlyList<TreatmentWorkImage> Images);
 
 public interface ITreatmentProgressRepository
 {

@@ -13,13 +13,14 @@ const isDicomFile = (name: string) => /\.(dcm|dicom)$/i.test(name);
 interface UploadProps {
   patientId: string;
   description?: string;
+  treatmentProgressId?: string;
   initialDate?: string;
   onClose: () => void;
   onUploaded?: (image: MedicalImage) => void;
 }
 
 export function MedicalImageUploadDialog({
-  patientId, description, initialDate, onClose, onUploaded,
+  patientId, description, treatmentProgressId, initialDate, onClose, onUploaded,
 }: UploadProps) {
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -66,6 +67,7 @@ export function MedicalImageUploadDialog({
     try {
       const form = new FormData();
       form.append("file", uploadFile);
+      if (treatmentProgressId) form.append("treatmentProgressId", treatmentProgressId);
       form.append("title", uploadTitle.trim());
       form.append("type", "xray");
       if (uploadDate) form.append("capturedAt", `${uploadDate}T00:00:00+07:00`);

@@ -42,8 +42,18 @@ public sealed class MongoTreatmentProgressRepository(MongoDatabaseContext db, Mo
             ? rows.OrderBy(x => x.entry.Date).ThenBy(x => x.entry.CreatedAt).ThenBy(x => x.entry.Id)
             : rows.OrderByDescending(x => x.entry.Date).ThenByDescending(x => x.entry.CreatedAt).ThenByDescending(x => x.entry.Id);
         var page = await sorted.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct);
+
+        var entryIds = page.Select(x => (Guid?)x.entry.Id).ToArray();
+        var images = await db.MedicalImages.Find(image => image.ClinicId == clinic && entryIds.Contains(image.TreatmentProgressId))
+            .SortBy(image => image.CreatedAt).ThenBy(image => image.Id)
+            .Project(image => new { image.Id, image.PatientId, image.TreatmentProgressId, image.Title, image.ContentType })
+            .ToListAsync(ct);
+        var byEntry = images.ToLookup(image => (image.PatientId, image.TreatmentProgressId!.Value),
+            image => new TreatmentWorkImage(image.Id, image.Title, image.ContentType,
+                $"/api/v1/patients/{image.PatientId}/images/{image.Id}/content"));
         return new(page.Select(x => new TreatmentWorkRow(x.entry.Id, x.entry.PatientId, x.FullName, x.PatientCode,
-            x.entry.DoctorName, x.entry.CurrentTreatment, x.entry.NextTreatment, x.entry.Date)).ToArray(),
+            x.entry.DoctorName, x.entry.CurrentTreatment, x.entry.NextTreatment, x.entry.Date,
+            byEntry[(x.entry.PatientId, x.entry.Id)].ToArray())).ToArray(),
             query.Page, query.PageSize, total);
     }
 

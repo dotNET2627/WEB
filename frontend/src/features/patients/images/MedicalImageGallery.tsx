@@ -28,7 +28,7 @@ interface MedicalImageGalleryProps {
 
 const isDicomType = (type: string) => /^application\/(x-)?dicom$/i.test(type);
 
-function MedicalImagePreview({ image, className }: { image: MedicalImage; className: string }) {
+export function MedicalImagePreview({ image, className }: { image: Pick<MedicalImage, "url" | "title" | "contentType">; className: string }) {
   const [preview, setPreview] = useState<{ path: string; src: string | null }>();
   const canPreview = image.contentType.startsWith("image/");
 

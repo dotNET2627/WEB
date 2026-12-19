@@ -9,6 +9,7 @@ internal static class MedicalImageDocumentMapper
     {
         Id = image.Id,
         ClinicId = image.ClinicId,
+        TreatmentProgressId = image.TreatmentProgressId,
         PatientId = image.PatientId,
         Type = image.Type.ToToken(),
         Title = image.Title,
@@ -44,7 +45,8 @@ internal static class MedicalImageDocumentMapper
             document.Notes,
             document.CapturedAt,
             document.UploadedBy,
-            document.ComparisonRole);
+            document.ComparisonRole,
+            document.TreatmentProgressId);
 
         image.SetAuditDates(document.CreatedAt, document.UpdatedAt);
         return image;

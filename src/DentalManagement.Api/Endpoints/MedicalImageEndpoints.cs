@@ -69,6 +69,8 @@ public static class MedicalImageEndpoints
             [FromForm] string? notes,
             [FromForm] DateTimeOffset? capturedAt,
             [FromForm] string? comparisonRole,
+            [FromForm] Guid? treatmentProgressId,
+            [FromServices] DentalManagement.Application.Patients.ITreatmentProgressRepository progress,
             [FromServices] ICurrentUser user,
             [FromServices] MedicalImageService service,
             CancellationToken ct) =>
@@ -80,6 +82,10 @@ public static class MedicalImageEndpoints
                     ["file"] = ["Tệp ảnh là bắt buộc (jpg/png/dicom, tối đa 15 MB)."]
                 });
             }
+
+            if (treatmentProgressId is Guid entryId &&
+                await progress.FindAsync(user.ClinicId!.Value, patientId, entryId, ct) is null)
+                return Results.Problem(statusCode: 404, detail: "Không tìm thấy lần điều trị trong hồ sơ này.");
 
             var command = new UploadMedicalImageCommand(
                 user.ClinicId!.Value,
@@ -93,7 +99,8 @@ public static class MedicalImageEndpoints
                 notes,
                 capturedAt,
                 user.UserId?.ToString(),
-                comparisonRole);
+                comparisonRole,
+                treatmentProgressId);
 
             await using var content = file.OpenReadStream();
             var result = await service.UploadAsync(command, content, ct);

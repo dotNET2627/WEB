@@ -155,6 +155,7 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
         const data = new FormData();
         const baseName = item.file.name.replace(/\.[^/.]+$/, "").trim();
         data.append("file", item.file);
+        data.append("treatmentProgressId", saved.id);
         data.append("title", (baseName || `Ảnh điều trị ${displayDate(form.date)}`).slice(0, 200));
         data.append("type", "xray");
         data.append("capturedAt", `${form.date}T00:00:00+07:00`);

@@ -67,7 +67,8 @@ public sealed class MedicalImage : AuditableEntity
         string? notes = null,
         DateTimeOffset? capturedAt = null,
         string? uploadedBy = null,
-        string? comparisonRole = null)
+        string? comparisonRole = null,
+        Guid? treatmentProgressId = null)
         : base(id)
     {
         if (clinicId == Guid.Empty)
@@ -119,6 +120,7 @@ public sealed class MedicalImage : AuditableEntity
         CapturedAt = capturedAt;
         UploadedBy = string.IsNullOrWhiteSpace(uploadedBy) ? null : uploadedBy.Trim();
         ComparisonRole = comparisonRole;
+        TreatmentProgressId = treatmentProgressId;
     }
 
     public Guid ClinicId { get; }
@@ -142,4 +144,5 @@ public sealed class MedicalImage : AuditableEntity
 
     public string? UploadedBy { get; }
     public string? ComparisonRole { get; }
+    public Guid? TreatmentProgressId { get; }
 }

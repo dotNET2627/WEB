@@ -4,6 +4,9 @@ namespace DentalManagement.Infrastructure.Persistence.Documents;
 
 public sealed class MedicalImageDocument : MongoDocument
 {
+    [BsonElement("treatmentProgressId"), BsonIgnoreIfNull]
+    public Guid? TreatmentProgressId { get; init; }
+
     [BsonElement("clinicId")]
     public Guid ClinicId { get; init; }
 

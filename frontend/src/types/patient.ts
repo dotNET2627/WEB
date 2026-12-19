@@ -111,6 +111,7 @@ export interface TreatmentProgressEntry extends TreatmentProgressInput {
 }
 
 export interface TreatmentWorkRow {
+  images: Pick<MedicalImage, "id" | "title" | "url" | "contentType">[];
   id: string;
   patientId: string;
   patientName: string;

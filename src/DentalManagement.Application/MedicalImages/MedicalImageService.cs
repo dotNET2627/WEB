@@ -64,7 +64,8 @@ public sealed class MedicalImageService(
             command.Notes,
             command.CapturedAt,
             command.UploadedBy,
-            command.ComparisonRole);
+            command.ComparisonRole,
+            command.TreatmentProgressId);
 
         try
         {
@@ -177,7 +178,8 @@ public sealed record UploadMedicalImageCommand(
     string? Notes = null,
     DateTimeOffset? CapturedAt = null,
     string? UploadedBy = null,
-    string? ComparisonRole = null);
+    string? ComparisonRole = null,
+    Guid? TreatmentProgressId = null);
 
 public sealed record MedicalImageFile(Stream Content, string ContentType);
 
