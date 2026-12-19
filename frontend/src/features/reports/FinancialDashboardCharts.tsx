@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { BarChart3, PieChart as PieChartIcon, TrendingDown, TrendingUp } from "lucide-react";
 import { formatVND } from "@/lib/format";
+import { EXPENSE_CATEGORY_LABELS } from "@/types/expense";
 import type {
   ExpenseCategoryBreakdownDto,
   FinancialChartDataPoint,
@@ -32,19 +33,6 @@ const EXPENSE_COLORS = [
   "#64748b",
   "#dc2626",
 ];
-
-const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
-  Supplies: "Vật tư nha khoa",
-  Utilities: "Điện nước & Tiện ích",
-  Rent: "Thuê mặt bằng",
-  Salaries: "Lương & Thưởng",
-  Marketing: "Marketing",
-  Equipment: "Trang thiết bị",
-  Maintenance: "Bảo trì & Sửa chữa",
-  Insurance: "Bảo hiểm",
-  ProfessionalFees: "Phí chuyên môn",
-  Other: "Chi phí khác",
-};
 
 function formatDateKey(key: string): string {
   const parts = key.split("-");

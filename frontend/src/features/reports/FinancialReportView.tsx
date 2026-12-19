@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { reportService } from "@/services/report-service";
+import { expenseService } from "@/services/expense-service";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  EXPENSE_CATEGORY_LABELS,
+  EXPENSE_PAYMENT_METHOD_LABELS,
+  EXPENSE_SOURCE_LABELS,
+  type ExpenseDto,
+} from "@/types/expense";
 import type {
   FinancialDashboardDto,
   FinancialDashboardPreset,
@@ -41,8 +49,11 @@ function lastMonthBounds(todayStr: string): { from: string; to: string } {
 }
 
 export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
+  const { hasPermission } = useAuth();
+  const canReadExpenses = hasPermission("expenses.read");
   const [data, setData] = useState<FinancialReportDto | null>(null);
   const [dashboard, setDashboard] = useState<FinancialDashboardDto | null>(null);
+  const [expenses, setExpenses] = useState<ExpenseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,8 +62,8 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
   const [fromDate, setFromDate] = useState(() => monthStart(clinicDate()));
   const [toDate, setToDate] = useState(clinicDate);
 
-  // Active Tab: transactions | invoices | debtors
-  const [activeTab, setActiveTab] = useState<"transactions" | "invoices" | "debtors">("transactions");
+  // Active Tab: transactions | invoices | expenses | debtors
+  const [activeTab, setActiveTab] = useState<"transactions" | "invoices" | "expenses" | "debtors">("transactions");
   const [methodFilter, setMethodFilter] = useState<string>("ALL");
 
   const setQuickRange = (range: QuickDateFilter) => {
@@ -97,7 +108,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
     const toIso = new Date(`${toDate}T23:59:59.999+07:00`).toISOString();
 
     try {
-      const [reportRes, dashboardRes] = await Promise.all([
+      const [reportRes, dashboardRes, expensesRes] = await Promise.all([
         reportService.getFinancialReport(
           {
             clinicId,
@@ -113,10 +124,24 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
           },
           signal
         ),
+        canReadExpenses
+          ? expenseService
+              .list(
+                {
+                  from: fromIso,
+                  to: toIso,
+                  status: "Active",
+                  paymentStatus: "Paid",
+                },
+                signal
+              )
+              .catch(() => [] as ExpenseDto[])
+          : Promise.resolve([] as ExpenseDto[]),
       ]);
       if (signal?.aborted) return;
       setData(reportRes);
       setDashboard(dashboardRes);
+      setExpenses(expensesRes);
     } catch (err) {
       if (signal?.aborted) return;
       console.error(err);
@@ -126,7 +151,7 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
         setLoading(false);
       }
     }
-  }, [clinicId, dateFilter, fromDate, toDate]);
+  }, [clinicId, dateFilter, fromDate, toDate, canReadExpenses]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,9 +192,17 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
             Báo cáo tài chính & Sổ quỹ cuối ngày
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Tổng hợp doanh thu thực thu, tiền mặt vs chuyển khoản VietQR, công nợ bệnh nhân chưa thu
+            Tổng hợp doanh thu thực thu, tiền mặt vs chuyển khoản VietQR, phiếu chi và công nợ bệnh nhân
           </p>
         </div>
+        {canReadExpenses && (
+          <Link
+            href={`/dental/expenses?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+          >
+            Quản lý phiếu chi →
+          </Link>
+        )}
       </div>
 
       {/* Date Filter Bar */}
@@ -460,6 +493,23 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                 </span>
               </button>
 
+              {canReadExpenses && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("expenses")}
+                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-xl px-4 py-2.5 text-xs font-bold transition-all border-b-2 -mb-px ${
+                    activeTab === "expenses"
+                      ? "border-rose-600 bg-white text-rose-700 shadow-xs"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100/70"
+                  }`}
+                >
+                  <span>💸 Phiếu chi trong kỳ</span>
+                  <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] text-rose-800">
+                    {expenses.length}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setActiveTab("debtors")}
@@ -663,6 +713,86 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
                   <p className="mt-2 text-xs text-gray-500 md:hidden">
                     Vuốt ngang để xem thêm cột.
                   </p>
+                )}
+              </div>
+            )}
+
+            {/* TAB: Phiếu chi hoạt động & đã thanh toán trong kỳ */}
+            {activeTab === "expenses" && canReadExpenses && (
+              <div className="p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span>
+                    Hiển thị các phiếu chi <strong>hiệu lực & đã thanh toán</strong> trong kỳ (đồng bộ với
+                    Tổng chi phí & biểu đồ Cơ cấu chi phí theo danh mục).
+                  </span>
+                  <Link
+                    href={`/dental/expenses?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`}
+                    className="font-semibold text-teal-800 hover:underline"
+                  >
+                    Mở quản lý phiếu chi →
+                  </Link>
+                </div>
+                {expenses.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-gray-400">
+                    Không có phiếu chi đã thanh toán nào trong khoảng thời gian này.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-gray-200">
+                    <table className="w-full min-w-[760px] divide-y divide-gray-200 text-sm">
+                      <thead className="bg-gray-50 text-xs font-semibold text-gray-500 uppercase">
+                        <tr>
+                          <th className="px-4 py-3 text-left">Mã phiếu</th>
+                          <th className="px-4 py-3 text-left">Ngày chi</th>
+                          <th className="px-4 py-3 text-left">Danh mục</th>
+                          <th className="px-4 py-3 text-left">Nội dung</th>
+                          <th className="px-4 py-3 text-left">Nguồn</th>
+                          <th className="px-4 py-3 text-left">Phương thức</th>
+                          <th className="px-4 py-3 text-right">Số tiền</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 bg-white">
+                        {expenses.map((exp) => (
+                          <tr key={exp.id} className="hover:bg-gray-50">
+                            <td className="px-4 py-3 font-mono text-xs font-bold text-slate-800">
+                              {exp.voucherNumber}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-600">
+                              {formatDate(exp.expenseDate)}
+                            </td>
+                            <td className="px-4 py-3 text-xs font-medium text-gray-700">
+                              {EXPENSE_CATEGORY_LABELS[exp.category] ?? exp.category}
+                            </td>
+                            <td className="px-4 py-3 text-gray-800">
+                              {exp.description || "—"}
+                              {exp.payee && (
+                                <span className="block text-xs text-gray-400">Người nhận: {exp.payee}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-gray-600">
+                              {EXPENSE_SOURCE_LABELS[exp.sourceType] ?? exp.sourceType}
+                              {exp.sourceReference && ` · ${exp.sourceReference}`}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-gray-600">
+                              {EXPENSE_PAYMENT_METHOD_LABELS[exp.paymentMethod] ?? exp.paymentMethod}
+                            </td>
+                            <td className="px-4 py-3 text-right font-bold text-rose-700 tabular-nums">
+                              {formatVND(exp.amount)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot className="bg-rose-50/50 font-bold">
+                        <tr>
+                          <td colSpan={6} className="px-4 py-3 text-right text-xs uppercase text-rose-800">
+                            Tổng chi phí trong kỳ
+                          </td>
+                          <td className="px-4 py-3 text-right text-rose-700 tabular-nums">
+                            {formatVND(expenses.reduce((s, e) => s + e.amount, 0))}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
                 )}
               </div>
             )}

@@ -7,8 +7,8 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { useAuth } from "@/hooks/useAuth";
 
 const routePermissions: { prefix: string; anyOf?: string[]; allOf?: string[] }[] = [
-  { prefix: "/dental/invoices/reconciliation" },
   { prefix: "/dental/invoices", anyOf: ["invoices.read"] },
+  { prefix: "/dental/expenses", anyOf: ["expenses.read"] },
   { prefix: "/dental/inventory", anyOf: ["inventory.read"] },
   { prefix: "/dental/patients", anyOf: ["patients.read"] },
   { prefix: "/dental/treatment-plans", anyOf: ["patients.read"] },

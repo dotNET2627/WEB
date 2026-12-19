@@ -56,8 +56,10 @@ public sealed class GetFinancialDashboardHandler
         await Task.WhenAll(invoicesTask, expensesTask);
 
         var allInvoices = await invoicesTask;
+        // Only Active AND Paid expenses represent actual cash outflow in Financial Dashboard & Expense Breakdown.
+        // Unpaid stock-receipt payables remain tracked in Expense Management until paid.
         var allExpenses = (await expensesTask)
-            .Where(e => e.Status == ExpenseStatus.Active)
+            .Where(e => e.Status == ExpenseStatus.Active && e.PaymentStatus == ExpensePaymentStatus.Paid)
             .ToList();
 
         // Patient lookup for transactions & debtors

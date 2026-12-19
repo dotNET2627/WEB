@@ -72,8 +72,8 @@ function ReceiptImage({ patientId, receiptId }: { patientId: string; receiptId: 
   );
 }
 
-export function PatientReceiptForm({ patient, receipt, staff, choices, selected, canIssue, reconcileTransfer, onClose, onSuccess }: {
-  patient: PatientDetail; receipt?: Receipt; staff: string; choices: Choice[]; selected: Choice[]; canIssue: boolean; reconcileTransfer: boolean;
+export function PatientReceiptForm({ patient, receipt, staff, choices, selected, canIssue, onClose, onSuccess }: {
+  patient: PatientDetail; receipt?: Receipt; staff: string; choices: Choice[]; selected: Choice[]; canIssue: boolean;
   onClose: () => void; onSuccess: () => void;
 }) {
   const { user, hasPermission } = useAuth();
@@ -227,8 +227,8 @@ export function PatientReceiptForm({ patient, receipt, staff, choices, selected,
             </select></label>
           <label className={label}>Hình thức
             <select className={field} value={method} onChange={e => setMethod(e.target.value as PaymentMethod)}>
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([v, title]) => <option key={v} value={v}
-                disabled={reconcileTransfer && v === "Transfer"}>{v === "Transfer" ? (reconcileTransfer ? "Chuyển khoản · Đối soát tại hóa đơn" : "Chuyển khoản") : title}</option>)}
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([v, title]) => <option key={v} value={v}>
+                {v === "Transfer" ? "Chuyển khoản" : title}</option>)}
             </select></label>
           <label className={label}>Nội dung thu<textarea className={field} rows={2} maxLength={1000}
             value={note} placeholder="Nhập nội dung thu" onChange={e => setNote(e.target.value)} /></label>

@@ -95,8 +95,10 @@ public class DoctorRevenueTests
     private sealed class FakeExpenseRepo : IExpenseRepository
     {
         public Task<Expense?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<Expense?>(null);
+        public Task<Expense?> GetBySourceAsync(Guid clinicId, ExpenseSourceType sourceType, Guid sourceId, CancellationToken cancellationToken) => Task.FromResult<Expense?>(null);
         public Task<IReadOnlyList<Expense>> GetByClinicAsync(Guid clinicId, DateTimeOffset? from, DateTimeOffset? to, ExpenseCategory? category, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Expense>>([]);
+        public Task<string> GenerateNextVoucherNumberAsync(Guid clinicId, DateTimeOffset expenseDate, CancellationToken cancellationToken) => Task.FromResult("PC-202612-0001");
         public Task AddAsync(Expense expense, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task ReplaceAsync(Expense expense, CancellationToken cancellationToken) => Task.CompletedTask;
     }

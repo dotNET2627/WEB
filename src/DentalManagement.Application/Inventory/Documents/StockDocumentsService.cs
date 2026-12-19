@@ -5,6 +5,7 @@ using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Inventory.Batches.ConsumeStockFefo;
 using DentalManagement.Domain.Common;
+using DentalManagement.Domain.Financial;
 using DentalManagement.Domain.Inventory;
 using DentalManagement.Domain.Prescriptions;
 
@@ -18,6 +19,9 @@ public sealed record IssueLine(Guid ItemId, int Quantity, Guid? BatchId,
     Guid? PrescriptionId = null);
 public sealed record StockReceiptRequest(Guid RequestId, Guid? SupplierId, string? ExternalReference, string? Note,
     IReadOnlyList<ReceiptLine>? Lines, DateOnly? PostingDate = null, bool? Paid = null, string? ImageDataUrl = null);
+public sealed record UpdateReceiptLine(Guid BatchId, int Quantity, decimal UnitCost);
+public sealed record UpdateStockReceiptRequest(Guid? SupplierId, string? ExternalReference, string? Note,
+    DateOnly? PostingDate, bool? Paid, IReadOnlyList<UpdateReceiptLine>? Lines = null);
 public sealed record StockCountRequest(Guid RequestId, string? Note, IReadOnlyList<StockCountLine>? Lines);
 public sealed record StockTransferRequest(Guid RequestId, Guid DestinationClinicId, string? Note, IReadOnlyList<TransferLine>? Lines);
 public sealed record StockIssueRequest(Guid RequestId, StockIssuePurpose? Purpose, string? Note,
@@ -34,7 +38,8 @@ public sealed class StockDocumentsService(
     IStockDocumentRepository documents, ISupplierRepository suppliers, IInventoryItemRepository items,
     IInventoryBatchRepository batches, IInventoryTransactionRepository ledger, IClinicRepository clinics,
     ConsumeStockFefoHandler fefo, IClock clock, ITransactionRunner transactions,
-    IPatientRepository patients, ICurrentUser user, IPrescriptionRepository prescriptions, IDoctorRepository doctors)
+    IPatientRepository patients, ICurrentUser user, IPrescriptionRepository prescriptions, IDoctorRepository doctors,
+    IExpenseRepository expenses)
 {
     private bool CanReadPatients => user.HasPermission(Security.DefaultPermissions.Patients.Read);
     private StockDocument Visible(StockDocument doc) =>
@@ -138,9 +143,222 @@ public sealed class StockDocumentsService(
                 await RecordAsync(batch, InventoryTransactionType.Import, line.Quantity, doc, token);
                 posted.Add(Snapshot(item, batch, line.Quantity));
             }
-            return doc with { SupplierId = supplier?.Id, SupplierName = supplier?.Name,
+            var finalized = doc with { SupplierId = supplier?.Id, SupplierName = supplier?.Name,
                 ExternalReference = SupplierService.Text(request.ExternalReference), Lines = posted };
+            await SyncReceiptExpenseAsync(finalized, actor, token);
+            return finalized;
         }, ct);
+    }
+
+    public Task<Result<StockDocument>> UpdateReceiptAsync(Guid clinic, Guid actor, Guid id, UpdateStockReceiptRequest request, CancellationToken ct)
+    {
+        if (InvalidDate(request.PostingDate)) return Invalid("Ngày nhập không hợp lệ.");
+        if (request.ExternalReference?.Length > 100 || request.Note?.Length > 1000)
+            return Invalid("Mã lô tối đa 100 ký tự và ghi chú tối đa 1000 ký tự.");
+        if (request.Lines is not null && (request.Lines.Count == 0 || request.Lines.Any(l =>
+            l is null || l.BatchId == Guid.Empty || l.Quantity < 1 || l.UnitCost is < 0 or > 1_000_000_000_000m) ||
+            request.Lines.Select(l => l.BatchId).Distinct().Count() != request.Lines.Count))
+            return Invalid("Kiểm tra số lượng và đơn giá của từng dòng nhập.");
+
+        return RunAsync(async token =>
+        {
+            var document = await documents.GetAsync(id, token);
+            if (document is null || document.Kind != StockDocumentKind.Receipt || document.ClinicId != clinic)
+                throw Failure("inventory.document_not_found", "Không tìm thấy phiếu nhập kho tại chi nhánh.");
+            if (document.Status != StockDocumentStatus.Posted)
+                throw Failure("inventory.invalid_state", "Chỉ có thể chỉnh sửa phiếu nhập kho đang hiệu lực.");
+
+            var supplier = request.SupplierId.HasValue ? await suppliers.GetAsync(clinic, request.SupplierId.Value, token) : null;
+            if (request.SupplierId.HasValue && supplier is not { IsActive: true })
+                throw Failure("supplier.not_found", "Không có nhà cung cấp đang hoạt động tại chi nhánh.");
+
+            var updatedLines = document.Lines.ToList();
+            if (request.Lines is not null)
+            {
+                if (request.Lines.Count != document.Lines.Count)
+                    throw Failure("inventory.invalid_document", "Danh sách dòng điều chỉnh phải khớp với các lô của phiếu nhập.");
+                var byBatch = request.Lines.ToDictionary(l => l.BatchId);
+                for (var i = 0; i < updatedLines.Count; i++)
+                {
+                    var current = updatedLines[i];
+                    if (!byBatch.TryGetValue(current.BatchId, out var edit))
+                        throw Failure("inventory.invalid_document", $"Thiếu dòng điều chỉnh cho lô {current.BatchNumber}.");
+                    var batch = await batches.GetByIdAsync(current.BatchId, token);
+                    if (batch is null || batch.ClinicId != clinic)
+                        throw Failure("inventory.batch_not_found", $"Không tìm thấy lô {current.BatchNumber} tại chi nhánh.");
+
+                    var consumed = current.Quantity - batch.QuantityOnHand;
+                    if (edit.Quantity < consumed)
+                        throw Failure("inventory.receipt_in_use",
+                            $"Lô {current.BatchNumber} đã xuất {consumed} {current.Unit}, không thể giảm số lượng nhập xuống {edit.Quantity}.");
+
+                    var delta = edit.Quantity - current.Quantity;
+                    var nextQty = batch.QuantityOnHand + delta;
+                    if (delta != 0)
+                        Check(batch.SetCount(nextQty));
+                    if (edit.UnitCost != batch.UnitCost)
+                        Check(batch.SetUnitCost(edit.UnitCost));
+                    if (delta != 0 || edit.UnitCost != current.UnitCost)
+                        await batches.ReplaceAsync(batch, token);
+
+                    if (delta != 0)
+                    {
+                        await ledger.AddAsync(Value(InventoryTransaction.Create(
+                            clinic,
+                            current.ItemId,
+                            batch.Id,
+                            batch.BatchNumber,
+                            delta > 0 ? InventoryTransactionType.CountIncrease : InventoryTransactionType.CountDecrease,
+                            Math.Abs(delta),
+                            edit.UnitCost,
+                            document.Number,
+                            "Điều chỉnh phiếu nhập kho",
+                            clock.UtcNow)), token);
+                    }
+
+                    updatedLines[i] = current with { Quantity = edit.Quantity, UnitCost = edit.UnitCost };
+                }
+            }
+
+            var updated = document with
+            {
+                SupplierId = supplier?.Id,
+                SupplierName = supplier?.Name,
+                ExternalReference = request.ExternalReference is not null
+                    ? SupplierService.Text(request.ExternalReference)
+                    : document.ExternalReference,
+                Note = request.Note is not null ? SupplierService.Text(request.Note) : document.Note,
+                PostingDate = request.PostingDate ?? document.PostingDate,
+                Paid = request.Paid ?? document.Paid,
+                Lines = updatedLines
+            };
+
+            await documents.UpdateAsync(updated, token);
+            await SyncReceiptExpenseAsync(updated, actor, token);
+            return updated;
+        }, ct);
+    }
+
+    public Task<Result<StockDocument>> CancelReceiptAsync(Guid clinic, Guid actor, Guid id, string? reason, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return Invalid("Nhập lý do hủy phiếu nhập kho, tối đa 1000 ký tự.");
+
+        return RunAsync(async token =>
+        {
+            var document = await documents.GetAsync(id, token);
+            if (document is null || document.Kind != StockDocumentKind.Receipt || document.ClinicId != clinic)
+                throw Failure("inventory.document_not_found", "Không tìm thấy phiếu nhập kho tại chi nhánh.");
+
+            if (document.Status == StockDocumentStatus.Cancelled)
+            {
+                await CancelReceiptExpenseAsync(clinic, id, token);
+                return document;
+            }
+            if (document.Status != StockDocumentStatus.Posted)
+                throw Failure("inventory.invalid_state", "Phiếu nhập kho không ở trạng thái có thể hủy.");
+
+            var closedAt = clock.UtcNow;
+            var cleanReason = SupplierService.Text(reason);
+            foreach (var line in document.Lines)
+            {
+                var batch = await batches.GetByIdAsync(line.BatchId, token);
+                if (batch is null || batch.ClinicId != clinic)
+                    throw Failure("inventory.batch_not_found", $"Không tìm thấy lô {line.BatchNumber} tại chi nhánh.");
+                if (batch.QuantityOnHand < line.Quantity)
+                    throw Failure("inventory.receipt_in_use",
+                        $"Lô {line.BatchNumber} đã có phát sinh xuất kho (còn {batch.QuantityOnHand}/{line.Quantity}), không thể hủy phiếu nhập.");
+
+                Check(batch.SetCount(batch.QuantityOnHand - line.Quantity));
+                await batches.ReplaceAsync(batch, token);
+                await ledger.AddAsync(Value(InventoryTransaction.Create(
+                    clinic,
+                    line.ItemId,
+                    batch.Id,
+                    batch.BatchNumber,
+                    InventoryTransactionType.CountDecrease,
+                    line.Quantity,
+                    line.UnitCost,
+                    document.Number,
+                    $"Hủy phiếu nhập kho: {cleanReason}",
+                    closedAt)), token);
+            }
+
+            var cancelled = document with
+            {
+                Status = StockDocumentStatus.Cancelled,
+                ClosedBy = actor,
+                ClosedAt = closedAt,
+                CloseReason = cleanReason
+            };
+            await documents.UpdateAsync(cancelled, token);
+            await CancelReceiptExpenseAsync(clinic, id, token);
+            return cancelled;
+        }, ct);
+    }
+
+    private async Task SyncReceiptExpenseAsync(StockDocument receipt, Guid actor, CancellationToken ct)
+    {
+        var totalAmount = receipt.Lines.Sum(l => (decimal)l.Quantity * l.UnitCost);
+        var existing = await expenses.GetBySourceAsync(receipt.ClinicId, ExpenseSourceType.StockReceipt, receipt.Id, ct);
+        var paymentStatus = receipt.Paid == false ? ExpensePaymentStatus.Unpaid : ExpensePaymentStatus.Paid;
+        var sourceRef = string.IsNullOrWhiteSpace(receipt.ExternalReference) ? receipt.Number : receipt.ExternalReference;
+        var description = BuildReceiptExpenseDescription(receipt, sourceRef);
+
+        if (existing is not null)
+        {
+            _ = existing.SyncFromStockReceipt(
+                totalAmount,
+                receipt.EffectiveAt,
+                receipt.SupplierName,
+                description,
+                receipt.Number,
+                sourceRef,
+                paymentStatus);
+            await expenses.ReplaceAsync(existing, ct);
+            return;
+        }
+
+        if (totalAmount <= 0)
+            return;
+
+        var voucherNumber = await expenses.GenerateNextVoucherNumberAsync(receipt.ClinicId, receipt.EffectiveAt, ct);
+        var expense = new Expense(
+            Guid.NewGuid(),
+            receipt.ClinicId,
+            ExpenseCategory.Supplies,
+            totalAmount,
+            receipt.EffectiveAt,
+            description,
+            receipt.Number,
+            actor,
+            voucherNumber,
+            receipt.SupplierName,
+            "Cash",
+            paymentStatus,
+            ExpenseSourceType.StockReceipt,
+            receipt.Id,
+            sourceRef);
+        await expenses.AddAsync(expense, ct);
+    }
+
+    private async Task CancelReceiptExpenseAsync(Guid clinicId, Guid receiptId, CancellationToken ct)
+    {
+        var existing = await expenses.GetBySourceAsync(clinicId, ExpenseSourceType.StockReceipt, receiptId, ct);
+        if (existing is not null && existing.Status == ExpenseStatus.Active)
+        {
+            _ = existing.Cancel();
+            await expenses.ReplaceAsync(existing, ct);
+        }
+    }
+
+    private static string BuildReceiptExpenseDescription(StockDocument receipt, string sourceRef)
+    {
+        var baseText = $"Nhập kho {sourceRef} ({receipt.Lines.Count} mặt hàng)";
+        if (string.IsNullOrWhiteSpace(receipt.Note))
+            return baseText;
+        var full = $"{baseText} - {receipt.Note.Trim()}";
+        return full.Length <= 500 ? full : full[..500];
     }
 
     public Task<Result<StockDocument>> PostCountAsync(Guid clinic, Guid actor, StockCountRequest request, CancellationToken ct)
@@ -546,6 +764,7 @@ public sealed class StockDocumentsService(
         new(item.Id, item.Code, item.Name, item.Unit, batch.Id, batch.BatchNumber, batch.ExpirationDate, quantity, batch.UnitCost,
             IsMedicine: item.Medicine is not null);
     private static T Value<T>(Result<T> result) => result.IsSuccess ? result.Value! : throw Failure(result.Error!.Code, result.Error.Message);
+    private static void Check(Result result) { if (result.IsFailure) throw Failure(result.Error!.Code, result.Error.Message); }
     private static StockFailure Failure(string code, string message) => new(code, message);
     private static Task<Result<StockDocument>> Invalid(string message) =>
         Task.FromResult(Result<StockDocument>.Failure("inventory.invalid_document", message));

@@ -9,4 +9,7 @@ public sealed record CreateExpenseCommand(
     DateTimeOffset ExpenseDate,
     string? Description,
     string? Reference,
-    Guid? CreatedBy);
+    Guid? CreatedBy,
+    string? Payee = null,
+    string? PaymentMethod = null,
+    ExpensePaymentStatus PaymentStatus = ExpensePaymentStatus.Paid);

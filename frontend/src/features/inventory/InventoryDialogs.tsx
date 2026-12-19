@@ -18,7 +18,14 @@ export const money = formatVND;
 export const day = (raw: string) => raw ? clinicDate(new Date(raw)) : "";
 export const dateLabel = (s: string) => s && s !== "9999-12-31" ? s.split("-").reverse().join("/") : "—";
 export const lot = (d: StockPosting) => d.externalReference || (d.kind === "Receipt" ? d.lines[0]?.batchNumber : null) || d.number;
-export const status = (d: StockPosting) => d.paid == null ? "Đã ghi sổ" : d.paid ? "Đã thanh toán" : "Chưa thanh toán";
+export const status = (d: StockPosting) =>
+  d.status === "Cancelled"
+    ? "Đã hủy"
+    : d.paid == null
+      ? "Đã ghi sổ"
+      : d.paid
+        ? "Đã thanh toán"
+        : "Chưa thanh toán";
 const label = "flex min-w-0 flex-col gap-1.5 text-sm font-medium text-slate-800";
 const cell = "px-2 py-3 text-left text-sm";
 type Actions = { onClose: () => void; onSaved: () => void };
@@ -423,9 +430,22 @@ export function PostingImage({ image, reading, setImage, setReading, setError }:
   );
 }
 
-export function DocumentDetail({ doc, onClose }: { doc: StockPosting; onClose: () => void }) {
+export function DocumentDetail({ doc, onClose, onChanged }: { doc: StockPosting; onClose: () => void; onChanged?: () => void }) {
+  const { hasPermission } = useAuth();
+  const canEditReceipt = doc.kind === "Receipt" && doc.status === "Posted" && hasPermission("inventory.import");
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editPaid, setEditPaid] = useState(doc.paid !== false);
+  const [editDate, setEditDate] = useState(doc.postingDate ?? day(doc.createdAt));
+  const [editNote, setEditNote] = useState(doc.note ?? "");
+  const [editLines, setEditLines] = useState(() =>
+    doc.lines.map(l => ({ batchId: l.batchId, itemName: l.itemName, batchNumber: l.batchNumber, unit: l.unit, quantity: String(l.quantity), unitCost: String(l.unitCost) }))
+  );
+
   useEffect(() => {
     if (doc.kind !== "Receipt" && doc.kind !== "Issue") return;
     const controller = new AbortController();
@@ -434,22 +454,172 @@ export function DocumentDetail({ doc, onClose }: { doc: StockPosting; onClose: (
     });
     return () => controller.abort();
   }, [doc]);
-  return <Drawer isOpen width="wide" onClose={onClose} title={(doc.kind === "Receipt" ? "Phiếu nhập · " : "Phiếu xuất · ") + lot(doc)}
+
+  async function saveReceiptEdit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    const parsedLines = editLines.map(l => ({
+      batchId: l.batchId,
+      quantity: Number(l.quantity),
+      unitCost: Number(l.unitCost),
+    }));
+    if (parsedLines.some(l => !Number.isInteger(l.quantity) || l.quantity < 1 || !Number.isFinite(l.unitCost) || l.unitCost < 0)) {
+      setError("Kiểm tra số lượng (>= 1) và đơn giá (>= 0).");
+      return;
+    }
+    setBusy(true);
+    try {
+      await stock.updateReceipt(doc.id, {
+        postingDate: editDate || undefined,
+        paid: editPaid,
+        note: editNote.trim(),
+        lines: parsedLines,
+      });
+      setEditing(false);
+      onChanged?.();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, "Không thể cập nhật phiếu nhập kho."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmCancelReceipt() {
+    if (busy) return;
+    if (!cancelReason.trim()) {
+      setError("Vui lòng nhập lý do hủy phiếu nhập kho.");
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      await stock.cancelReceipt(doc.id, cancelReason.trim());
+      onChanged?.();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, "Không thể hủy phiếu nhập kho."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Drawer isOpen width="wide" onClose={() => !busy && onClose()} title={(doc.kind === "Receipt" ? "Phiếu nhập · " : "Phiếu xuất · ") + lot(doc)}
     description={[dateLabel(doc.postingDate ?? day(doc.createdAt)), doc.kind === "Receipt" ? status(doc) : doc.patientName].filter(Boolean).join(" · ")}>
     <div className="space-y-4 text-sm">
-      <div className="overflow-auto">
-        <table className="w-full min-w-[540px] text-left">
-          <thead className="bg-slate-50"><tr>{["Tên", "Lô nhập", "Số lượng", "Đơn giá", "Thành tiền", "Hạn dùng"].map(s => <th key={s} className={cell}>{s}</th>)}</tr></thead>
-          <tbody>{doc.lines.map((l,i) => <tr key={i} className="border-b border-slate-200">
-            <td className={cell}>{l.itemName}</td><td className={cell}>{l.batchNumber}</td><td className={cell}>{l.quantity} {l.unit}</td>
-            <td className={cell}>{money(l.unitCost)}</td><td className={cell}>{money(l.unitCost * l.quantity)}</td><td className={cell}>{dateLabel(l.expirationDate)}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-      <p className="text-right font-semibold text-teal-800">Tổng cộng {money(doc.lines.reduce((s,l) => s + l.quantity * l.unitCost, 0))}</p>
-      {doc.note && <p className="whitespace-pre-wrap break-words">{doc.note}</p>}
-      {image && <Image unoptimized alt={doc.kind === "Receipt" ? "Ảnh phiếu nhập" : "Ảnh phiếu xuất"} src={image} width={750} height={500} className="h-auto w-full rounded-lg"/>}
-      {error && <p role="alert">{error}</p>}
+      {doc.status === "Cancelled" && doc.closeReason && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          Phiếu đã hủy · Lý do: {doc.closeReason}
+        </div>
+      )}
+
+      {editing ? (
+        <form onSubmit={saveReceiptEdit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className={label}>Ngày nhập
+              <input type="date" max={clinicDate()} value={editDate} onChange={e => setEditDate(e.target.value)} className={field} required />
+            </label>
+            <label className={label}>Trạng thái thanh toán
+              <select value={editPaid ? "yes" : "no"} onChange={e => setEditPaid(e.target.value === "yes")} className={field}>
+                <option value="yes">Đã thanh toán</option>
+                <option value="no">Chưa thanh toán</option>
+              </select>
+            </label>
+          </div>
+          <div className="overflow-auto rounded-lg border border-slate-200">
+            <table className="w-full min-w-[520px] text-left">
+              <thead className="bg-slate-50"><tr>{["Tên", "Lô", "Số lượng", "Đơn giá", "Thành tiền"].map(s => <th key={s} className={cell}>{s}</th>)}</tr></thead>
+              <tbody>{editLines.map((l, idx) => (
+                <tr key={l.batchId} className="border-b border-slate-200">
+                  <td className={cell}>{l.itemName}</td>
+                  <td className={cell}>{l.batchNumber}</td>
+                  <td className={cell}>
+                    <input type="number" min={1} step={1} className={field + " w-24"} value={l.quantity}
+                      onChange={e => setEditLines(prev => prev.map((row, i) => i === idx ? { ...row, quantity: e.target.value } : row))} />
+                  </td>
+                  <td className={cell}>
+                    <input type="number" min={0} step="any" className={field + " w-32"} value={l.unitCost}
+                      onChange={e => setEditLines(prev => prev.map((row, i) => i === idx ? { ...row, unitCost: e.target.value } : row))} />
+                  </td>
+                  <td className={cell + " whitespace-nowrap tabular-nums"}>{money(Number(l.quantity) * Number(l.unitCost))}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="text-right font-semibold text-teal-800">
+            Tổng cộng mới: {money(editLines.reduce((s, l) => s + Number(l.quantity) * Number(l.unitCost), 0))}
+          </p>
+          <label className={label}>Ghi chú
+            <textarea rows={2} maxLength={1000} value={editNote} onChange={e => setEditNote(e.target.value)} className={field} />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={busy} onClick={() => setEditing(false)} className="ui-button">Hủy sửa</button>
+            <button type="submit" disabled={busy} className="ui-button-primary">{busy ? "Đang lưu..." : "Lưu & đồng bộ phiếu chi"}</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="overflow-auto">
+            <table className="w-full min-w-[540px] text-left">
+              <thead className="bg-slate-50"><tr>{["Tên", "Lô nhập", "Số lượng", "Đơn giá", "Thành tiền", "Hạn dùng"].map(s => <th key={s} className={cell}>{s}</th>)}</tr></thead>
+              <tbody>{doc.lines.map((l,i) => <tr key={i} className="border-b border-slate-200">
+                <td className={cell}>{l.itemName}</td><td className={cell}>{l.batchNumber}</td><td className={cell}>{l.quantity} {l.unit}</td>
+                <td className={cell}>{money(l.unitCost)}</td><td className={cell}>{money(l.unitCost * l.quantity)}</td><td className={cell}>{dateLabel(l.expirationDate)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p className="text-right font-semibold text-teal-800">Tổng cộng {money(doc.lines.reduce((s,l) => s + l.quantity * l.unitCost, 0))}</p>
+          {doc.note && <p className="whitespace-pre-wrap break-words">{doc.note}</p>}
+
+          {doc.kind === "Receipt" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <span className="text-slate-600">
+                Giá trị phiếu nhập kho được đồng bộ tự động vào hệ thống phiếu chi.
+              </span>
+              {hasPermission("expenses.read") && (
+                <Link href="/dental/expenses" className="font-semibold text-teal-800 underline">
+                  Xem phiếu chi →
+                </Link>
+              )}
+            </div>
+          )}
+
+          {canEditReceipt && !cancelling && (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
+              <button type="button" onClick={() => { setError(""); setEditing(true); }} className="ui-button">
+                Chỉnh sửa phiếu nhập
+              </button>
+              <button type="button" onClick={() => { setError(""); setCancelling(true); }}
+                className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">
+                Hủy phiếu nhập
+              </button>
+            </div>
+          )}
+
+          {cancelling && (
+            <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/50 p-3">
+              <label className={label}>Lý do hủy phiếu nhập *
+                <textarea rows={2} maxLength={1000} value={cancelReason} onChange={e => setCancelReason(e.target.value)}
+                  placeholder="Nhập lý do hủy phiếu nhập kho..." className={field} />
+              </label>
+              <p className="text-xs text-rose-700">
+                Hủy phiếu nhập sẽ trừ lại tồn kho các lô tương ứng và tự động hủy phiếu chi liên kết.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={busy} onClick={() => setCancelling(false)} className="ui-button">Đóng</button>
+                <button type="button" disabled={busy} onClick={() => void confirmCancelReceipt()}
+                  className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                  {busy ? "Đang hủy..." : "Xác nhận hủy phiếu nhập"}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {image && !editing && <Image unoptimized alt={doc.kind === "Receipt" ? "Ảnh phiếu nhập" : "Ảnh phiếu xuất"} src={image} width={750} height={500} className="h-auto w-full rounded-lg"/>}
+      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     </div>
   </Drawer>;
 }

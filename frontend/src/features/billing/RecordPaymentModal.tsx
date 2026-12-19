@@ -97,11 +97,6 @@ export function RecordPaymentModal({
       return;
     }
 
-    if (method === "Transfer" && vietQr?.automaticReconciliation && !reference.trim()) {
-      setError("Nhập mã giao dịch ngân hàng hoặc chờ hệ thống đối soát tự động.");
-      return;
-    }
-
     setSubmitting(true);
     setError(null);
 
@@ -109,7 +104,7 @@ export function RecordPaymentModal({
     let finalReference = reference.trim();
     if (method === "Card" && cardType) {
       finalReference = finalReference ? `[${cardType}] ${finalReference}` : `[${cardType}]`;
-    } else if (method === "Transfer" && !finalReference && vietQr && !vietQr.automaticReconciliation) {
+    } else if (method === "Transfer" && !finalReference && vietQr) {
       finalReference = vietQr.description;
     }
 
@@ -419,14 +414,14 @@ export function RecordPaymentModal({
                 {/* Reference / Transaction ID */}
                 <div className="pt-2 border-t border-gray-100">
                   <label htmlFor="bank-transfer-reference" className="block text-xs font-medium text-gray-600 mb-1">
-                    Mã giao dịch ngân hàng{vietQr?.automaticReconciliation ? "" : " (tùy chọn)"}
+                    Mã giao dịch ngân hàng (tùy chọn)
                   </label>
                   <input
                     id="bank-transfer-reference"
                     type="text"
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
-                    placeholder={vietQr?.automaticReconciliation ? "Mã giao dịch trên sao kê" : "VD: FT2611..."}
+                    placeholder="VD: FT2611..."
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   />
                 </div>

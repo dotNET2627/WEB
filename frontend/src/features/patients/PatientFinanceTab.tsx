@@ -312,7 +312,7 @@ export function PatientFinanceTab({ patient }: { patient: PatientDetail }) {
       {((creating && canPay) || (action?.mode === "edit" && canCorrect)) && (
         <PatientReceiptForm key={action?.receipt.id ?? "create"} patient={patient}
           receipt={action?.receipt} staff={user?.fullName || user?.email || ""}
-          choices={lines} selected={chosen} reconcileTransfer={data.reconcileTransfer} canIssue={canIssue}
+          choices={lines} selected={chosen} canIssue={canIssue}
           onClose={() => { setCreating(false); setAction(null); }} onSuccess={() => {
             setCreating(false);
             setAction(null);

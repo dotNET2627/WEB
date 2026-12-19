@@ -9,4 +9,7 @@ public sealed record UpdateExpenseCommand(
     decimal Amount,
     DateTimeOffset ExpenseDate,
     string? Description,
-    string? Reference);
+    string? Reference,
+    string? Payee = null,
+    string? PaymentMethod = null,
+    ExpensePaymentStatus? PaymentStatus = null);
