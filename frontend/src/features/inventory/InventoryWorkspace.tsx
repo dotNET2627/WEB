@@ -116,7 +116,7 @@ function Workspace({ view }: { view: View }) {
   }, [view, documents, receipt, detailed, from, to, revision]);
 
   const categories = options(data.items.map(i => i.category));
-  const companies = options(data.items.map(i => i.company ?? ""));
+  const companies = options([...data.items.map(i => i.company ?? ""), ...(data.suppliers ?? []).map(s => s.name)]);
   const itemMap = new Map(data.items.map(i => [i.id, i]));
   const balances = new Map(data.balances.map(b => [b.itemId, b]));
   const query = normalize(filter.query);
@@ -145,7 +145,7 @@ function Workspace({ view }: { view: View }) {
       {!row.item?.isActive && <span className="ml-2 text-xs text-slate-500">Ngừng dùng</span>}</span>);
     column("category", "Loại");
     column("unit", "Đơn vị");
-    column("company", "Công ty");
+    column("company", "Nhà cung cấp");
     if (view === "items") {
       column("date", "Ngày tạo", "center", date);
       if (hasPermission("inventory.adjust")) columns.push({ key: "edit", header: "", align: "right", render: row =>
@@ -415,8 +415,8 @@ function Workspace({ view }: { view: View }) {
             <select aria-label="Loại" className={controls} value={filter.category} onChange={e => change({ category: e.target.value })}>
               <option value="">Loại</option>{categories.map(c => <option key={c}>{c}</option>)}
             </select>
-            <select aria-label="Công ty" className={controls} value={filter.company} onChange={e => change({ company: e.target.value })}>
-              <option value="">Công ty</option>{companies.map(c => <option key={c}>{c}</option>)}
+            <select aria-label="Nhà cung cấp" className={controls} value={filter.company} onChange={e => change({ company: e.target.value })}>
+              <option value="">Nhà cung cấp</option>{companies.map(c => <option key={c}>{c}</option>)}
             </select>
           </>}
           {view === "items" && <select aria-label="Trạng thái" className={controls} value={filter.active} onChange={e => change({ active: e.target.value })}>

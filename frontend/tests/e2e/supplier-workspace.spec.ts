@@ -12,12 +12,15 @@ test("Nhà cung cấp – danh sách, thêm mới và chỉnh sửa ở giao di�
   const existing = { id: "sup1", clinicId: clinic, name: "Công ty Vật tư Y tế Việt Nam", phone: "0901234567",
     email: "lienhe@vtyte.vn", address: "Hà Nội", note: "Nhà cung cấp chính", isActive: true };
   const suppliers = [existing];
-  const requests: { method: string; body: unknown }[] = [];
+  const requests: { method: string; path: string; body: unknown }[] = [];
   await page.route("**/api/**", route => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
-    if (req.method() !== "GET") requests.push({ method: req.method(), body: req.postDataJSON?.() ?? null });
+    if (req.method() !== "GET") {
+      const raw = req.postData();
+      requests.push({ method: req.method(), path, body: raw ? JSON.parse(raw) : null });
+    }
     if (path.endsWith("/auth/me")) return route.fulfill({ json: staff });
     if (path.endsWith("/auth/refresh-token")) return route.fulfill({ json: { accessToken: "mock", expiresIn: 900 } });
     if (path.endsWith("/notifications")) return route.fulfill({ json: { data: { items: [], unreadCount: 0 } } });
@@ -56,7 +59,7 @@ test("Nhà cung cấp – danh sách, thêm mới và chỉnh sửa ở giao di�
   await dialog.getByRole("button", { name: "Lưu" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Đã thêm nhà cung cấp Công ty ABC.")).toBeVisible();
-  const post = requests.find(r => r.method === "POST");
+  const post = requests.find(r => r.method === "POST" && r.path.endsWith("/inventory/suppliers"));
   expect(post?.body).toMatchObject({ name: "Công ty ABC", phone: "0912345678", email: "abc@example.vn", address: "TP.HCM", isActive: true });
 
   await page.getByRole("button", { name: "Sửa Công ty Vật tư Y tế Việt Nam" }).click();
@@ -65,6 +68,6 @@ test("Nhà cung cấp – danh sách, thêm mới và chỉnh sửa ở giao di�
   await editDialog.locator('[name="phone"]').fill("0999999999");
   await editDialog.getByRole("button", { name: "Lưu" }).click();
   await expect(editDialog).toHaveCount(0);
-  const put = requests.find(r => r.method === "PUT");
+  const put = requests.find(r => r.method === "PUT" && r.path.endsWith("/inventory/suppliers/sup1"));
   expect(put?.body).toMatchObject({ name: "Công ty Vật tư Y tế Việt Nam", phone: "0999999999", isActive: true });
 });

@@ -62,7 +62,7 @@ export function ItemDialog({ item, categories, companies, onClose, onSaved }: Ac
       <label className={label}>Loại *<input className={field} required name="category" list="item-categories" maxLength={100} defaultValue={item?.category}/></label>
       <datalist id="item-categories">{[...new Set(["Dụng cụ", "Vật liệu", ...categories])].map(c => <option key={c}>{c}</option>)}</datalist>
       <label className={label}>Đơn vị *<input className={field} required name="unit" maxLength={50} defaultValue={item?.unit}/></label>
-      <label className={label}>Công ty<input className={field} name="company" list="item-companies" maxLength={200} defaultValue={item?.company ?? ""}/></label>
+      <label className={label}>Nhà cung cấp<input className={field} name="company" list="item-companies" maxLength={200} placeholder="Chọn hoặc nhập nhà cung cấp" defaultValue={item?.company ?? ""}/></label>
       <datalist id="item-companies">{companies.map(c => <option key={c}>{c}</option>)}</datalist>
       <label className={label}>Tồn tối thiểu<input className={field} name="minimum" type="number" min={0} max={2147483647} required defaultValue={item?.minimumStock ?? 0}/></label>
       <label className={label + " sm:col-span-2"}>Mô tả<textarea className={field} name="description" rows={3} defaultValue={item?.description ?? ""}/></label>

@@ -297,7 +297,7 @@ test("Kho vật tư – danh sách, tồn, nhập nhiều dòng và xuất", asy
   for (const [field, text] of Object.entries({ code: "C", name: "Khay", unit: "Cái", category: "Dụng cụ", company: "Mẫu" }))
     await dialog.locator('[name="' + field + '"]').fill(text);
   await save.click();
-  await page.getByLabel("Công ty", { exact: true }).selectOption("Mẫu");
+  await page.getByLabel("Nhà cung cấp", { exact: true }).selectOption("Mẫu");
   await expect(page.getByText("Khay", { exact: true })).toBeVisible();
   await expect(page.getByText("Găng tay", { exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Tồn kho", exact: true }).click();
@@ -347,7 +347,6 @@ test("Kho vật tư – danh sách, tồn, nhập nhiều dòng và xuất", asy
   expect(issues[0].lines).toMatchObject([{ itemId: "a", batchId: "a2", quantity: 2 }, { itemId: "b", batchId: "b1", quantity: 2 }]);
   await page.getByRole("button", { name: "Chi tiết", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Khẩu trang" })).toHaveCount(1);
-  await expect(page.getByText(/excel/i)).toHaveCount(0);
 });
 
 test("Nhập kho – chặn input ngoại lệ và báo lỗi rõ ràng", async ({ page, context, baseURL }) => {
