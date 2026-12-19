@@ -55,7 +55,6 @@ export function CreateInsuranceClaimModal({
   onSuccess,
 }: CreateInsuranceClaimModalProps) {
   const [targetPatientId, setTargetPatientId] = useState(patientId);
-  const [targetPatientName, setTargetPatientName] = useState(patientName);
 
   const [insuranceType, setInsuranceType] = useState<InsuranceType>("SocialHealth");
   const [providerName, setProviderName] = useState("Bảo hiểm Xã hội Việt Nam (BHYT)");
@@ -160,9 +159,9 @@ export function CreateInsuranceClaimModal({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="overflow-y-auto flex-1 p-6 space-y-4">
             {/* Patient Header */}
-            {targetPatientName && (
+            {patientName && (
               <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-sm text-blue-900">
-                👤 Bệnh nhân: <span className="font-bold">{targetPatientName}</span>
+                👤 Bệnh nhân: <span className="font-bold">{patientName}</span>
                 {invoiceId && (
                   <span className="ml-2 text-xs text-blue-600">· Hóa đơn: {invoiceId.slice(0, 8)}...</span>
                 )}
@@ -337,7 +336,7 @@ export function CreateInsuranceClaimModal({
               </div>
 
               <div className="space-y-2">
-                {items.map((item, idx) => (
+                {items.map((item) => (
                   <div
                     key={item._key}
                     className="grid grid-cols-12 gap-2 items-center rounded-lg border border-gray-200 p-2.5 bg-gray-50/50"

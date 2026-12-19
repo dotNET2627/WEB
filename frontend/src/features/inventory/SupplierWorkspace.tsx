@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Filter, Loader2, Pencil, Plus, Search, Truck, X } from "lucide-react";
+import { Filter, Pencil, Plus, Search, Truck, X } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusTag } from "@/components/ui/status-tag";

@@ -6,7 +6,6 @@ import {
   dateFnsLocalizer,
   Views,
   type View,
-  type CalendarProps,
   type HeaderProps,
 } from "react-big-calendar";
 import withDragAndDrop, {
@@ -15,6 +14,7 @@ import withDragAndDrop, {
 import { format, parse, startOfWeek, getDay, endOfDay } from "date-fns";
 import { vi } from "date-fns/locale";
 import type { AppointmentListItem } from "@/types/appointment";
+import "./calendar.css";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CalEvent {

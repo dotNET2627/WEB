@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { Menu } from "lucide-react";
 import { ClinicSwitcher } from "@/components/layout/clinic-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";

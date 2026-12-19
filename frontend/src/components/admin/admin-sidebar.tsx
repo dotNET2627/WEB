@@ -30,7 +30,7 @@ const sections = [
   }
 ];
 
-export function AdminSidebar({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout?: () => void }) {
+export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -97,7 +97,7 @@ export function AdminSidebar({ onNavigate, onLogout }: { onNavigate?: () => void
         </div>
         <button
           type="button"
-          onClick={onLogout ?? handleLogout}
+          onClick={handleLogout}
           disabled={busy}
           className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
           aria-label="Đăng xuất"

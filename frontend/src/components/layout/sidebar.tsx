@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ChevronLeft,
   LogOut,
-  Shield,
   User,
   LayoutDashboard,
   CalendarDays,
@@ -256,13 +255,6 @@ function NavGroup({ item, pathname, level, onClick, collapsed }: { item: NavItem
 }
 
 function UserProfile({ user, onLogout, isLoggingOut, collapsed }: { user: ReturnType<typeof useAuth>["user"]; onLogout: () => void; isLoggingOut: boolean; collapsed: boolean }) {
-  const isSuperAdmin = Boolean(
-    user?.roles?.some((r: string) => r.toLowerCase() === "superadmin")
-  );
-  const isClinicAdmin = Boolean(
-    user?.roles?.some((r: string) => r.toLowerCase() === "clinicadmin" || r.toLowerCase() === "branchadmin" || r.toLowerCase() === "manager")
-  );
-
   if (collapsed) {
     return (
       <div className="border-t border-slate-200 p-2 shrink-0">

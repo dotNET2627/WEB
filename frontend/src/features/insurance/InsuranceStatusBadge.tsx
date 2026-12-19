@@ -1,5 +1,5 @@
 import type { InsuranceClaimStatus, InsuranceType } from "@/types/insurance";
-import { INSURANCE_STATUS_LABELS, INSURANCE_TYPE_LABELS } from "@/types/insurance";
+import { INSURANCE_STATUS_LABELS } from "@/types/insurance";
 
 interface InsuranceStatusBadgeProps {
   status: InsuranceClaimStatus;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { invoiceService } from "@/services/invoice-service";
-import type { InvoiceStatus, InvoiceSummaryDto } from "@/types/invoice";
+import type { InvoiceSummaryDto } from "@/types/invoice";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import { CreateInvoiceModal } from "./CreateInvoiceModal";

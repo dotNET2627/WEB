@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { insuranceService } from "@/services/insurance-service";
 import type { InsuranceClaimDto } from "@/types/insurance";
 import { InsuranceStatusBadge, InsuranceTypeBadge } from "./InsuranceStatusBadge";
-import { formatDate, formatDateTime, formatVND } from "@/lib/format";
+import { formatDateTime, formatVND } from "@/lib/format";
 
 interface InsuranceClaimDetailModalProps {
   claimId: string;

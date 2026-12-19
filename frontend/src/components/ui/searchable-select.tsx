@@ -143,7 +143,6 @@ export function SearchableSelect<T>({
   }, [isOpen, options, highlightedIndex, onChange]);
 
   const selectedOption = options.find((opt) => opt.value === value);
-  const displayValue = selectedOption ? getOptionLabel(selectedOption) : placeholder;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newQuery = e.target.value;

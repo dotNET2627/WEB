@@ -1,5 +1,3 @@
-import type { DentalService } from "./service";
-
 export enum DiscountType {
   Percentage = 1,
   FixedAmount = 2

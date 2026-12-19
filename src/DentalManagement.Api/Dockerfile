@@ -13,6 +13,7 @@ RUN dotnet restore src/DentalManagement.Api/DentalManagement.Api.csproj
 
 # Copy remaining source and publish
 COPY src/ src/
+COPY docs/samples/mau-phieu-nhap-kho-dung-cu.xlsx docs/samples/mau-phieu-xuat-kho.xlsx docs/samples/
 RUN dotnet publish src/DentalManagement.Api/DentalManagement.Api.csproj \
     -c Release -o /app --no-restore
 

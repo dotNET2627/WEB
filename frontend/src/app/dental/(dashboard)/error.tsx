@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { AlertCircle, RotateCcw } from "lucide-react";
 
 export default function DashboardError({

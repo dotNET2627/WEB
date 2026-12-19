@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { treatmentPlanService } from "@/services/treatment-plan-service";
 import { doctorService } from "@/services/doctor-service";

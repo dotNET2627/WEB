@@ -1,7 +1,7 @@
 ﻿import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ClipboardList, ClipboardPlus, Cross, Droplets, Layers, LifeBuoy, ScanLine, Smile, Sparkles, Star, Users, Clock, MapPin, Phone } from "lucide-react";
+import { ArrowRight, CalendarDays, ClipboardPlus, Cross, Droplets, Layers, ScanLine, Smile, Sparkles, Star, Users, Clock, MapPin, Phone } from "lucide-react";
 import { SITE } from "@/config/site";
 
 const description = "Phòng khám nha khoa Dental Care - Đặt lịch khám, theo dõi lịch hẹn và quản lý sổ khám trực tuyến.";

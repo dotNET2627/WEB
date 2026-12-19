@@ -5,19 +5,11 @@ import { Drawer } from "@/components/ui/drawer";
 import { useAdminPreferences } from "@/lib/admin-preferences";
 import { AdminSidebar } from "./admin-sidebar";
 import { AdminHeader } from "./admin-header";
-import { useAuth } from "@/hooks/useAuth";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [logoutPending, setLogoutPending] = useState(false);
   const closeMenu = useCallback(() => setIsMobileMenuOpen(false), []);
   const reduceMotion = useAdminPreferences().reduceMotion;
-  const { logout } = useAuth();
-
-  const handleLogout = useCallback(async () => {
-    setLogoutPending(true);
-    try { await logout("/admin/login"); } finally { setLogoutPending(false); }
-  }, [logout]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -37,10 +29,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
         Chuyển đến nội dung
       </a>
       <div className="hidden lg:sticky lg:top-0 lg:block lg:h-dvh">
-        <AdminSidebar onLogout={handleLogout} />
+        <AdminSidebar />
       </div>
       <Drawer isOpen={isMobileMenuOpen} onClose={closeMenu} title="Danh mục quản trị" placement="right">
-        <AdminSidebar onNavigate={closeMenu} onLogout={handleLogout} />
+        <AdminSidebar onNavigate={closeMenu} />
       </Drawer>
       <div className="min-w-0">
         <AdminHeader onOpenMobile={() => setIsMobileMenuOpen(true)} />

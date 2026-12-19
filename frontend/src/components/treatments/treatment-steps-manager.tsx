@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { TreatmentPlan } from "@/types/treatment-plan";
 import type {
   TreatmentStep,
@@ -25,9 +25,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
-  Circle,
   User,
-  Sparkles,
   Layers,
   X,
   Calculator

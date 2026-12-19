@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { ToothModal } from "./ToothModal";
 import { patientService } from "@/services/patient-service";
 import { useToast } from "@/components/ui/toast";
@@ -130,7 +130,6 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
 
   // Color helper for tooth surfaces
   const getSurfaceColor = (
-    toothNumber: number,
     surface: ToothSurface,
     toothCondition?: ToothCondition
   ): string => {
@@ -189,35 +188,35 @@ export function OdontogramView({ patientId }: OdontogramViewProps) {
             {/* Top Surface (Buccal/Labial for Upper, Lingual for Lower) */}
             <polygon
               points="0,0 100,0 75,25 25,25"
-              fill={getSurfaceColor(toothNum, "B", item)}
+              fill={getSurfaceColor("B", item)}
               stroke="#94A3B8"
               strokeWidth="2"
             />
             {/* Bottom Surface (Lingual for Upper, Buccal for Lower) */}
             <polygon
               points="25,75 75,75 100,100 0,100"
-              fill={getSurfaceColor(toothNum, "L", item)}
+              fill={getSurfaceColor("L", item)}
               stroke="#94A3B8"
               strokeWidth="2"
             />
             {/* Left Surface (Mesial / Distal) */}
             <polygon
               points="0,0 25,25 25,75 0,100"
-              fill={getSurfaceColor(toothNum, "M", item)}
+              fill={getSurfaceColor("M", item)}
               stroke="#94A3B8"
               strokeWidth="2"
             />
             {/* Right Surface (Distal / Mesial) */}
             <polygon
               points="75,25 100,0 100,100 75,75"
-              fill={getSurfaceColor(toothNum, "D", item)}
+              fill={getSurfaceColor("D", item)}
               stroke="#94A3B8"
               strokeWidth="2"
             />
             {/* Center Surface (Occlusal/Incisal) */}
             <polygon
               points="25,25 75,25 75,75 25,75"
-              fill={getSurfaceColor(toothNum, "O", item)}
+              fill={getSurfaceColor("O", item)}
               stroke="#94A3B8"
               strokeWidth="2"
             />

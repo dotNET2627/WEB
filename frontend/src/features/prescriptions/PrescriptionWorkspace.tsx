@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -9,11 +8,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { formatDateTime } from "@/lib/format";
 import { patientService } from "@/services/patient-service";
 import { prescriptionService, type Prescription, type PrescriptionAction } from "@/services/prescription-service";
-import type { MedicalHistoryItem, PatientDetail, PatientListItem } from "@/types/patient";
+import type { PatientListItem } from "@/types/patient";
 import { PrescriptionForm } from "./PrescriptionForm";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { buttonClass, fieldClass, panelClass, primaryClass } from "./styles";
-import { Search, Filter, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
+import { Filter, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 
 const guidPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -53,13 +52,13 @@ export function PrescriptionWorkspace() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Đơn thuốc - Tất cả bệnh nhân</h1>
       </header>
-      <AllPrescriptionsList key={clinicId} clinicId={clinicId} />
+      <AllPrescriptionsList key={clinicId} />
     </div>
   );
 }
 
-function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
-  const { hasPermission, user } = useAuth();
+function AllPrescriptionsList() {
+  const { hasPermission } = useAuth();
   const searchParams = useSearchParams();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -157,10 +156,6 @@ function AllPrescriptionsList({ clinicId }: { clinicId: string }) {
       setBusy(false);
     }
   }
-
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-  };
 
   const handlePatientSelect = (value: string) => {
     setPatientFilter(value);

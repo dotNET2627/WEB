@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { insuranceService } from "@/services/insurance-service";
-import type {
-  InsuranceClaimStatus,
-  InsuranceClaimSummaryDto,
-  InsuranceType,
-} from "@/types/insurance";
+import type { InsuranceClaimSummaryDto } from "@/types/insurance";
 import { InsuranceStatusBadge, InsuranceTypeBadge } from "./InsuranceStatusBadge";
 import { CreateInsuranceClaimModal } from "./CreateInsuranceClaimModal";
 import { InsuranceClaimDetailModal } from "./InsuranceClaimDetailModal";

@@ -1,0 +1,58 @@
+@import "react-big-calendar/lib/css/react-big-calendar.css";
+@import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
+
+.appointment-calendar .rbc-toolbar {
+  gap: 0.625rem;
+}
+
+.appointment-calendar .rbc-toolbar button {
+  min-height: 2.5rem;
+  border-color: var(--color-border-input);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.appointment-calendar .rbc-toolbar button:hover {
+  background: var(--color-surface-muted);
+}
+
+.appointment-calendar .rbc-toolbar button.rbc-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: none;
+}
+
+.appointment-calendar .rbc-toolbar button.rbc-active:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: #FFFFFF;
+}
+
+@media (max-width: 40rem) {
+  .appointment-calendar .rbc-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .appointment-calendar .rbc-toolbar-label {
+    order: -1;
+    padding: 0;
+    text-align: left;
+  }
+
+  .appointment-calendar .rbc-toolbar .rbc-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .appointment-calendar .rbc-time-header-cell:not(.rbc-time-header-cell-single-day) {
+    min-height: 2.375rem;
+  }
+
+  .appointment-calendar .rbc-toolbar button {
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
+  }
+}

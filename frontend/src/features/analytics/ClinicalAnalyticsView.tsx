@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { analyticsService } from "@/services/analytics-service";
 import type { ClinicalAnalytics } from "@/types/analytics";

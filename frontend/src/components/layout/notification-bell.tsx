@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, BellRing, CheckCheck, CheckCircle2, Info } from "lucide-react";
 import { notificationService } from "@/services/notification-service";
