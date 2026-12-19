@@ -32,7 +32,8 @@ public class PromotionMappingTests
             applicableServiceIds: [serviceId1, serviceId2],
             applicableCategoryIds: [categoryId1],
             description: "Chương trình ưu đãi Tết đặc biệt",
-            isActive: true);
+            isActive: true,
+            perPatientUsageLimit: 2);
 
         domain.RecordUsage(); // UsedCount = 1
 
@@ -50,6 +51,7 @@ public class PromotionMappingTests
         Assert.Equal(startDate, document.StartDate);
         Assert.Equal(endDate, document.EndDate);
         Assert.Equal(500, document.UsageLimit);
+        Assert.Equal(2, document.PerPatientUsageLimit);
         Assert.Equal(1, document.UsedCount);
         Assert.Equal((int)DiscountScope.SpecificServices, document.Scope);
         Assert.Contains(serviceId1, document.ApplicableServiceIds);
@@ -74,6 +76,7 @@ public class PromotionMappingTests
         Assert.Equal(domain.StartDate, restored.StartDate);
         Assert.Equal(domain.EndDate, restored.EndDate);
         Assert.Equal(domain.UsageLimit, restored.UsageLimit);
+        Assert.Equal(domain.PerPatientUsageLimit, restored.PerPatientUsageLimit);
         Assert.Equal(domain.UsedCount, restored.UsedCount);
         Assert.Equal(domain.Scope, restored.Scope);
         Assert.Equal(domain.ApplicableServiceIds.Count, restored.ApplicableServiceIds.Count);

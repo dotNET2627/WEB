@@ -5,6 +5,7 @@ import type { InvoiceDto, PaymentDto } from "@/types/invoice";
 import { PAYMENT_METHOD_LABELS } from "@/types/invoice";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { RecordPaymentModal } from "./RecordPaymentModal";
+import { InvoiceDiscountModal } from "./InvoiceDiscountModal";
 import { RecordRefundForm } from "./RecordRefundForm";
 import { InvoicePrintModal } from "./print/InvoicePrintModal";
 import { invoiceService } from "@/services/invoice-service";
@@ -23,6 +24,7 @@ export function InvoiceDetail({
   onCancel,
 }: InvoiceDetailProps) {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [refundPaymentId, setRefundPaymentId] = useState<string>();
@@ -40,6 +42,8 @@ export function InvoiceDetail({
   const canPay =
     (invoice.status === "Unpaid" || invoice.status === "PartiallyPaid") &&
     hasPermission("invoices.pay");
+  const canEditDiscount =
+    invoice.status === "Unpaid" && hasPermission("invoices.pay");
   const canCancel =
     (invoice.status === "Unpaid" || invoice.status === "PartiallyPaid") &&
     hasPermission("invoices.create");
@@ -92,6 +96,14 @@ export function InvoiceDetail({
           >
             🖨️ In hóa đơn / Phiếu thu
           </button>
+          {canEditDiscount && (
+            <button
+              onClick={() => setShowDiscountModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
+            >
+              🏷️ Giảm giá
+            </button>
+          )}
           {canPay && (
             <button
               onClick={() => setShowPaymentModal(true)}
@@ -270,6 +282,18 @@ export function InvoiceDetail({
         <RecordRefundForm key={refundPayment.id} invoiceId={invoice.id} paymentId={refundPayment.id}
           maximum={refundable(refundPayment)} method={refundPayment.method} onClose={() => setRefundPaymentId(undefined)}
           onSaved={() => { setRefundPaymentId(undefined); onRefresh?.(); }} />
+      )}
+
+      {/* Edit Discount Modal */}
+      {showDiscountModal && (
+        <InvoiceDiscountModal
+          invoice={invoice}
+          onClose={() => setShowDiscountModal(false)}
+          onSuccess={() => {
+            setShowDiscountModal(false);
+            onRefresh?.();
+          }}
+        />
       )}
 
       {/* Record Payment Modal */}

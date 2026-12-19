@@ -108,7 +108,16 @@ public sealed class CreateInvoiceHandler
             ? (await _services.GetAllActiveAsync(ct)).Where(service => serviceIds.Contains(service.Id) && service.CategoryId.HasValue)
                 .ToDictionary(service => service.Id, service => service.CategoryId!.Value)
             : new Dictionary<Guid, Guid>();
-        var allowed = promo.CanApply(invoice.SubTotal, serviceIds, categoriesByService.Values, _clock.UtcNow);
+        int? patientUsedCount = promo.PerPatientUsageLimit.HasValue
+            ? await _promotions.GetPatientUsageCountAsync(promo.Id, invoice.PatientId, ct)
+            : null;
+        var allowed = promo.CanApply(
+            invoice.SubTotal,
+            serviceIds,
+            categoriesByService.Values,
+            _clock.UtcNow,
+            ignoreUsageLimit: false,
+            patientUsedCount: patientUsedCount);
         if (allowed.IsFailure) return allowed;
 
         var eligibleAmount = promo.Scope switch
@@ -127,7 +136,7 @@ public sealed class CreateInvoiceHandler
         var applied = invoice.ApplyPromotion(promo.Code, amount);
         if (applied.IsFailure) return applied;
 
-        var redeemed = await _promotions.RedeemAsync(promo, "Invoice", invoice.Id, amount, ct);
+        var redeemed = await _promotions.RedeemAsync(promo, "Invoice", invoice.Id, amount, ct, invoice.PatientId);
         if (!redeemed)
             return Result.Failure("promo.usage_exceeded", "Mã khuyến mãi đã hết lượt sử dụng.");
         return Result.Success();

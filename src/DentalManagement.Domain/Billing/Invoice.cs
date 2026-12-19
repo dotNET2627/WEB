@@ -87,6 +87,8 @@ public sealed class Invoice : AuditableEntity
     {
         if (Status == InvoiceStatus.Cancelled)
             return Result.Failure("invoice.cancelled", "Hóa đơn đã hủy không thể chỉnh sửa.");
+        if (Status != InvoiceStatus.Unpaid)
+            return Result.Failure("invoice.already_has_payments", "Chỉ được thay đổi chiết khấu khi hóa đơn chưa thanh toán.");
         if (discountAmount < 0 || discountPercent < 0 || discountPercent > 100)
             return Result.Failure("invoice.invalid_discount", "Giá trị chiết khấu không hợp lệ.");
         if (discountAmount > 0 && discountPercent > 0)
@@ -98,6 +100,8 @@ public sealed class Invoice : AuditableEntity
         Touch();
         return Result.Success();
     }
+
+    public Result ClearDiscount() => SetDiscount(0, 0);
 
     public Result ApplyPromotion(string promoCode, decimal discountAmount)
     {

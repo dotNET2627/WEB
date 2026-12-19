@@ -124,6 +124,7 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
             .Set(x => x.StartDate, document.StartDate)
             .Set(x => x.EndDate, document.EndDate)
             .Set(x => x.UsageLimit, document.UsageLimit)
+            .Set(x => x.PerPatientUsageLimit, document.PerPatientUsageLimit)
             .Set(x => x.Scope, document.Scope)
             .Set(x => x.ApplicableServiceIds, document.ApplicableServiceIds)
             .Set(x => x.ApplicableCategoryIds, document.ApplicableCategoryIds)
@@ -147,7 +148,7 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
     }
 
     public async Task<bool> RedeemAsync(DiscountPromo promo, string sourceType, Guid sourceId, decimal discountAmount,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Guid? patientId = null)
     {
         var session = _sessionAccessor.Current;
         var now = DateTimeOffset.UtcNow;
@@ -160,10 +161,12 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
 
         if (existing is not null && existing.PromoId == promo.Id)
         {
-            if (existing.DiscountAmount != discountAmount)
+            if (existing.DiscountAmount != discountAmount || existing.PatientId != patientId)
             {
                 var refresh = Builders<PromotionRedemptionDocument>.Update
-                    .Set(x => x.DiscountAmount, discountAmount).Set(x => x.UpdatedAt, now);
+                    .Set(x => x.DiscountAmount, discountAmount)
+                    .Set(x => x.PatientId, patientId ?? existing.PatientId)
+                    .Set(x => x.UpdatedAt, now);
                 if (session is null)
                     await redemptions.UpdateOneAsync(x => x.Id == existing.Id, refresh, cancellationToken: cancellationToken);
                 else
@@ -191,7 +194,10 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
             else
                 await _context.DiscountPromos.UpdateOneAsync(session, oldFilter, releaseUpdate, cancellationToken: cancellationToken);
             var replace = Builders<PromotionRedemptionDocument>.Update
-                .Set(x => x.PromoId, promo.Id).Set(x => x.DiscountAmount, discountAmount).Set(x => x.UpdatedAt, now);
+                .Set(x => x.PromoId, promo.Id)
+                .Set(x => x.DiscountAmount, discountAmount)
+                .Set(x => x.PatientId, patientId ?? existing.PatientId)
+                .Set(x => x.UpdatedAt, now);
             if (session is null)
                 await redemptions.UpdateOneAsync(x => x.Id == existing.Id, replace, cancellationToken: cancellationToken);
             else
@@ -205,6 +211,7 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
             PromoId = promo.Id,
             SourceType = sourceType,
             SourceId = sourceId,
+            PatientId = patientId,
             DiscountAmount = discountAmount,
             CreatedAt = now,
             UpdatedAt = now
@@ -251,6 +258,34 @@ public sealed class MongoDiscountPromoRepository : IDiscountPromoRepository
             await redemptions.DeleteOneAsync(x => x.Id == existing.Id, cancellationToken: cancellationToken);
         else
             await redemptions.DeleteOneAsync(session, x => x.Id == existing.Id, cancellationToken: cancellationToken);
+    }
+
+    public async Task<int> GetPatientUsageCountAsync(Guid promoId, Guid patientId, CancellationToken cancellationToken)
+    {
+        var session = _sessionAccessor.Current;
+        var filter = Builders<PromotionRedemptionDocument>.Filter.Eq(x => x.PromoId, promoId)
+            & Builders<PromotionRedemptionDocument>.Filter.Eq(x => x.PatientId, patientId);
+        var count = session is null
+            ? await _context.PromotionRedemptions.CountDocumentsAsync(filter, cancellationToken: cancellationToken)
+            : await _context.PromotionRedemptions.CountDocumentsAsync(session, filter, cancellationToken: cancellationToken);
+        return (int)count;
+    }
+
+    public async Task<IReadOnlyList<DiscountPromo>> GetAvailableAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var filterBuilder = Builders<DiscountPromoDocument>.Filter;
+        var filter = filterBuilder.Eq(x => x.IsActive, true)
+            & filterBuilder.Lte(x => x.StartDate, now)
+            & filterBuilder.Or(
+                filterBuilder.Eq(x => x.EndDate, null),
+                filterBuilder.Gte(x => x.EndDate, now));
+
+        var session = _sessionAccessor.Current;
+        var documents = session is null
+            ? await _context.DiscountPromos.Find(filter).SortByDescending(x => x.CreatedAt).ToListAsync(cancellationToken)
+            : await _context.DiscountPromos.Find(session, filter).SortByDescending(x => x.CreatedAt).ToListAsync(cancellationToken);
+
+        return documents.Select(DiscountPromoDocumentMapper.ToDomain).ToList();
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)

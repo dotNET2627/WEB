@@ -139,10 +139,17 @@ export function PromotionTable({
 
                   {/* Lượt dùng */}
                   <td className="whitespace-nowrap px-4 py-3 text-center text-xs">
-                    <span className="font-semibold text-slate-800">{promo.usedCount}</span>
-                    <span className="text-slate-400">
-                      /{promo.usageLimit !== null && promo.usageLimit !== undefined ? promo.usageLimit : "∞"}
-                    </span>
+                    <div>
+                      <span className="font-semibold text-slate-800">{promo.usedCount}</span>
+                      <span className="text-slate-400">
+                        /{promo.usageLimit !== null && promo.usageLimit !== undefined ? promo.usageLimit : "∞"}
+                      </span>
+                    </div>
+                    {promo.perPatientUsageLimit ? (
+                      <div className="text-[11px] text-slate-500">
+                        Tối đa {promo.perPatientUsageLimit}/BN
+                      </div>
+                    ) : null}
                   </td>
 
                   {/* Trạng thái Bật/Tắt */}

@@ -20,7 +20,8 @@ public sealed record CreateDiscountPromoCommand(
     IEnumerable<Guid>? ApplicableServiceIds = null,
     IEnumerable<Guid>? ApplicableCategoryIds = null,
     string? Description = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    int? PerPatientUsageLimit = null);
 
 public sealed class CreateDiscountPromoCommandValidator : AbstractValidator<CreateDiscountPromoCommand>
 {
@@ -59,6 +60,19 @@ public sealed class CreateDiscountPromoCommandValidator : AbstractValidator<Crea
         {
             RuleFor(x => x.UsageLimit!.Value)
                 .GreaterThan(0).WithMessage("Giới hạn số lượt dùng phải lớn hơn 0.");
+        });
+
+        When(x => x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .GreaterThan(0).WithMessage("Giới hạn số lượt dùng mỗi bệnh nhân phải lớn hơn 0.");
+        });
+
+        When(x => x.UsageLimit.HasValue && x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .LessThanOrEqualTo(x => x.UsageLimit!.Value)
+                .WithMessage("Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.");
         });
 
         When(x => x.EndDate.HasValue, () =>
@@ -102,7 +116,8 @@ public sealed class CreateDiscountPromoCommandHandler : ICommandHandler<CreateDi
             command.ApplicableServiceIds,
             command.ApplicableCategoryIds,
             command.Description,
-            command.IsActive);
+            command.IsActive,
+            command.PerPatientUsageLimit);
 
         await _promoRepository.AddAsync(promo, cancellationToken);
         return Result<Guid>.Success(promo.Id);

@@ -19,7 +19,8 @@ public sealed record UpdateDiscountPromoCommand(
     int? UsageLimit,
     DiscountScope Scope,
     IEnumerable<Guid>? ApplicableServiceIds,
-    IEnumerable<Guid>? ApplicableCategoryIds);
+    IEnumerable<Guid>? ApplicableCategoryIds,
+    int? PerPatientUsageLimit = null);
 
 public sealed class UpdateDiscountPromoCommandValidator : AbstractValidator<UpdateDiscountPromoCommand>
 {
@@ -59,6 +60,19 @@ public sealed class UpdateDiscountPromoCommandValidator : AbstractValidator<Upda
                 .GreaterThan(0).WithMessage("Giới hạn số lượt dùng phải lớn hơn 0.");
         });
 
+        When(x => x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .GreaterThan(0).WithMessage("Giới hạn số lượt dùng mỗi bệnh nhân phải lớn hơn 0.");
+        });
+
+        When(x => x.UsageLimit.HasValue && x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .LessThanOrEqualTo(x => x.UsageLimit!.Value)
+                .WithMessage("Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.");
+        });
+
         When(x => x.EndDate.HasValue, () =>
         {
             RuleFor(x => x.EndDate!.Value)
@@ -96,7 +110,8 @@ public sealed class UpdateDiscountPromoCommandHandler : ICommandHandler<UpdateDi
             command.UsageLimit,
             command.Scope,
             command.ApplicableServiceIds,
-            command.ApplicableCategoryIds);
+            command.ApplicableCategoryIds,
+            command.PerPatientUsageLimit);
 
         if (updateResult.IsFailure)
         {

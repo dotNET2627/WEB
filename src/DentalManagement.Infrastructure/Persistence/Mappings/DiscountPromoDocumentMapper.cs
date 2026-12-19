@@ -18,6 +18,7 @@ internal static class DiscountPromoDocumentMapper
         StartDate = promo.StartDate,
         EndDate = promo.EndDate,
         UsageLimit = promo.UsageLimit,
+        PerPatientUsageLimit = promo.PerPatientUsageLimit,
         UsedCount = promo.UsedCount,
         Scope = (int)promo.Scope,
         ApplicableServiceIds = [.. promo.ApplicableServiceIds],
@@ -46,5 +47,6 @@ internal static class DiscountPromoDocumentMapper
             document.ApplicableCategoryIds,
             document.IsActive,
             document.CreatedAt,
-            document.UpdatedAt);
+            document.UpdatedAt,
+            document.PerPatientUsageLimit);
 }

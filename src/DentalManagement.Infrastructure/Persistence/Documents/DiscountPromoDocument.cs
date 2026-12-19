@@ -38,6 +38,9 @@ public sealed class DiscountPromoDocument : MongoDocument
     [BsonElement("usageLimit")]
     public int? UsageLimit { get; init; }
 
+    [BsonElement("perPatientUsageLimit")]
+    public int? PerPatientUsageLimit { get; init; }
+
     [BsonElement("usedCount")]
     public int UsedCount { get; init; }
 

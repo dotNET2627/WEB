@@ -43,6 +43,19 @@ public sealed class CreateDiscountPromoRequestValidator : AbstractValidator<Crea
                 .GreaterThan(0).WithMessage("Giới hạn số lượt dùng phải lớn hơn 0.");
         });
 
+        When(x => x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .GreaterThan(0).WithMessage("Giới hạn số lượt dùng mỗi bệnh nhân phải lớn hơn 0.");
+        });
+
+        When(x => x.UsageLimit.HasValue && x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .LessThanOrEqualTo(x => x.UsageLimit!.Value)
+                .WithMessage("Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.");
+        });
+
         When(x => x.EndDate.HasValue, () =>
         {
             RuleFor(x => x.EndDate!.Value)
@@ -84,6 +97,19 @@ public sealed class UpdateDiscountPromoRequestValidator : AbstractValidator<Upda
         {
             RuleFor(x => x.UsageLimit!.Value)
                 .GreaterThan(0).WithMessage("Giới hạn số lượt dùng phải lớn hơn 0.");
+        });
+
+        When(x => x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .GreaterThan(0).WithMessage("Giới hạn số lượt dùng mỗi bệnh nhân phải lớn hơn 0.");
+        });
+
+        When(x => x.UsageLimit.HasValue && x.PerPatientUsageLimit.HasValue, () =>
+        {
+            RuleFor(x => x.PerPatientUsageLimit!.Value)
+                .LessThanOrEqualTo(x => x.UsageLimit!.Value)
+                .WithMessage("Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.");
         });
 
         When(x => x.EndDate.HasValue, () =>

@@ -38,6 +38,7 @@ export function PromotionModal({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [usageLimit, setUsageLimit] = useState<number | undefined>(undefined);
+  const [perPatientUsageLimit, setPerPatientUsageLimit] = useState<number | undefined>(undefined);
   const [scope, setScope] = useState<DiscountScope>(DiscountScope.All);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
@@ -75,6 +76,7 @@ export function PromotionModal({
       setStartDate(promoToEdit.startDate ? promoToEdit.startDate.substring(0, 10) : "");
       setEndDate(promoToEdit.endDate ? promoToEdit.endDate.substring(0, 10) : "");
       setUsageLimit(promoToEdit.usageLimit ?? undefined);
+      setPerPatientUsageLimit(promoToEdit.perPatientUsageLimit ?? undefined);
       setScope(promoToEdit.scope);
       setSelectedServiceIds(promoToEdit.applicableServiceIds ?? []);
       setSelectedCategoryIds(promoToEdit.applicableCategoryIds ?? []);
@@ -91,6 +93,7 @@ export function PromotionModal({
       setStartDate(today);
       setEndDate("");
       setUsageLimit(undefined);
+      setPerPatientUsageLimit(undefined);
       setScope(DiscountScope.All);
       setSelectedServiceIds([]);
       setSelectedCategoryIds([]);
@@ -133,6 +136,11 @@ export function PromotionModal({
       return;
     }
 
+    if (usageLimit !== undefined && perPatientUsageLimit !== undefined && perPatientUsageLimit > usageLimit) {
+      setError("Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.");
+      return;
+    }
+
     if (scope === DiscountScope.SpecificServices && selectedServiceIds.length === 0) {
       setError("Vui lòng chọn ít nhất một dịch vụ áp dụng.");
       return;
@@ -161,6 +169,7 @@ export function PromotionModal({
           maxDiscountAmount: discountType === DiscountType.Percentage ? maxDiscountAmount ?? null : null,
           minOrderAmount: minOrderAmount ?? null,
           usageLimit: usageLimit ?? null,
+          perPatientUsageLimit: perPatientUsageLimit ?? null,
           scope,
           applicableServiceIds: scope === DiscountScope.SpecificServices ? selectedServiceIds : null,
           applicableCategoryIds: scope === DiscountScope.SpecificCategories ? selectedCategoryIds : null
@@ -179,6 +188,7 @@ export function PromotionModal({
           maxDiscountAmount: discountType === DiscountType.Percentage ? maxDiscountAmount ?? null : null,
           minOrderAmount: minOrderAmount ?? null,
           usageLimit: usageLimit ?? null,
+          perPatientUsageLimit: perPatientUsageLimit ?? null,
           scope,
           applicableServiceIds: scope === DiscountScope.SpecificServices ? selectedServiceIds : null,
           applicableCategoryIds: scope === DiscountScope.SpecificCategories ? selectedCategoryIds : null,
@@ -325,8 +335,8 @@ export function PromotionModal({
             )}
           </div>
 
-          {/* Row 3: Min Order & Usage Limit */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* Row 3: Min Order, Usage Limit & Per-Patient Limit */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 Giá trị đơn tối thiểu (VNĐ)
@@ -339,28 +349,45 @@ export function PromotionModal({
                 onChange={(e) =>
                   setMinOrderAmount(e.target.value ? Number(e.target.value) : undefined)
                 }
-                placeholder="VD: 500000 (để trống nếu không yêu cầu)"
+                placeholder="VD: 500000 (trống nếu không yêu cầu)"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
               <span className="text-xs text-slate-400">
-                {minOrderAmount ? `Áp dụng đơn từ ${minOrderAmount.toLocaleString("vi-VN")} đ` : "Không giới hạn tối thiểu"}
+                {minOrderAmount ? `Đơn từ ${minOrderAmount.toLocaleString("vi-VN")} đ` : "Không giới hạn tối thiểu"}
               </span>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Giới hạn lượt dùng tối đa
+                Tổng lượt dùng (toàn HT)
               </label>
               <input
                 type="number"
                 min={1}
                 value={usageLimit ?? ""}
                 onChange={(e) => setUsageLimit(e.target.value ? Number(e.target.value) : undefined)}
-                placeholder="VD: 100 (để trống nếu không giới hạn)"
+                placeholder="VD: 100 (trống = vô hạn)"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
               <span className="text-xs text-slate-400">
-                {usageLimit ? `Tối đa ${usageLimit} lượt sử dụng` : "Vô hạn lượt dùng"}
+                {usageLimit ? `Tối đa ${usageLimit} lượt` : "Vô hạn lượt dùng"}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Giới hạn / bệnh nhân
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={perPatientUsageLimit ?? ""}
+                onChange={(e) => setPerPatientUsageLimit(e.target.value ? Number(e.target.value) : undefined)}
+                placeholder="VD: 1 (trống = vô hạn)"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+              <span className="text-xs text-slate-400">
+                {perPatientUsageLimit ? `Tối đa ${perPatientUsageLimit} lượt/BN` : "Không giới hạn mỗi BN"}
               </span>
             </div>
           </div>

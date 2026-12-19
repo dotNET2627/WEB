@@ -6,6 +6,7 @@ import { dentalServiceApi } from "@/services/dental-service";
 import { invoiceService } from "@/services/invoice-service";
 import { patientService } from "@/services/patient-service";
 import { promotionService } from "@/services/promotion-service";
+import { PromoPicker } from "@/features/promotions/promo-picker";
 import type { CreateInvoiceLineRequest, CreateInvoiceRequest } from "@/types/invoice";
 import type { DiscountValidationResult } from "@/types/promotion";
 import type { DentalService } from "@/types/service";
@@ -118,6 +119,7 @@ export function CreateInvoiceModal({
           orderAmount: subTotal,
           serviceIds: serviceIds.length ? serviceIds : null,
           categoryIds: categoryIds.length ? categoryIds : null,
+          patientId: effectivePatientId || null,
         });
         if (!active) return;
         setPromoValidation(result);
@@ -462,6 +464,16 @@ export function CreateInvoiceModal({
                     </p>
                   )}
                   <p id="invoice-promo-help" className="text-xs text-gray-600">Nếu mã chỉ áp dụng cho dịch vụ hoặc nhóm dịch vụ, chọn dịch vụ từ danh mục.</p>
+                  <PromoPicker
+                    patientId={effectivePatientId || undefined}
+                    orderAmount={subTotal}
+                    serviceIds={[...new Set(lines.map(l => l.serviceId).filter((id): id is string => Boolean(id)))]}
+                    categoryIds={[...new Set(lines
+                      .map(l => l.serviceId ? services.find(s => s.id === l.serviceId)?.categoryId : undefined)
+                      .filter((id): id is string => Boolean(id)))]}
+                    selectedCode={promoCode}
+                    onSelect={(code) => setPromoCode(code)}
+                  />
                 </div>
               )}
             </div>

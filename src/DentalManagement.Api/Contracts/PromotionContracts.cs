@@ -16,7 +16,8 @@ public sealed record CreateDiscountPromoRequest(
     IEnumerable<Guid>? ApplicableServiceIds = null,
     IEnumerable<Guid>? ApplicableCategoryIds = null,
     string? Description = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    int? PerPatientUsageLimit = null);
 
 public sealed record UpdateDiscountPromoRequest(
     string Title,
@@ -30,7 +31,8 @@ public sealed record UpdateDiscountPromoRequest(
     DiscountScope Scope = DiscountScope.All,
     IEnumerable<Guid>? ApplicableServiceIds = null,
     IEnumerable<Guid>? ApplicableCategoryIds = null,
-    string? Description = null);
+    string? Description = null,
+    int? PerPatientUsageLimit = null);
 
 public sealed record ToggleDiscountPromoStatusRequest(bool? IsActive = null);
 
@@ -38,4 +40,5 @@ public sealed record ValidateDiscountPromoRequest(
     string Code,
     decimal OrderAmount,
     IReadOnlyCollection<Guid>? ServiceIds = null,
-    IReadOnlyCollection<Guid>? CategoryIds = null);
+    IReadOnlyCollection<Guid>? CategoryIds = null,
+    Guid? PatientId = null);

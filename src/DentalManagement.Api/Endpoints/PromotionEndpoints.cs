@@ -7,6 +7,7 @@ using DentalManagement.Application.Promotions.Commands.DeleteDiscountPromo;
 using DentalManagement.Application.Promotions.Commands.ToggleDiscountPromoStatus;
 using DentalManagement.Application.Promotions.Commands.UpdateDiscountPromo;
 using DentalManagement.Application.Promotions.Common;
+using DentalManagement.Application.Promotions.Queries.GetAvailablePromotions;
 using DentalManagement.Application.Promotions.Queries.GetDiscountPromoById;
 using DentalManagement.Application.Promotions.Queries.GetDiscountPromosPaged;
 using DentalManagement.Application.Promotions.Queries.ValidateDiscountPromo;
@@ -101,7 +102,8 @@ public static class PromotionEndpoints
                 request.ApplicableServiceIds,
                 request.ApplicableCategoryIds,
                 request.Description,
-                request.IsActive);
+                request.IsActive,
+                request.PerPatientUsageLimit);
 
             var result = await handler.Handle(command, cancellationToken);
             if (result.IsFailure)
@@ -149,7 +151,8 @@ public static class PromotionEndpoints
                 request.UsageLimit,
                 request.Scope,
                 request.ApplicableServiceIds,
-                request.ApplicableCategoryIds);
+                request.ApplicableCategoryIds,
+                request.PerPatientUsageLimit);
 
             var result = await handler.Handle(command, cancellationToken);
             if (result.IsFailure)
@@ -240,7 +243,8 @@ public static class PromotionEndpoints
                 request.Code,
                 request.OrderAmount,
                 request.ServiceIds,
-                request.CategoryIds);
+                request.CategoryIds,
+                PatientId: request.PatientId);
 
             var result = await handler.Handle(query, cancellationToken);
             return Results.Ok(new ApiResponse<DiscountValidationResultDto>(result.Value!));
@@ -248,6 +252,50 @@ public static class PromotionEndpoints
         .AddEndpointFilter<ValidationFilter<ValidateDiscountPromoRequest>>()
         .WithName("ValidateDiscountPromo")
         .WithSummary("Kiểm tra điều kiện áp dụng mã khuyến mãi và tính số tiền giảm");
+
+        // 8. Get available promotions for a patient / order
+        group.MapGet("/available", async (
+            Guid? patientId,
+            decimal? orderAmount,
+            string? serviceIds,
+            string? categoryIds,
+            string? sourceType,
+            Guid? sourceId,
+            IQueryHandler<GetAvailablePromotionsQuery, Result<IReadOnlyList<AvailablePromoDto>>> handler,
+            CancellationToken cancellationToken) =>
+        {
+            static IReadOnlyCollection<Guid>? ParseIds(string? raw)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) return null;
+                var ids = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(s => Guid.TryParse(s, out var g) ? (Guid?)g : null)
+                    .Where(g => g.HasValue)
+                    .Select(g => g!.Value)
+                    .ToList();
+                return ids.Count > 0 ? ids : null;
+            }
+
+            var query = new GetAvailablePromotionsQuery(
+                PatientId: patientId ?? Guid.Empty,
+                OrderAmount: orderAmount ?? 0m,
+                ServiceIds: ParseIds(serviceIds),
+                CategoryIds: ParseIds(categoryIds),
+                SourceType: sourceType,
+                SourceId: sourceId);
+
+            var result = await handler.Handle(query, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Lỗi tải danh sách mã khả dụng",
+                    detail: result.Error!.Message);
+            }
+
+            return Results.Ok(new ApiResponse<IReadOnlyList<AvailablePromoDto>>(result.Value!));
+        })
+        .WithName("GetAvailablePromotions")
+        .WithSummary("Lấy danh sách mã giảm giá khả dụng cho bệnh nhân và đơn hàng");
 
         return endpoints;
     }

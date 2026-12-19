@@ -90,6 +90,12 @@ export interface RecordPaymentRequest {
   note?: string | null;
 }
 
+export interface UpdateInvoiceDiscountRequest {
+  discountAmount: number;
+  discountPercent: number;
+  promoCode?: string | null;
+}
+
 export interface InvoiceVietQrDto {
   invoiceId: string;
   invoiceNumber: string;

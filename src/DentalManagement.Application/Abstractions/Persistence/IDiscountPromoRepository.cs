@@ -17,8 +17,10 @@ public interface IDiscountPromoRepository
     Task AddAsync(DiscountPromo promo, CancellationToken cancellationToken);
     Task ReplaceAsync(DiscountPromo promo, CancellationToken cancellationToken);
     Task<bool> RedeemAsync(DiscountPromo promo, string sourceType, Guid sourceId, decimal discountAmount,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, Guid? patientId = null);
     Task ReleaseAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken);
     Task<bool> HasRedemptionAsync(Guid promoId, string sourceType, Guid sourceId, CancellationToken cancellationToken);
+    Task<int> GetPatientUsageCountAsync(Guid promoId, Guid patientId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<DiscountPromo>> GetAvailableAsync(DateTimeOffset now, CancellationToken cancellationToken);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);
 }
