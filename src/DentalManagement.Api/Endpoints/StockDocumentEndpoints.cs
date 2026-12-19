@@ -112,6 +112,12 @@ public static class StockDocumentEndpoints
         documents.MapPost("/receipts", async (StockReceiptRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
             ToDocument(await service.PostReceiptAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
             .RequireAuthorization(DefaultPermissions.Inventory.Import);
+        documents.MapPut("/receipts/{id:guid}", async (Guid id, UpdateStockReceiptRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            ToDocument(await service.UpdateReceiptAsync(actor.ClinicId!.Value, actor.UserId!.Value, id, request, ct), false))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import);
+        documents.MapPost("/receipts/{id:guid}/cancel", async (Guid id, TransferClosure request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
+            ToDocument(await service.CancelReceiptAsync(actor.ClinicId!.Value, actor.UserId!.Value, id, request.Reason, ct), false))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import);
         documents.MapPost("/counts", async (StockCountRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
             ToDocument(await service.PostCountAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
             .RequireAuthorization(DefaultPermissions.Inventory.Adjust);
@@ -164,7 +170,7 @@ public static class StockDocumentEndpoints
                 or "inventory.document_not_found" => 404,
             "inventory.stale_count" or "inventory.insufficient_stock" or "inventory.invalid_state"
                 or "inventory.destination_item_unavailable" or "inventory.return_conflict"
-                or "inventory.duplicate_request" or "supplier.duplicate" => 409,
+                or "inventory.duplicate_request" or "inventory.receipt_in_use" or "supplier.duplicate" => 409,
             _ => 400
         };
         return Results.Problem(statusCode: status, title: error.Code, detail: error.Message);

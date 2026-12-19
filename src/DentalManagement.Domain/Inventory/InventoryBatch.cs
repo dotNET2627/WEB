@@ -29,7 +29,7 @@ public sealed class InventoryBatch : Entity
     public string BatchNumber { get; }
     public DateOnly ExpirationDate { get; }
     public int QuantityOnHand { get; private set; }
-    public decimal UnitCost { get; }
+    public decimal UnitCost { get; private set; }
     public DateTimeOffset CreatedAt { get; }
 
     public static Result<InventoryBatch> Create(
@@ -90,6 +90,14 @@ public sealed class InventoryBatch : Entity
         if (quantity < 0)
             return Result.Failure("inventory.invalid_quantity", "Số lượng kiểm kê không thể âm.");
         QuantityOnHand = quantity;
+        return Result.Success();
+    }
+
+    public Result SetUnitCost(decimal unitCost)
+    {
+        if (unitCost < 0)
+            return Result.Failure("inventory.invalid_unit_cost", "Giá nhập không được âm.");
+        UnitCost = unitCost;
         return Result.Success();
     }
 

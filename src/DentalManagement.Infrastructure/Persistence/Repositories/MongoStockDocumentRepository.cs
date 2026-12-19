@@ -112,6 +112,7 @@ public sealed class MongoStockDocumentRepository(MongoDatabaseContext database, 
             .Set(doc => doc.SupplierId, document.SupplierId)
             .Set(doc => doc.SupplierName, document.SupplierName)
             .Set(doc => doc.ExternalReference, document.ExternalReference)
+            .Set(doc => doc.Note, document.Note)
             .Set(doc => doc.PostingDate, document.PostingDate)
             .Set(doc => doc.Paid, document.Paid)
             .Set(doc => doc.ImageDataUrl, document.ImageDataUrl)

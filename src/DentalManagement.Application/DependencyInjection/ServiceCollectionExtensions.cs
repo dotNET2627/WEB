@@ -194,6 +194,7 @@ public static class ServiceCollectionExtensions
 
         // Expense handlers
         services.AddScoped<ICommandHandler<CreateExpenseCommand, Result<Guid>>, CreateExpenseHandler>();
+        services.AddScoped<IQueryHandler<DentalManagement.Application.Expenses.GetExpense.GetExpenseQuery, Result<ExpenseDto>>, DentalManagement.Application.Expenses.GetExpense.GetExpenseHandler>();
         services.AddScoped<IQueryHandler<ListExpensesQuery, Result<IReadOnlyList<ExpenseSummaryDto>>>, ListExpensesHandler>();
         services.AddScoped<ICommandHandler<UpdateExpenseCommand, Result>, UpdateExpenseHandler>();
         services.AddScoped<ICommandHandler<CancelExpenseCommand, Result>, CancelExpenseHandler>();

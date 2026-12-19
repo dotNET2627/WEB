@@ -65,7 +65,8 @@ public class WarehousePostingTests
         var ct = CancellationToken.None;
         var stock = new StockDocumentsService(docs, new MongoSupplierRepository(db, sessions), items, batches,
             ledger, clinics, new ConsumeStockFefoHandler(batches, ledger, transactions, clock), clock, transactions, patients, user,
-            new MongoPrescriptionRepository(db, sessions), new MongoDoctorRepository(db, sessions));
+            new MongoPrescriptionRepository(db, sessions), new MongoDoctorRepository(db, sessions),
+            new MongoExpenseRepository(db, sessions));
         var service = new PrescriptionService(orders, patients, null!, null!, null!, items, stock, clock, transactions, null!);
         try
         {
@@ -242,7 +243,8 @@ public class WarehousePostingTests
         var patients = new MongoPatientRepository(db, sessions, transactions, new MongoPatientPortalAccessRepository(db, sessions));
         var service = new StockDocumentsService(docs, new MongoSupplierRepository(db, sessions), items, batches,
             ledger, clinics, new ConsumeStockFefoHandler(batches, ledger, transactions, clock), clock, transactions, patients, user,
-            new MongoPrescriptionRepository(db, sessions), new MongoDoctorRepository(db, sessions));
+            new MongoPrescriptionRepository(db, sessions), new MongoDoctorRepository(db, sessions),
+            new MongoExpenseRepository(db, sessions));
         try
         {
             await clinics.AddAsync(new Clinic(clinic, "Test", "Demo"), ct);

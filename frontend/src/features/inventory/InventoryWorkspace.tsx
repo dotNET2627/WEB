@@ -499,7 +499,10 @@ function Workspace({ view }: { view: View }) {
       {editor && (documents ?
         <PostingDialog receipt={receipt} items={activeItems} onClose={() => setEditor(null)} onSaved={saved}/> :
         <ItemDialog item={editor === "new" ? undefined : editor} companies={companies} categories={categories} onClose={() => setEditor(null)} onSaved={saved}/>)}
-      {detail && <DocumentDetail doc={detail} onClose={() => setDetail(null)}/>}
+      {detail && <DocumentDetail doc={detail} onClose={() => setDetail(null)} onChanged={() => {
+        showToast("Đã cập nhật phiếu kho và đồng bộ phiếu chi.", "success");
+        refresh();
+      }}/>}
       {importOpen && <InventoryExcelImportDialog onClose={() => setImportOpen(false)} onImported={imported}/>}
       {stockImportOpen && documents && (
         <StockDocumentImportDialog kind={stockKind} onClose={() => setStockImportOpen(false)} onImported={stockImported}/>

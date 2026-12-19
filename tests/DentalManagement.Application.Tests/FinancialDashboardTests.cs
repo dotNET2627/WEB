@@ -45,6 +45,9 @@ public class FinancialDashboardTests
         public Task<Expense?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(expenses.FirstOrDefault(e => e.Id == id));
 
+        public Task<Expense?> GetBySourceAsync(Guid clinicId, ExpenseSourceType sourceType, Guid sourceId, CancellationToken cancellationToken) =>
+            Task.FromResult(expenses.FirstOrDefault(e => e.ClinicId == clinicId && e.SourceType == sourceType && e.SourceId == sourceId));
+
         public Task<IReadOnlyList<Expense>> GetByClinicAsync(
             Guid clinicId, DateTimeOffset? from, DateTimeOffset? to, ExpenseCategory? category, CancellationToken cancellationToken)
         {
@@ -55,6 +58,9 @@ public class FinancialDashboardTests
                 (!category.HasValue || e.Category == category.Value)).ToList();
             return Task.FromResult<IReadOnlyList<Expense>>(result);
         }
+
+        public Task<string> GenerateNextVoucherNumberAsync(Guid clinicId, DateTimeOffset expenseDate, CancellationToken cancellationToken) =>
+            Task.FromResult("PC-202612-0001");
 
         public Task AddAsync(Expense expense, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task ReplaceAsync(Expense expense, CancellationToken cancellationToken) => Task.CompletedTask;

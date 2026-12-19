@@ -329,5 +329,29 @@ public sealed class MongoIndexInitializer
                     .Descending(document => document.CompletedAt),
                 new CreateIndexOptions { Name = "ix_treatment_steps_clinic_status_completed_at" }),
             cancellationToken: cancellationToken);
+
+        // Expenses (Financial Dashboard & Stock Receipt deduplication)
+        await _context.Expenses.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<ExpenseDocument>(
+                    Builders<ExpenseDocument>.IndexKeys
+                        .Ascending(document => document.ClinicId)
+                        .Descending(document => document.ExpenseDate),
+                    new CreateIndexOptions { Name = "ix_expenses_clinic_date" }),
+                new CreateIndexModel<ExpenseDocument>(
+                    Builders<ExpenseDocument>.IndexKeys
+                        .Ascending(document => document.ClinicId)
+                        .Ascending(document => document.SourceType)
+                        .Ascending(document => document.SourceId),
+                    new CreateIndexOptions<ExpenseDocument>
+                    {
+                        Name = "uq_expenses_clinic_source",
+                        Unique = true,
+                        PartialFilterExpression = Builders<ExpenseDocument>.Filter.Type(
+                            document => document.SourceId,
+                            BsonType.Binary)
+                    })
+            ],
+            cancellationToken: cancellationToken);
     }
 }

@@ -79,6 +79,15 @@ export interface ReceiptRequest extends BaseRequest {
   lines: Array<{ itemId: string; batchNumber: string; expirationDate: string; quantity: number; unitCost: number }>;
 }
 
+export interface UpdateReceiptRequest {
+  supplierId?: string | null;
+  externalReference?: string | null;
+  note?: string | null;
+  postingDate?: string | null;
+  paid?: boolean | null;
+  lines?: Array<{ batchId: string; quantity: number; unitCost: number }>;
+}
+
 export interface CountRequest extends BaseRequest {
   lines: Array<{ batchId: string; expectedQuantity: number; countedQuantity: number }>;
 }
@@ -167,6 +176,10 @@ export const stockDocumentsService = {
     : apiClient.post<Supplier, SupplierInput>(`${root}/suppliers`, input),
   destinations: (signal: AbortSignal) => apiClient.get<TransferDestination[]>(`${root}/documents/transfer-destinations`, { signal }),
   receipt: (request: ReceiptRequest) => apiClient.post<StockPosting, ReceiptRequest>(`${root}/documents/receipts`, request),
+  updateReceipt: (id: string, request: UpdateReceiptRequest) =>
+    apiClient.put<StockPosting, UpdateReceiptRequest>(`${root}/documents/receipts/${id}`, request),
+  cancelReceipt: (id: string, reason: string) =>
+    apiClient.post<StockPosting, { reason: string }>(`${root}/documents/receipts/${id}/cancel`, { reason }),
   count: (request: CountRequest) => apiClient.post<StockPosting, CountRequest>(`${root}/documents/counts`, request),
   issue: (request: IssueRequest) => apiClient.post<StockPosting, IssueRequest>(`${root}/documents/issues`, request),
   transfer: (request: TransferRequest) => apiClient.post<StockPosting, TransferRequest>(`${root}/documents/transfers`, request),

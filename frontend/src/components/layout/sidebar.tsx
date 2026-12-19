@@ -29,6 +29,7 @@ import {
   History,
   UserCheck,
   Truck,
+  Wallet,
 } from "lucide-react";
 import { SITE } from "@/config/site";
 import Link from "next/link";
@@ -71,6 +72,7 @@ const allSections: NavItem[] = [
     icon: CreditCard,
     children: [
       { href: "/dental/invoices", label: "Hóa đơn & Thu ngân", icon: Receipt, requiredPermission: "invoices.read" },
+      { href: "/dental/expenses", label: "Phiếu chi", icon: Wallet, requiredPermission: "expenses.read" },
       { href: "/dental/reports/financial", label: "Báo cáo tài chính", icon: FileChartColumn, requiredPermission: "reports.view" },
       { href: "/dental/reports/doctor-revenue", label: "Doanh thu y bác sĩ", icon: Stethoscope, requiredPermission: "reports.view" },
     ],
