@@ -25,7 +25,8 @@ public sealed class DeleteTreatmentPlanHandler(
                 await promotions.ReleaseAsync("TreatmentPlan", plan.Id, ct);
 
             await audit.AppendAsync(new(Guid.NewGuid(), clock.UtcNow, command.ActorId, null,
-                "treatment_plan.delete", "treatment_plan", command.PlanId, null, null, null, command.ClinicId), ct);
+                "treatment_plan.delete", "treatment_plan", command.PlanId, null, null, null, command.ClinicId)
+                { EntityName = plan.Name }, ct);
             return Result.Success();
         }, cancellationToken);
 }

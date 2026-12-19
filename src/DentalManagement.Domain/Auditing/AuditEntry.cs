@@ -7,5 +7,6 @@ public sealed record AuditEntry(
 {
     public string? ActorName { get; init; }
     public string? EntityName { get; init; }
+    public string? PatientCode { get; init; }
     public string? ClinicName { get; init; }
 }

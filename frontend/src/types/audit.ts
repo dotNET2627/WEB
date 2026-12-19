@@ -10,6 +10,9 @@ export interface AuditLogEntry {
   operation: string;
   entity: string;
   entityId: string | null;
+  entityName?: string | null;
+  patientName?: string | null;
+  patientCode?: string | null;
   clinicId: string | null;
   reason: string | null;
   before: string | null;

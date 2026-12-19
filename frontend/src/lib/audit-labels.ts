@@ -27,6 +27,7 @@ export const auditOperationLabels: Record<string, string> = {
   "receipt.delete": "Xóa phiếu thu",
   "bank_transfer.receive": "Nhận giao dịch ngân hàng",
   "bank_transfer.resolve": "Xác nhận đối soát VietQR",
+  "portal.demo_login": "Đăng nhập mẫu cổng bệnh nhân",
   "portal.invite": "Cấp mã cổng bệnh nhân",
   "portal.revoke": "Thu hồi quyền cổng bệnh nhân",
   "portal.lock": "Khóa tài khoản bệnh nhân",
@@ -72,6 +73,7 @@ export const auditEntityLabels: Record<string, string> = {
   role: "Vai trò",
   services: "Dịch vụ",
   staff: "Nhân sự",
+  user: "Nhân sự",
   treatment_plan: "Phác đồ điều trị",
   treatment_progress: "Tiến độ điều trị"
 };

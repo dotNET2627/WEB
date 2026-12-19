@@ -19,6 +19,26 @@ function actorDisplay(entry: AuditLogEntry) {
   return auditActorDisplay(entry.actorId, entry.actorName, entry.actorEmail);
 }
 
+function AuditTarget({ entry, detail = false }: { entry: AuditLogEntry; detail?: boolean }) {
+  const type = entityLabel(entry.entity);
+  const isPatient = entry.entity === "patient";
+  const name = entry.entityName?.trim() || (isPatient ? entry.patientName?.trim() : null);
+  const code = isPatient ? entry.patientCode?.trim() : null;
+  const deleted = entry.operation.endsWith(".delete");
+  const fallback = deleted ? type + " đã xóa" : type;
+  const identifier = !detail && !name && entry.entityId ? entry.entityId.slice(0, 8) + "…" : null;
+  const subtitle = [name && type, code || identifier].filter(Boolean).join(" · ");
+
+  return (
+    <div className="min-w-0 py-1 text-[length:var(--text-sm)] text-[var(--color-text)]">
+      <p className="break-words font-medium">{name || fallback}</p>
+      {subtitle && (
+        <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">{subtitle}</p>
+      )}
+    </div>
+  );
+}
+
 export function ClinicAuditLogView() {
   const { hasPermission, user } = useAuth();
 
@@ -156,16 +176,8 @@ function ClinicAuditScopedView() {
     {
       key: "entity",
       header: "Đối tượng",
-      render: (entry) => (
-        <div className="min-w-0">
-          <p className="whitespace-nowrap text-[length:var(--text-sm)] text-[var(--color-text)]">{entityLabel(entry.entity)}</p>
-          {entry.entityId && (
-            <p className="truncate font-mono text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
-              {entry.entityId.slice(0, 8)}…
-            </p>
-          )}
-        </div>
-      )
+      width: "18%",
+      render: (entry) => <AuditTarget entry={entry} />
     },
     {
       key: "actions",
@@ -295,7 +307,7 @@ function ClinicAuditScopedView() {
               <dt className="text-[var(--color-text-muted)]">Thời gian</dt>
               <dd className="text-[var(--color-text)]">{formatDateTime(selected.occurredAt)}</dd>
               <dt className="text-[var(--color-text-muted)]">Đối tượng</dt>
-              <dd className="break-words text-[var(--color-text)]">{entityLabel(selected.entity)}</dd>
+              <dd className="min-w-0"><AuditTarget entry={selected} detail /></dd>
               <dt className="text-[var(--color-text-muted)]">Lý do</dt>
               <dd className="whitespace-pre-wrap break-words text-[var(--color-text)]">{selected.reason || "—"}</dd>
             </dl>
