@@ -8,11 +8,15 @@ public sealed record PatientPortalLinkedAccount(PatientIdentityProvider Provider
 
 public sealed record PatientPortalAccessState(DateTimeOffset? InviteExpiresAt, DateTimeOffset? SessionExpiresAt,
     bool GoogleLinked = false, bool OtpLinked = false, bool MicrosoftLinked = false, bool EmailLinked = false,
-    IReadOnlyList<PatientPortalLinkedAccount>? Accounts = null, DateTimeOffset? EmailApprovalUntil = null);
+    IReadOnlyList<PatientPortalLinkedAccount>? Accounts = null, DateTimeOffset? EmailApprovalUntil = null,
+    bool IsLocked = false);
 
 public interface IPatientPortalAccessRepository
 {
     Task<PatientPortalAccessState?> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct);
+    Task<bool> IsLockedAsync(PatientPortalIdentity identity, CancellationToken ct);
+    Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct);
+    Task SetLockedAsync(PatientPortalIdentity identity, bool locked, Guid staffId, DateTimeOffset now, CancellationToken ct);
     Task<bool> ReserveLoginCodeAsync(PatientPortalIdentity identity, string? requiredApproval, string codeHash,
         DateTimeOffset now, CancellationToken ct);
     Task<bool> OpenRecordSessionAsync(PatientPortalIdentity identity, string? codeHash, string sessionHash,

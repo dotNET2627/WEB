@@ -43,6 +43,12 @@ export const patientService = {
 
   getById: (id: string) => apiClient.get<PatientDetail>(`/api/v1/patients/${id}`),
 
+  getPortalAccess: (patientId: string) =>
+    apiClient.get<{ isLocked?: boolean }>(`/api/v1/patients/${patientId}/portal-access`),
+
+  setPortalLock: (patientId: string, locked: boolean) =>
+    apiClient.put<void, { locked: boolean }>(`/api/v1/patients/${patientId}/portal-access/lock`, { locked }),
+
   create: (data: CreatePatientRequest) =>
     apiClient.post<{ id: string }, CreatePatientRequest>("/api/v1/patients", data),
 

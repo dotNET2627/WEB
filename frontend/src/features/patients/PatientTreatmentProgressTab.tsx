@@ -18,7 +18,7 @@ import {
 import { doctorService } from "@/services/doctor-service";
 import { patientService } from "@/services/patient-service";
 import {
-  IMAGE_TYPES, type MedicalImageType, type PatientDetail, type TreatmentProgressEntry as Entry,
+  IMAGE_TYPES, type PatientDetail, type TreatmentProgressEntry as Entry,
   type TreatmentProgressInput,
 } from "@/types/patient";
 
@@ -141,10 +141,6 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (uploads.length > 0 && !form.album) {
-      setError("Vui lòng chọn album hình ảnh trước khi tải ảnh lên.");
-      return;
-    }
     setBusy(true);
     setError("");
     let remaining = [...uploads];
@@ -160,7 +156,7 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
         const baseName = item.file.name.replace(/\.[^/.]+$/, "").trim();
         data.append("file", item.file);
         data.append("title", (baseName || `Ảnh điều trị ${displayDate(form.date)}`).slice(0, 200));
-        data.append("type", form.album!);
+        data.append("type", "xray");
         data.append("capturedAt", `${form.date}T00:00:00+07:00`);
         const note = `Quá trình điều trị ngày ${displayDate(form.date)}${form.currentTreatment.trim() ? `: ${form.currentTreatment.trim()}` : ""}`;
         data.append("notes", note.slice(0, 1000));
@@ -199,14 +195,6 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
               </select>
             </label>
             {doctorError && <p role="alert" className="text-xs text-amber-800">Không tải được danh sách bác sĩ.</p>}
-            <label className={label}>Album hình ảnh
-              <select className={field} aria-label="Album hình ảnh" value={form.album ?? ""}
-                onChange={e => setForm({ ...form, album: (e.target.value || null) as MedicalImageType | null })}>
-                <option value="">Chọn album</option>
-                {IMAGE_TYPES.map(t => <option key={t.type} value={t.type}>{t.label}</option>)}
-              </select>
-              <span className="text-xs font-normal text-slate-500">Dùng để phân loại ảnh khi tải lên thư viện Hình ảnh của bệnh nhân.</span>
-            </label>
             <label className={label}><span>Thời gian <span className="text-red-600" aria-hidden="true">*</span></span>
               <input type="date" aria-label="Thời gian" className={field} required value={form.date}
                 onChange={e => setForm({ ...form, date: e.target.value })} />
@@ -230,7 +218,7 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
                   Hình ảnh điều trị
                   <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{uploads.length}/{MAX_PROGRESS_IMAGES}</span>
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">Kéo thả hoặc chọn nhiều ảnh. Ảnh được lưu vào thư viện Hình ảnh của bệnh nhân theo album đã chọn.</p>
+                <p className="mt-0.5 text-xs text-slate-500">Kéo thả hoặc chọn nhiều ảnh. Ảnh được lưu vào thư viện Hình ảnh của bệnh nhân.</p>
               </div>
               {uploads.length > 0 && (
                 <button type="button" onClick={clearUploads} className="text-xs font-medium text-slate-600 underline hover:text-slate-900 disabled:opacity-50">
@@ -239,11 +227,6 @@ export function ProgressForm({ patient, entry, onClose, onSaved }: {
               )}
             </div>
 
-            {uploads.length > 0 && !form.album && (
-              <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Chọn album hình ảnh để xác định loại ảnh trước khi lưu.
-              </p>
-            )}
             {uploadError && <p role="alert" className="text-xs font-medium text-red-700">{uploadError}</p>}
 
             <div

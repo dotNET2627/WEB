@@ -23,8 +23,10 @@ internal static class PatientCredentialEndpoints
         group.MapPost("/login", async (Login request, PatientCredentials credentials, CancellationToken ct) =>
         {
             var result = await credentials.LoginAsync(request.Email, request.Password, ct);
-            return result.IsSuccess ? Results.Ok(result.Value) :
-                Results.Problem(statusCode: 401, detail: result.Error!.Message);
+            if (result.IsSuccess) return Results.Ok(result.Value);
+            return result.Error!.Code == "portal.locked"
+                ? Results.Problem(statusCode: 403, title: "portal.locked", detail: result.Error.Message)
+                : Results.Problem(statusCode: 401, detail: result.Error.Message);
         });
     }
 

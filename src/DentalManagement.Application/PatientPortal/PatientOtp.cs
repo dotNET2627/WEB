@@ -127,7 +127,8 @@ public sealed class PatientOtp(
 
     private async Task<string?> CurrentPhoneAsync(PatientPortalIdentity? identity, CancellationToken ct)
     {
-        if (identity is null || await clinics.GetByIdAsync(identity.ClinicId, ct) is not { IsActive: true })
+        if (identity is null || await access.IsLockedAsync(identity, ct) ||
+            await clinics.GetByIdAsync(identity.ClinicId, ct) is not { IsActive: true })
             return null;
         var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
         return MobilePhone.Normalize(patient?.PhoneNumber);

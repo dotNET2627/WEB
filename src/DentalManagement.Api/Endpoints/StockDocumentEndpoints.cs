@@ -1,10 +1,12 @@
 using DentalManagement.Api.Extensions;
+using DentalManagement.Api.Services;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Inventory.Documents;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
 using DentalManagement.Domain.Inventory;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DentalManagement.Api.Endpoints;
 
@@ -75,6 +77,38 @@ public static class StockDocumentEndpoints
             await service.GetAsync(actor.ClinicId!.Value, id, ct) is { } doc ? Results.Ok(doc) : Results.NotFound())
             .RequireAuthorization(DefaultPermissions.Inventory.Read);
 
+        documents.MapGet("/receipts/template", (StockDocumentExcelService excel) =>
+            Results.File(excel.GetTemplate(StockDocumentExcelKind.Receipt), StockDocumentExcelService.XlsxContentType, "mau-phieu-nhap-kho.xlsx"))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import);
+
+        documents.MapPost("/receipts/import", ([FromForm] IFormFile? file, ICurrentUser actor,
+            StockDocumentExcelService excel, CancellationToken ct) =>
+            ImportExcelAsync(file, actor, StockDocumentExcelKind.Receipt, excel, ct))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import)
+            .DisableAntiforgery();
+
+        documents.MapGet("/issues/template", (StockDocumentExcelService excel) =>
+            Results.File(excel.GetTemplate(StockDocumentExcelKind.Issue), StockDocumentExcelService.XlsxContentType, "mau-phieu-xuat-kho.xlsx"))
+            .RequireAuthorization(DefaultPermissions.Inventory.Export);
+
+        documents.MapPost("/issues/import", ([FromForm] IFormFile? file, ICurrentUser actor,
+            StockDocumentExcelService excel, CancellationToken ct) =>
+            ImportExcelAsync(file, actor, StockDocumentExcelKind.Issue, excel, ct))
+            .RequireAuthorization(DefaultPermissions.Inventory.Export)
+            .DisableAntiforgery();
+
+        documents.MapGet("/export", async (string? kind, DateOnly? from, DateOnly? to, ICurrentUser actor,
+            StockDocumentExcelService excel, CancellationToken ct) =>
+        {
+            if (!Enum.TryParse<StockDocumentKind>(kind, true, out var parsed) ||
+                parsed is not (StockDocumentKind.Receipt or StockDocumentKind.Issue) || from > to)
+                return InvalidQuery();
+            var result = await excel.ExportAsync(actor.ClinicId!.Value, parsed, from, to, ct);
+            if (result.IsFailure) return ToProblem(result.Error!);
+            var export = result.Value!;
+            return Results.File(export.Content, StockDocumentExcelService.XlsxContentType, export.FileName);
+        }).RequireAuthorization(DefaultPermissions.Inventory.Read);
+
         documents.MapPost("/receipts", async (StockReceiptRequest request, ICurrentUser actor, StockDocumentsService service, CancellationToken ct) =>
             ToDocument(await service.PostReceiptAsync(actor.ClinicId!.Value, actor.UserId!.Value, request, ct), true))
             .RequireAuthorization(DefaultPermissions.Inventory.Import);
@@ -98,6 +132,23 @@ public static class StockDocumentEndpoints
             StockDocumentsService service, CancellationToken ct) =>
                 ToDocument(await service.CloseTransferAsync(actor.ClinicId!.Value, actor.UserId!.Value, id, false, request.Reason, ct), false))
             .RequireAuthorization(DefaultPermissions.Inventory.Export);
+    }
+
+    private static async Task<IResult> ImportExcelAsync(IFormFile? file, ICurrentUser actor,
+        StockDocumentExcelKind kind, StockDocumentExcelService excel, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return Results.Problem(statusCode: 400, title: "inventory.import_invalid_file", detail: "Vui lòng chọn tệp Excel.");
+        if (file.Length > 5 * 1024 * 1024)
+            return Results.Problem(statusCode: 400, title: "inventory.import_invalid_file", detail: "Tệp vượt quá dung lượng tối đa 5 MB.");
+        if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            return Results.Problem(statusCode: 400, title: "inventory.import_invalid_file", detail: "Chỉ chấp nhận tệp định dạng .xlsx.");
+
+        await using var stream = file.OpenReadStream();
+        var result = await excel.ImportAsync(actor.ClinicId!.Value, actor.UserId!.Value, kind, stream, ct);
+        return result.IsSuccess
+            ? Results.Ok(result.Value)
+            : Results.Problem(statusCode: 400, title: result.Error!.Code, detail: result.Error.Message);
     }
 
     private static IResult ToDocument(Result<StockDocument> result, bool created) =>

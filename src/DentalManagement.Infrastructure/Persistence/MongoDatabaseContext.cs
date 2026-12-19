@@ -78,6 +78,7 @@ public sealed class MongoDatabaseContext
     public IMongoCollection<ServiceDocument> Services => Database.GetCollection<ServiceDocument>(CollectionNames.Services);
     public IMongoCollection<ServiceCategoryDocument> ServiceCategories => Database.GetCollection<ServiceCategoryDocument>(CollectionNames.ServiceCategories);
     public IMongoCollection<DiscountPromoDocument> DiscountPromos => Database.GetCollection<DiscountPromoDocument>(CollectionNames.DiscountPromos);
+    public IMongoCollection<PromotionRedemptionDocument> PromotionRedemptions => Database.GetCollection<PromotionRedemptionDocument>(CollectionNames.PromotionRedemptions);
 
     public IMongoCollection<TDocument> GetCollection<TDocument>(string collectionName) =>
         Database.GetCollection<TDocument>(collectionName);

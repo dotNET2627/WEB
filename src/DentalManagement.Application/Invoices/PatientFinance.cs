@@ -105,7 +105,10 @@ public sealed class PatientFinance(IInvoiceRepository invoices, IPatientReposito
                 if (billed.Contains(step.Id) || all.Any(inv => inv.Id == step.Id)) continue;
                 var invoice = new Invoice(step.Id, patient, clinic, $"KH-{step.Id:N}"[..15], notes: plan.Name);
                 invoice.AddLine(new(step.StepName, 1, step.Cost, step.ServiceId, step.ToothNumber, step.Id, step.DoctorId ?? plan.DoctorId));
-                invoice.SetDiscount(step.Cost - net[i]);
+                if (!string.IsNullOrWhiteSpace(plan.PromotionCode) && net[i] < step.Cost)
+                    invoice.ApplyPromotion(plan.PromotionCode, step.Cost - net[i]);
+                else
+                    invoice.SetDiscount(step.Cost - net[i]);
                 var key = Key(invoice, 0);
                 var doctorId = step.DoctorId ?? plan.DoctorId;
                 lines.Add(new(key, step.StepName, step.ToothNumber, 1, step.Cost, net[i], 0,

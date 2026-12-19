@@ -9,6 +9,11 @@
     <ProjectReference Include="..\DentalManagement.Infrastructure\DentalManagement.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\samples\mau-phieu-nhap-kho-dung-cu.xlsx" LogicalName="DentalManagement.Api.Templates.mau-phieu-nhap-kho.xlsx" />
+    <EmbeddedResource Include="..\..\docs\samples\mau-phieu-xuat-kho.xlsx" LogicalName="DentalManagement.Api.Templates.mau-phieu-xuat-kho.xlsx" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="dotenv.net" Version="4.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="FluentValidation" Version="11.12.0" />

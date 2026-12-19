@@ -15,6 +15,7 @@ public sealed record ChangeTreatmentPlanStatusCommand(
 public sealed class UpdateTreatmentPlanHandler(
     ITreatmentPlanRepository plans,
     IDoctorRepository doctors,
+    IDiscountPromoRepository promotions,
     ITransactionRunner transactions)
     : ICommandHandler<UpdateTreatmentPlanCommand, Result<TreatmentPlanDto>>,
       ICommandHandler<ChangeTreatmentPlanStatusCommand, Result<TreatmentPlanDto>>
@@ -47,7 +48,13 @@ public sealed class UpdateTreatmentPlanHandler(
             if (plan is null || plan.ClinicId != command.ClinicId || plan.PatientId != command.PatientId)
                 return NotFound();
 
+            var hadPromotion = plan.DiscountPromoId.HasValue || !string.IsNullOrWhiteSpace(plan.PromotionCode);
             plan.ChangeStatus(command.Status);
+            if (command.Status == TreatmentPlanStatus.Cancelled && hadPromotion)
+            {
+                await promotions.ReleaseAsync("TreatmentPlan", plan.Id, ct);
+                plan.RemovePromotion();
+            }
             await plans.ReplaceAsync(plan, ct);
             return Result<TreatmentPlanDto>.Success(TreatmentPlanDto.FromDomain(plan));
         }, cancellationToken);

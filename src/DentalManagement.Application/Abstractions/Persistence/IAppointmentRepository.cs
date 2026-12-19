@@ -27,6 +27,8 @@ public interface IAppointmentRepository
         Guid? doctorId = null);
     Task<PagedResult<Appointment>> GetByPatientAsync(
         Guid clinicId, Guid patientId, PagedQuery page, CancellationToken cancellationToken);
+    Task<PagedResult<Appointment>> GetByPatientAsync(
+        Guid patientId, IReadOnlyCollection<Guid> clinicIds, PagedQuery page, CancellationToken cancellationToken);
     Task<Doctor?> LockDoctorScheduleAsync(Guid doctorId, Guid clinicId, CancellationToken cancellationToken);
     Task<bool> HasDoctorConflictAsync(
         Guid doctorId,

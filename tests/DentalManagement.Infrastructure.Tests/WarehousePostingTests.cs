@@ -254,6 +254,11 @@ public class WarehousePostingTests
             const string image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAOjNqP8AAAAASUVORK5CYII=";
             var request = new StockReceiptRequest(Guid.NewGuid(), null, "NK-1", null,
                 [new(item.Id, "NK-1", DateOnly.MaxValue, 12, 500)], today.AddDays(-1), false, image);
+            var expiredReceipt = request with { RequestId = Guid.NewGuid(), ExternalReference = "NK-EXP",
+                Lines = [new(item.Id, "NK-EXP", today.AddDays(-1), 1, 10)] };
+            var expiredResult = await service.PostReceiptAsync(clinic, actor, expiredReceipt, ct);
+            Assert.Equal("inventory.invalid_document", expiredResult.Error?.Code);
+            Assert.Contains("hết hạn", expiredResult.Error?.Message);
             var received = await service.PostReceiptAsync(clinic, actor, request, ct);
             Assert.True(received.IsSuccess, received.Error?.Message);
             Assert.True((await service.PostReceiptAsync(clinic, actor, request, ct)).IsSuccess);
@@ -342,6 +347,14 @@ public class WarehousePostingTests
             Assert.True((await service.PostIssueAsync(clinic, actor, sale, ct)).IsSuccess);
             Assert.True((await service.PostIssueAsync(clinic, actor, sale, ct)).IsSuccess);
             Assert.Equal(1, (await batches.GetByIdAsync(available.BatchId, ct))!.QuantityOnHand);
+
+            var lotIssue = new StockIssueRequest(Guid.NewGuid(), StockIssuePurpose.Procedure, "Xuất theo lô",
+                [new(item.Id, 1, first.BatchId)], today, "XK-LOT");
+            var lotResult = await service.PostIssueAsync(clinic, actor, lotIssue, ct);
+            Assert.True(lotResult.IsSuccess, lotResult.Error?.Message);
+            Assert.Null(lotResult.Value!.PatientId);
+            Assert.Equal("XK-LOT", lotResult.Value.ExternalReference);
+            Assert.Equal(first.BatchId, Assert.Single(lotResult.Value.Lines).BatchId);
         }
         finally
         {

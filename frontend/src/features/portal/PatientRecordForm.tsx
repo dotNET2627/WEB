@@ -61,7 +61,7 @@ export function PatientRecordForm({ returnUrl }: { returnUrl: string }) {
           maxLength={50} required value={patientCode} onChange={(event) => setPatientCode(event.target.value)} />
       </div>
       <div>
-        <label htmlFor="patient-birth" className="mb-1.5 block text-sm font-semibold">Mật khẩu (ngày sinh)</label>
+        <label htmlFor="patient-birth" className="mb-1.5 block text-sm font-semibold">Ngày sinh (DDMMYYYY)</label>
         <div className="relative">
           <input id="patient-birth" className="ui-field pr-12" type={visible ? "text" : "password"} required
             inputMode="numeric" autoComplete="current-password" maxLength={10} aria-describedby="birth-help"

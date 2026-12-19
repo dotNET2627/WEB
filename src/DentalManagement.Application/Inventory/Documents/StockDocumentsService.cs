@@ -118,6 +118,9 @@ public sealed class StockDocumentsService(
                 line.BatchNumber.Length > 100 || line.ExpirationDate == DateOnly.MinValue || line.Quantity < 1 ||
                 line.UnitCost is < 0 or > 1_000_000_000_000m))
             return Invalid("Kiểm tra mã lô, hạn dùng, số lượng và đơn giá của từng dòng nhập.");
+        var today = DateOnly.FromDateTime(clock.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        if (lines.Any(line => line.ExpirationDate < today))
+            return Invalid("Hạn sử dụng của lô nhập đã hết hạn.");
 
         return PostAsync(clinic, actor, request.RequestId, StockDocumentKind.Receipt, request.Note, request, async (doc, token) =>
         {
@@ -344,8 +347,8 @@ public sealed class StockDocumentsService(
     {
         var disposal = request.Purpose == StockIssuePurpose.Disposal;
         var byLot = !disposal && request.Lines?.Any(l => l?.BatchId is not null) == true;
-        if (byLot && (request.PatientId is null || request.PostingDate is null ||
-            string.IsNullOrWhiteSpace(request.ExternalReference)))
+        if (byLot && (request.PostingDate is null || string.IsNullOrWhiteSpace(request.ExternalReference) ||
+            (request.Lines!.Any(l => l?.PrescriptionId is not null) && request.PatientId is null)))
             return Invalid("Chọn bệnh nhân, nhập lô xuất và ngày xuất.");
         if (!ValidImage(request.ImageDataUrl)) return Invalid("Chọn ảnh PNG hoặc JPEG tối đa 2 MB.");
         if (InvalidDate(request.PostingDate) || request.ExternalReference?.Length > 100)

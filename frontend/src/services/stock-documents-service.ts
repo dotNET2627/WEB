@@ -120,6 +120,20 @@ export interface StockBalance {
   remaining: number;
 }
 
+export interface StockDocumentImportError {
+  row: number;
+  group: string | null;
+  message: string;
+}
+
+export interface StockDocumentImportResult {
+  totalRows: number;
+  totalGroups: number;
+  imported: number;
+  skipped: number;
+  errors: StockDocumentImportError[];
+}
+
 export const stockDocumentsService = {
   balances: (from: string, to: string, signal: AbortSignal) => {
     const params = new URLSearchParams();
@@ -157,5 +171,21 @@ export const stockDocumentsService = {
   issue: (request: IssueRequest) => apiClient.post<StockPosting, IssueRequest>(`${root}/documents/issues`, request),
   transfer: (request: TransferRequest) => apiClient.post<StockPosting, TransferRequest>(`${root}/documents/transfers`, request),
   close: (id: string, action: "receive" | "cancel", reason: string) =>
-    apiClient.post<StockPosting, { reason: string }>(`${root}/documents/${id}/${action}`, { reason })
+    apiClient.post<StockPosting, { reason: string }>(`${root}/documents/${id}/${action}`, { reason }),
+  documentTemplate: (kind: "Receipt" | "Issue") =>
+    apiClient.getBlob(`${root}/documents/${kind === "Receipt" ? "receipts" : "issues"}/template`),
+  importDocuments: (kind: "Receipt" | "Issue", file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiClient.post<StockDocumentImportResult, FormData>(
+      `${root}/documents/${kind === "Receipt" ? "receipts" : "issues"}/import`,
+      form
+    );
+  },
+  exportDocuments: (kind: "Receipt" | "Issue", from?: string, to?: string) => {
+    const params = new URLSearchParams({ kind });
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    return apiClient.getBlob(`${root}/documents/export?${params}`);
+  }
 };

@@ -10,7 +10,7 @@ const links = [
 
 export function PortalFooter() {
   return (
-    <footer className="border-t border-slate-200 bg-white px-5 py-8 sm:px-8">
+    <footer className="border-t border-slate-200 bg-white px-4 py-8 sm:px-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -20,17 +20,17 @@ export function PortalFooter() {
               </span>
               {SITE.name}
             </Link>
-            <p className="mt-1 text-sm text-slate-600">Cổng bệnh nhân · Lịch hẹn, toa thuốc và hóa đơn</p>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-slate-600">Cổng bệnh nhân · Lịch hẹn, toa thuốc, hóa đơn và sổ khám trực tuyến.</p>
           </div>
-          <nav aria-label="Liên kết chân trang" className="flex flex-wrap gap-x-5 gap-y-2">
+          <nav aria-label="Liên kết chân trang" className="flex flex-wrap gap-x-5 gap-y-1">
             {links.map((link) => (
-              <Link key={link.href} href={link.href} className="inline-flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-brand">
+              <Link key={link.href} href={link.href} className="inline-flex min-h-11 items-center text-sm font-medium text-slate-600 transition hover:text-brand">
                 {link.label}
               </Link>
             ))}
           </nav>
         </div>
-        <div className="flex flex-col gap-1 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <p>Cần hỗ trợ? Liên hệ phòng khám đã cấp mã.</p>
           <p>© {new Date().getFullYear()} {SITE.name}. Tất cả quyền được bảo lưu.</p>
         </div>

@@ -18,7 +18,7 @@ const navItems = [
 function Logo() {
   return (
     <Link href="/portal/dashboard" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-white">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-sm shadow-brand/20">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden="true"><path d="M12 2C8 2 5 5 5 9c0 3 2 5 2 8 0 2 1 4 3 4s2-2 2-4 1-4 3-4 3 2 3 4 1 2 2 2 1-2 1-4c0-3 2-5 2-8 0-4-3-7-7-7z" /></svg>
       </span>
       <span className="truncate">{SITE.name}</span>
@@ -38,8 +38,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               href={href}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${
-                active ? "bg-brand-soft text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${
+                active ? "bg-brand-soft text-brand shadow-[inset_3px_0_0_var(--color-primary)]" : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
               }`}
             >
               <Icon size={18} aria-hidden="true" className="shrink-0" />
@@ -92,52 +92,61 @@ export function PatientSidebar({ mobileOpen, onMobileClose, profileName }: {
     <>
       {/* Desktop: sidebar trái cố định */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="shrink-0 border-b border-slate-200 px-4 py-3">
+        <div className="shrink-0 border-b border-slate-100 px-5 py-4">
           <Logo />
+          <p className="mt-1 pl-11.5 text-xs font-medium text-slate-500">Sổ khám trực tuyến</p>
         </div>
         <nav aria-label="Danh mục" className="flex-1 overflow-y-auto p-3">
+          <p className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-slate-600">Cá nhân</p>
           <NavLinks />
         </nav>
-        {profileName && (
-          <div className="shrink-0 border-t border-slate-200 p-4">
-            <p className="text-sm font-semibold text-slate-900 truncate">{profileName}</p>
-            <p className="text-xs text-slate-500 mt-0.5">Cổng bệnh nhân</p>
-          </div>
-        )}
+        <div className="shrink-0 space-y-3 border-t border-slate-100 p-4">
+          {profileName && (
+            <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand" aria-hidden="true">
+                {profileName.trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-slate-900">{profileName}</span>
+                <span className="block text-xs text-slate-500">Cổng bệnh nhân</span>
+              </span>
+            </div>
+          )}
+        </div>
       </aside>
 
       {/* Mobile: drawer trượt ra/vào từ trái */}
       <div className={`lg:hidden ${visible ? "" : "pointer-events-none"}`}>
         <div
-          className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-300 motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"}`}
+          className={`fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] transition-opacity duration-300 motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"}`}
           aria-hidden="true"
           onClick={onMobileClose}
         />
         <aside
           inert={!visible}
           aria-hidden={!visible}
-          className={`fixed inset-y-0 left-0 z-50 flex w-80 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl transition-[translate] duration-300 ease-out motion-reduce:transition-none ${visible ? "translate-x-0" : "-translate-x-full"}`}
           aria-label="Danh mục"
+          className={`fixed inset-y-0 left-0 z-50 flex w-80 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl transition-[translate] duration-300 ease-out motion-reduce:transition-none ${visible ? "translate-x-0" : "-translate-x-full"}`}
         >
-          <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
+          <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4">
             <span className="text-base font-semibold text-slate-900">Danh mục</span>
             <button
               ref={closeButtonRef}
               type="button"
               onClick={onMobileClose}
-              className="flex size-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="flex size-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
               aria-label="Đóng danh mục"
             >
               <X size={22} aria-hidden="true" />
             </button>
           </div>
-          <nav aria-label="Danh mục" className="flex-1 overflow-y-auto p-3">
+          <nav aria-label="Danh mục di động" className="flex-1 overflow-y-auto p-3">
             <NavLinks onNavigate={onMobileClose} />
           </nav>
           {profileName && (
-            <div className="shrink-0 border-t border-slate-200 p-4">
-              <p className="text-sm font-semibold text-slate-900 truncate">{profileName}</p>
-              <p className="text-xs text-slate-500 mt-0.5">Cổng bệnh nhân</p>
+            <div className="shrink-0 border-t border-slate-100 p-4">
+              <p className="truncate text-sm font-semibold text-slate-900">{profileName}</p>
+              <p className="mt-0.5 text-xs text-slate-500">Cổng bệnh nhân</p>
             </div>
           )}
         </aside>

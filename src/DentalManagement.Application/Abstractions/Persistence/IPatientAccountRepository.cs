@@ -20,6 +20,11 @@ public interface IPatientAccountRepository
     Task RevokeSessionAsync(string sessionHash, CancellationToken ct);
 }
 
+public interface IPatientAccountLock
+{
+    Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct);
+}
+
 public sealed record PatientCredential(string SubjectHash, string PasswordHash);
 
 public interface IPatientCredentialRepository

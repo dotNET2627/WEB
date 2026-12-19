@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { PortalError, requestPortal } from "@/lib/portal-client";
 import { dateTime, type Page } from "./portal-types";
 import { EmptyState, ErrorState, ListSkeleton, Pagination } from "./PortalStates";
+import { portalCardPadded } from "@/components/portal/portal-ui";
 
 export function usePortalData<T>(resource: string, version = 0) {
   const key = `${resource}/${version}`;
@@ -45,8 +46,11 @@ export function Records<T>({ title, icon, resource, empty, render }: {
   const pages = data ? Math.ceil(data.totalCount / data.pageSize) : 0;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-slate-900">{icon}{title}</h2>
+    <section className={portalCardPadded}>
+      <h2 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">{icon}</span>
+        <span>{title}</span>
+      </h2>
       {result?.error ? (
         <ErrorState message={result.error} onRetry={() => setAttempt((count) => count + 1)} />
       ) : !data ? <ListSkeleton />

@@ -113,7 +113,7 @@ export function ServiceTable({
                       title={service.isActive ? "Nhấn để tạm ngưng" : "Nhấn để kích hoạt"}
                       className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
                         service.isActive
-                          ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+                          ? "bg-emerald-600 text-white hover:bg-emerald-700 border border-emerald-600"
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
                       }`}
                     >

@@ -4,23 +4,31 @@ using DentalManagement.Application.Appointments;
 using DentalManagement.Application.Appointments.CreateAppointment;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Appointments;
-using DentalManagement.Domain.Billing;
+using DentalManagement.Domain.Clinics;
 using DentalManagement.Domain.Common;
 using DentalManagement.Domain.Doctors;
+using DentalManagement.Domain.Patients;
 
 namespace DentalManagement.Application.PatientPortal;
 
-public sealed record PortalProfile(string FullName, string? PatientCode, string ClinicName, string VerificationStatus);
+public sealed record PortalClinic(Guid Id, string Name, bool Joined);
+public sealed record PortalProfile(string FullName, string? PatientCode, string ClinicName, string VerificationStatus)
+{
+    public IReadOnlyList<PortalClinic> Clinics { get; init; } = [];
+    public Guid CurrentClinicId { get; init; }
+}
 public sealed record PortalDoctor(Guid Id, string Name, string? Specialty);
 public sealed record PortalSlot(DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 public sealed record PortalVisit(Guid Id, string Status, DateTimeOffset StartsAt, DateTimeOffset? EndsAt,
-    string? Reason, string? DoctorName);
+    string? Reason, string? DoctorName, Guid? ClinicId = null, string? ClinicName = null);
 public sealed record PortalMedicine(string Name, string Unit, int Quantity, string Dosage, string? Instructions);
 public sealed record PortalPrescription(string Code, DateTimeOffset? IssuedAt, string Status, IReadOnlyList<PortalMedicine> Medicines);
 public sealed record PortalMedicalHistory(string Type, string Name, string? Severity, string? Note, DateTimeOffset UpdatedAt);
 public sealed record PortalTooth(int ToothNumber, string Condition, IReadOnlyList<string> Surfaces, string? Note);
-public sealed record PortalInvoice(string InvoiceNumber, string Status, decimal TotalAmount, decimal OutstandingAmount, DateTimeOffset IssuedAt);
-public sealed record PortalBookingRequest(Guid DoctorId, DateTimeOffset StartsAt, string? Reason);
+public sealed record PortalInvoiceLine(string Description, int Quantity, decimal UnitPrice, decimal Amount, string? ToothNumber = null);
+public sealed record PortalInvoice(Guid Id, string InvoiceNumber, string Status, decimal TotalAmount, decimal OutstandingAmount,
+    decimal SubTotal, decimal DiscountAmount, string? Notes, DateTimeOffset IssuedAt, IReadOnlyList<PortalInvoiceLine> Lines);
+public sealed record PortalBookingRequest(Guid DoctorId, DateTimeOffset StartsAt, string? Reason, Guid? ClinicId = null);
 
 public sealed class PatientPortalService(
     IPatientRepository patients, IClinicRepository clinics, IDoctorRepository doctors, IUserRepository users,
@@ -31,21 +39,38 @@ public sealed class PatientPortalService(
 
     public async Task<PortalProfile?> ProfileAsync(PatientPortalIdentity identity, CancellationToken ct)
     {
-        var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
+        var patient = await patients.GetByIdAsync(identity.PatientId, ct);
         var clinic = await clinics.GetByIdAsync(identity.ClinicId, ct);
-        return patient is not null && clinic is { IsActive: true }
-            ? new(patient.FullName, patient.PatientCode, clinic.Name, patient.VerificationStatus.ToString()) : null;
+        if (patient is null || clinic is not { IsActive: true }) return null;
+        var memberships = patient.Clinics.Select(membership => membership.ClinicId).ToHashSet();
+        memberships.Add(identity.ClinicId);
+        var activeClinics = await clinics.GetAllAsync(activeOnly: true, ct);
+        var accessible = activeClinics
+            .Select(item => new PortalClinic(item.Id, item.Name, memberships.Contains(item.Id)))
+            .ToArray();
+        return new PortalProfile(patient.FullName, patient.PatientCode, clinic.Name, patient.VerificationStatus.ToString())
+        {
+            Clinics = accessible,
+            CurrentClinicId = identity.ClinicId
+        };
     }
 
-    public async Task<IReadOnlyList<PortalDoctor>> DoctorsAsync(PatientPortalIdentity identity, CancellationToken ct)
+    public Task<IReadOnlyList<PortalDoctor>> DoctorsAsync(PatientPortalIdentity identity, CancellationToken ct) =>
+        DoctorsAsync(identity, null, ct);
+
+    public async Task<IReadOnlyList<PortalDoctor>> DoctorsAsync(PatientPortalIdentity identity, Guid? clinicId, CancellationToken ct)
     {
+        var targetClinicId = clinicId ?? identity.ClinicId;
+        if (await clinics.GetByIdAsync(targetClinicId, ct) is not { IsActive: true } ||
+            await patients.GetByIdAsync(targetClinicId, identity.PatientId, ct) is null)
+            return [];
         var result = new List<PortalDoctor>();
         const int size = 100;
         for (var page = 1; ; page++)
         {
-            var roster = await doctors.GetPagedAsync(page, size, identity.ClinicId, null, null, ct);
+            var roster = await doctors.GetPagedAsync(page, size, targetClinicId, null, null, ct);
             var eligible = roster.Items.Where(doctor => doctor.WorkSchedules.Any(schedule => schedule.IsActive &&
-                (schedule.ClinicId ?? doctor.ClinicId) == identity.ClinicId)).ToArray();
+                (schedule.ClinicId ?? doctor.ClinicId) == targetClinicId)).ToArray();
             if (eligible.Length != 0)
             {
                 var profiles = (await users.GetByIdsAsync(eligible.Select(doctor => doctor.UserId).ToArray(), ct))
@@ -59,25 +84,31 @@ public sealed class PatientPortalService(
     }
 
     public async Task<Result<IReadOnlyList<PortalSlot>>> AvailabilityAsync(
-        PatientPortalIdentity identity, Guid doctorId, DateOnly date, CancellationToken ct)
+        PatientPortalIdentity identity, Guid doctorId, DateOnly date, CancellationToken ct, Guid? clinicId = null)
     {
         var now = clock.UtcNow;
         var today = DateOnly.FromDateTime(now.ToOffset(AppointmentSchedule.ClinicOffset).DateTime);
         if (date < today || date > today.AddDays(BookingDays))
             return Result<IReadOnlyList<PortalSlot>>.Failure("portal.invalid_date", "Chọn ngày trong 60 ngày tới.");
 
+        var targetClinicId = clinicId ?? identity.ClinicId;
+        if (await clinics.GetByIdAsync(targetClinicId, ct) is not { IsActive: true })
+            return Result<IReadOnlyList<PortalSlot>>.Failure("portal.clinic_unavailable", "Chi nhánh không tồn tại hoặc đã ngừng hoạt động.");
+        if (await patients.GetByIdAsync(targetClinicId, identity.PatientId, ct) is null)
+            return Result<IReadOnlyList<PortalSlot>>.Failure("portal.clinic_not_joined", "Bạn chưa có hồ sơ tại chi nhánh này. Hãy thêm hồ sơ trước khi đặt lịch.");
+
         var doctor = await doctors.GetByIdAsync(doctorId, ct);
-        if (doctor is null || !doctor.IsAssignedTo(identity.ClinicId) ||
+        if (doctor is null || !doctor.IsAssignedTo(targetClinicId) ||
             await users.GetByIdAsync(doctor.UserId, ct) is not { IsActive: true })
             return Result<IReadOnlyList<PortalSlot>>.Failure("doctor.not_found", "Không tìm thấy bác sĩ có thể đặt lịch.");
 
         var floor = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), AppointmentSchedule.ClinicOffset);
-        var bookings = await appointments.GetByDateRangeAsync(floor.ToUniversalTime(), floor.AddDays(1).ToUniversalTime(), doctorId, ct);
+        var bookings = await appointments.GetByDateRangeAsync(floor.ToUniversalTime(), floor.AddDays(1).ToUniversalTime(), doctorId, targetClinicId, ct);
         var weekday = WorkScheduleItem.NormalizeDayOfWeek((int)date.DayOfWeek);
         var available = new SortedSet<DateTimeOffset>();
         foreach (var work in doctor.WorkSchedules)
         {
-            if (!work.IsActive || work.DayOfWeek != weekday || (work.ClinicId ?? doctor.ClinicId) != identity.ClinicId ||
+            if (!work.IsActive || work.DayOfWeek != weekday || (work.ClinicId ?? doctor.ClinicId) != targetClinicId ||
                 !TimeOnly.TryParse(work.StartTime, out var startTime) || !TimeOnly.TryParse(work.EndTime, out var endTime))
                 continue;
             var end = floor.Add(endTime.ToTimeSpan());
@@ -101,26 +132,49 @@ public sealed class PatientPortalService(
         if (request.StartsAt <= now || request.StartsAt > now.AddDays(BookingDays + 1) || request.Reason?.Length > 500)
             return Result<Guid>.Failure("portal.invalid_booking", "Chọn khung giờ sắp tới và nhập lý do tối đa 500 ký tự.");
 
+        var targetClinicId = request.ClinicId ?? identity.ClinicId;
         var date = DateOnly.FromDateTime(request.StartsAt.ToOffset(AppointmentSchedule.ClinicOffset).DateTime);
-        var slots = await AvailabilityAsync(identity, request.DoctorId, date, ct);
+        var slots = await AvailabilityAsync(identity, request.DoctorId, date, ct, targetClinicId);
         if (slots.IsFailure) return Result<Guid>.Failure(slots.Error!.Code, slots.Error.Message);
         var slot = slots.Value!.SingleOrDefault(item => item.StartsAt == request.StartsAt);
         if (slot is null)
             return Result<Guid>.Failure("appointment.conflict", "Khung giờ đã thay đổi. Hãy chọn giờ còn trống.");
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? "Đặt lịch từ cổng bệnh nhân" : $"Đặt trực tuyến · {request.Reason.Trim()}";
-        return await createAppointment.Handle(new(identity.PatientId, request.DoctorId, identity.ClinicId,
+        return await createAppointment.Handle(new(identity.PatientId, request.DoctorId, targetClinicId,
             slot.StartsAt, slot.EndsAt, reason, []), ct);
+    }
+
+    public async Task<Result> JoinClinicAsync(PatientPortalIdentity identity, Guid clinicId, CancellationToken ct)
+    {
+        if (clinicId == Guid.Empty || await clinics.GetByIdAsync(clinicId, ct) is not { IsActive: true })
+            return Result.Failure("portal.clinic_unavailable", "Chi nhánh không tồn tại hoặc đã ngừng hoạt động.");
+        var patient = await patients.GetByIdAsync(identity.PatientId, ct);
+        if (patient is null)
+            return Result.Failure("patient.not_found", "Không tìm thấy hồ sơ bệnh nhân.");
+        if (patient.HasClinic(clinicId)) return Result.Success();
+        var membership = new PatientClinicMembership(clinicId, null, null, clock.UtcNow);
+        await patients.AddClinicAsync(identity.PatientId, membership, ct);
+        return Result.Success();
     }
 
     public async Task<PagedResult<PortalVisit>> AppointmentsAsync(PatientPortalIdentity identity, PagedQuery query, CancellationToken ct)
     {
-        var page = await appointments.GetByPatientAsync(identity.ClinicId, identity.PatientId, query, ct);
+        var patient = await patients.GetByIdAsync(identity.PatientId, ct);
+        var clinicIds = (patient?.Clinics.Select(membership => membership.ClinicId).Append(identity.ClinicId).Distinct().ToArray())
+            ?? [identity.ClinicId];
+        var page = await appointments.GetByPatientAsync(identity.PatientId, clinicIds, query, ct);
         var assigned = await doctors.GetByIdsAsync(page.Items.Select(appointment => appointment.DoctorId).Distinct().ToArray(), ct);
         var names = (await users.GetByIdsAsync(assigned.Select(doctor => doctor.UserId).Distinct().ToArray(), ct))
             .ToDictionary(user => user.Id, user => user.FullName);
         var doctorNames = assigned.ToDictionary(doctor => doctor.Id, doctor => names.GetValueOrDefault(doctor.UserId));
+        var clinicNames = new Dictionary<Guid, string>();
+        foreach (var clinicId in page.Items.Select(appointment => appointment.ClinicId).Distinct())
+        {
+            if (await clinics.GetByIdAsync(clinicId, ct) is { } clinic) clinicNames[clinicId] = clinic.Name;
+        }
         return new(page.Items.Select(appointment => new PortalVisit(appointment.Id, appointment.Status.ToString(),
-            appointment.StartsAt, appointment.EndsAt, appointment.Reason, doctorNames.GetValueOrDefault(appointment.DoctorId)))
+            appointment.StartsAt, appointment.EndsAt, appointment.Reason, doctorNames.GetValueOrDefault(appointment.DoctorId),
+            appointment.ClinicId, clinicNames.GetValueOrDefault(appointment.ClinicId)))
             .ToArray(), page.Page, page.PageSize, page.TotalCount);
     }
 
@@ -156,7 +210,10 @@ public sealed class PatientPortalService(
     {
         var all = await invoiceRepository.GetByClinicAsync(identity.ClinicId, null, null, identity.PatientId, ct);
         var page = all.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToArray();
-        return new(page.Select(inv => new PortalInvoice(inv.InvoiceNumber, inv.Status.ToString(), inv.TotalAmount, inv.OutstandingAmount, inv.IssuedAt)).ToArray(),
-            query.Page, query.PageSize, all.Count);
+        return new(page.Select(inv => new PortalInvoice(
+                inv.Id, inv.InvoiceNumber, inv.Status.ToString(), inv.TotalAmount, inv.OutstandingAmount,
+                inv.SubTotal, inv.DiscountValue, inv.Notes, inv.IssuedAt,
+                inv.Lines.Select(line => new PortalInvoiceLine(line.Description, line.Quantity, line.UnitPrice, line.Amount, line.ToothNumber)).ToArray()))
+            .ToArray(), query.Page, query.PageSize, all.Count);
     }
 }

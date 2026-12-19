@@ -13,7 +13,8 @@ public static class TreatmentFinancialCalculator
         ITreatmentStepRepository stepRepository,
         ITreatmentPlanRepository planRepository,
         IQueryHandler<ValidateDiscountPromoQuery, Domain.Common.Result<DiscountValidationResultDto>>? validatePromoHandler,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IDiscountPromoRepository? promoRepository = null)
     {
         var steps = await stepRepository.GetByTreatmentPlanIdAsync(plan.ClinicId, plan.Id, cancellationToken);
         var totalOriginalCost = steps.Sum(s => s.Cost);
@@ -24,7 +25,9 @@ public static class TreatmentFinancialCalculator
             var validateQuery = new ValidateDiscountPromoQuery(
                 plan.PromotionCode,
                 totalOriginalCost,
-                serviceIds);
+                serviceIds,
+                SourceType: "TreatmentPlan",
+                SourceId: plan.Id);
 
             var validateResult = await validatePromoHandler.Handle(validateQuery, cancellationToken);
             if (validateResult.IsSuccess && validateResult.Value?.IsValid == true && validateResult.Value.Promo != null)
@@ -34,6 +37,8 @@ public static class TreatmentFinancialCalculator
             else
             {
                 // Nếu đơn hàng không còn đủ điều kiện của voucher (ví dụ minOrderAmount) -> gỡ bỏ khuyến mãi
+                if (promoRepository != null)
+                    await promoRepository.ReleaseAsync("TreatmentPlan", plan.Id, cancellationToken);
                 plan.RemovePromotion();
                 plan.RecalculateTotalCost(totalOriginalCost, 0);
             }

@@ -18,7 +18,6 @@ import { PatientFinanceTab } from "@/features/patients/PatientFinanceTab";
 import { PatientTreatmentProgressTab } from "@/features/patients/PatientTreatmentProgressTab";
 import { PatientPrescriptionsTab } from "@/features/patients/PatientPrescriptionsTab";
 import { PatientMaterialsTab } from "@/features/patients/PatientMaterialsTab";
-import { PatientPortalAccessPanel } from "@/features/patients/portal/PatientPortalAccessPanel";
 import {
   ArrowLeft,
   Phone,
@@ -36,7 +35,10 @@ import {
   Pill,
   Package,
   ShieldAlert,
-  Clock
+  Clock,
+  Lock,
+  LockOpen,
+  Loader2
 } from "lucide-react";
 
 function maskPhoneNumber(phone?: string | null): string {
@@ -109,7 +111,6 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
     ...(hasPermission("inventory.read") ? [{ id: "materials", label: "Dụng cụ vật liệu", icon: Package }] : []),
     { id: "history", label: "Tiền sử bệnh lý", icon: ShieldAlert },
     { id: "appointments", label: "Lịch hẹn & Lịch sử khám", icon: Clock },
-    ...(canManagePortal ? [{ id: "portal", label: "Cổng bệnh nhân", icon: ShieldCheck }] : []),
   ];
   const requested = useSearchParams().get("tab");
   const activeTab = tabs.find(tab => tab.id === requested)?.id ?? "odontogram";
@@ -123,6 +124,36 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
 
   // Edit Drawer
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [portalLocked, setPortalLocked] = useState<boolean>();
+  const [lockBusy, setLockBusy] = useState(false);
+
+  useEffect(() => {
+    if (!canManagePortal || !patientId) return;
+    let current = true;
+    patientService.getPortalAccess(patientId)
+      .then(data => { if (current) setPortalLocked(Boolean(data.isLocked)); })
+      .catch((err: unknown) => {
+        if (!current) return;
+        setPortalLocked(undefined);
+        showToast(err instanceof Error ? err.message : "Không tải được trạng thái khóa tài khoản.", "error");
+      });
+    return () => { current = false; };
+  }, [canManagePortal, patientId, showToast]);
+
+  async function togglePortalLock() {
+    if (!patient || portalLocked === undefined || lockBusy) return;
+    const next = !portalLocked;
+    setLockBusy(true);
+    try {
+      await patientService.setPortalLock(patient.id, next);
+      setPortalLocked(next);
+      showToast(next ? "Đã khóa tài khoản cổng bệnh nhân." : "Đã mở khóa tài khoản cổng bệnh nhân.", "success");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Không cập nhật được trạng thái khóa.", "error");
+    } finally {
+      setLockBusy(false);
+    }
+  }
 
   const [revision, setRevision] = useState(0);
   function fetchPatient() {
@@ -292,7 +323,7 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
           </div>
 
           {/* Quick Header Actions */}
-          <div className="flex items-center gap-2 self-start md:self-center">
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-center">
             {patient.verificationStatus === "Pending" && hasPermission("patients.verify") && (
               <button
                 type="button"
@@ -312,6 +343,28 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
               >
                 <Edit3 className="w-4 h-4 text-[var(--color-text-muted)]" />
                 <span>Sửa thông tin</span>
+              </button>
+            )}
+            {canManagePortal && (
+              <button
+                type="button"
+                onClick={() => void togglePortalLock()}
+                disabled={lockBusy || portalLocked === undefined}
+                aria-pressed={portalLocked === true}
+                aria-label={portalLocked ? "Mở khóa" : "Khóa tài khoản"}
+                title={portalLocked === undefined ? "Đang tải trạng thái tài khoản…" : portalLocked ? "Mở khóa tài khoản bệnh nhân" : "Khóa tài khoản bệnh nhân"}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--radius)] border text-[length:var(--text-sm)] font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                  portalLocked
+                    ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                    : "border-rose-200 text-rose-800 hover:bg-rose-50"
+                }`}
+              >
+                {lockBusy
+                  ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
+                  : portalLocked
+                    ? <LockOpen className="w-4 h-4" aria-hidden="true" />
+                    : <Lock className="w-4 h-4" aria-hidden="true" />}
+                <span>{portalLocked === undefined ? "Đang tải…" : portalLocked ? "Mở khóa" : "Khóa tài khoản"}</span>
               </button>
             )}
 
@@ -407,7 +460,6 @@ function PatientDetailContent({ patientId }: { patientId: string }) {
             patientId={patient.id}
           />
         )}
-        {activeTab === "portal" && canManagePortal && <PatientPortalAccessPanel key={patient.id} patientId={patient.id} initialEmail={patient.email} />}
       </div>
 
       {/* Edit Patient Drawer */}

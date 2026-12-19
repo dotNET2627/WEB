@@ -13,17 +13,20 @@ public sealed class ApplyPromotionToTreatmentPlanHandler
     private readonly ITreatmentPlanRepository _treatmentPlans;
     private readonly ITreatmentStepRepository _treatmentSteps;
     private readonly IQueryHandler<ValidateDiscountPromoQuery, Result<DiscountValidationResultDto>> _validatePromoHandler;
+    private readonly IDiscountPromoRepository _promotions;
     private readonly ITransactionRunner _transactionRunner;
 
     public ApplyPromotionToTreatmentPlanHandler(
         ITreatmentPlanRepository treatmentPlans,
         ITreatmentStepRepository treatmentSteps,
         IQueryHandler<ValidateDiscountPromoQuery, Result<DiscountValidationResultDto>> validatePromoHandler,
+        IDiscountPromoRepository promotions,
         ITransactionRunner transactionRunner)
     {
         _treatmentPlans = treatmentPlans;
         _treatmentSteps = treatmentSteps;
         _validatePromoHandler = validatePromoHandler;
+        _promotions = promotions;
         _transactionRunner = transactionRunner;
     }
 
@@ -47,7 +50,9 @@ public sealed class ApplyPromotionToTreatmentPlanHandler
         var validateQuery = new ValidateDiscountPromoQuery(
             command.PromoCode,
             totalOriginalCost,
-            serviceIds);
+            serviceIds,
+            SourceType: "TreatmentPlan",
+            SourceId: plan.Id);
 
         var validateResult = await _validatePromoHandler.Handle(validateQuery, cancellationToken);
         if (validateResult.IsFailure || validateResult.Value?.IsValid != true || validateResult.Value.Promo is null)
@@ -59,46 +64,55 @@ public sealed class ApplyPromotionToTreatmentPlanHandler
         var promo = validateResult.Value.Promo;
         var discountAmount = validateResult.Value.DiscountAmount;
 
-        // Áp dụng khuyến mãi vào phác đồ
+        // Áp dụng khuyến mãi vào phác đồ, ghi nhận lượt dùng trong cùng transaction.
         plan.RecalculateTotalCost(totalOriginalCost, 0);
         plan.ApplyPromotion(promo.Code, promo.Id, discountAmount);
 
-        await _transactionRunner.RunAsync(
-            async () => await _treatmentPlans.ReplaceAsync(plan, cancellationToken),
-            cancellationToken);
+        var outcome = await _transactionRunner.ExecuteAsync(async ct =>
+        {
+            var domainPromo = await _promotions.GetByIdAsync(promo.Id, ct);
+            if (domainPromo is null)
+                return Result<TreatmentPlanFinancialSummaryDto>.Failure("promo.not_found", "Không tìm thấy mã khuyến mãi.");
+            var redeemed = await _promotions.RedeemAsync(domainPromo, "TreatmentPlan", plan.Id, discountAmount, ct);
+            if (!redeemed)
+                return Result<TreatmentPlanFinancialSummaryDto>.Failure(
+                    "promo.usage_exceeded", "Mã khuyến mãi đã hết lượt sử dụng.");
+            await _treatmentPlans.ReplaceAsync(plan, ct);
 
-        var stepDtos = steps
-            .OrderBy(s => s.OrderIndex)
-            .ThenBy(s => s.CreatedAt)
-            .Select(s => new TreatmentStepDto(
-                s.Id,
-                s.TreatmentPlanId,
-                s.ClinicId,
-                s.StepName,
-                s.ServiceId,
-                s.DoctorId,
-                s.ToothNumber,
-                s.Cost,
-                s.OrderIndex,
-                s.Status,
-                s.StartedAt,
-                s.CompletedAt,
-                s.Notes,
-                s.CreatedAt,
-                s.UpdatedAt))
-            .ToList();
+            var steps = await _treatmentSteps.GetByTreatmentPlanIdAsync(plan.ClinicId, plan.Id, ct);
+            var stepDtos = steps
+                .OrderBy(s => s.OrderIndex)
+                .ThenBy(s => s.CreatedAt)
+                .Select(s => new TreatmentStepDto(
+                    s.Id,
+                    s.TreatmentPlanId,
+                    s.ClinicId,
+                    s.StepName,
+                    s.ServiceId,
+                    s.DoctorId,
+                    s.ToothNumber,
+                    s.Cost,
+                    s.OrderIndex,
+                    s.Status,
+                    s.StartedAt,
+                    s.CompletedAt,
+                    s.Notes,
+                    s.CreatedAt,
+                    s.UpdatedAt))
+                .ToList();
 
-        var summary = new TreatmentPlanFinancialSummaryDto(
-            plan.Id,
-            plan.Name,
-            plan.EstimatedCost,
-            plan.TotalOriginalCost,
-            plan.DiscountPromoId,
-            plan.PromotionCode,
-            plan.DiscountAmount,
-            plan.FinalAmount,
-            stepDtos);
+            return Result<TreatmentPlanFinancialSummaryDto>.Success(new TreatmentPlanFinancialSummaryDto(
+                plan.Id,
+                plan.Name,
+                plan.EstimatedCost,
+                plan.TotalOriginalCost,
+                plan.DiscountPromoId,
+                plan.PromotionCode,
+                plan.DiscountAmount,
+                plan.FinalAmount,
+                stepDtos));
+        }, cancellationToken);
 
-        return Result<TreatmentPlanFinancialSummaryDto>.Success(summary);
+        return outcome;
     }
 }

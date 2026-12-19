@@ -729,15 +729,17 @@ for (const p of MATRIX_PAGES) {
     await expect.poll(() => page.getByText("Đang tải…").count()).toBe(0);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
-    // Bottom bar đã bỏ: phần tử tương tác cuối trong main phải nằm trọn trong viewport.
+    // Bottom bar đã bỏ: nội dung cuối trong main phải nằm trọn trong viewport.
     const last = await page.evaluate(() => {
       const visible = (el: Element) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         return r.height > 0 && r.width > 0 && s.visibility !== "hidden" && s.display !== "none";
       };
-      const interactives = [...document.querySelectorAll("main a, main button")].filter(visible);
-      const target = (interactives.at(-1) ?? [...document.querySelectorAll("main *")].filter(visible).at(-1)) as HTMLElement | undefined;
+      const candidates = [...document.querySelectorAll("main *")].filter(
+        (el) => visible(el) && el.children.length === 0 && (el.textContent ?? "").trim().length > 0,
+      );
+      const target = candidates.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0] as HTMLElement | undefined;
       if (!target) return null;
       const tr = target.getBoundingClientRect();
       return {

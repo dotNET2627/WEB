@@ -1,10 +1,12 @@
 using DentalManagement.Api.Extensions;
+using DentalManagement.Api.Services;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Inventory.Documents;
 using DentalManagement.Application.Prescriptions;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DentalManagement.Api.Endpoints;
 
@@ -108,6 +110,36 @@ public static class PrescriptionEndpoints
             var result = await service.SaveMedicineAsync(user.ClinicId!.Value, id, request, ct);
             return result.IsSuccess ? Results.Ok(result.Value) : ToProblem(result.Error!);
         }).RequireAuthorization(DefaultPermissions.Inventory.Adjust);
+
+        medicines.MapGet("/template", (MedicineExcelService excel) =>
+            Results.File(excel.GetTemplate(), MedicineExcelService.XlsxContentType, MedicineExcelService.TemplateFileName))
+            .RequireAuthorization(DefaultPermissions.Inventory.Import);
+
+        medicines.MapGet("/export", async (ICurrentUser user, MedicineExcelService excel, CancellationToken ct) =>
+        {
+            var result = await excel.ExportAsync(user.ClinicId!.Value, ct);
+            if (result.IsFailure) return ToProblem(result.Error!);
+            var export = result.Value!;
+            return Results.File(export.Content, MedicineExcelService.XlsxContentType, export.FileName);
+        });
+
+        medicines.MapPost("/import", async ([FromForm] IFormFile? file, ICurrentUser user, MedicineExcelService excel, CancellationToken ct) =>
+        {
+            if (file is null || file.Length == 0)
+                return Results.Problem(statusCode: 400, title: "medicine.import_invalid_file", detail: "Vui lòng chọn tệp Excel.");
+            if (file.Length > 5 * 1024 * 1024)
+                return Results.Problem(statusCode: 400, title: "medicine.import_invalid_file", detail: "Tệp vượt quá dung lượng tối đa 5 MB.");
+            if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+                return Results.Problem(statusCode: 400, title: "medicine.import_invalid_file", detail: "Chỉ chấp nhận tệp định dạng .xlsx.");
+
+            await using var stream = file.OpenReadStream();
+            var result = await excel.ImportAsync(user.ClinicId!.Value, stream, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(statusCode: 400, title: result.Error!.Code, detail: result.Error.Message);
+        })
+        .RequireAuthorization(DefaultPermissions.Inventory.Import)
+        .DisableAntiforgery();
 
         var catalog = endpoints.MapGroup("/api/v1/prescriptions/catalog").WithTags("Prescriptions")
             .RequireAuthorization(DefaultPermissions.Patients.Read, DefaultPermissions.Prescriptions.Read);

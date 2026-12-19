@@ -7,6 +7,7 @@ using DentalManagement.Application.Promotions.Commands.UpdateDiscountPromo;
 using DentalManagement.Application.Promotions.Queries.GetDiscountPromoById;
 using DentalManagement.Application.Promotions.Queries.GetDiscountPromosPaged;
 using DentalManagement.Application.Promotions.Queries.ValidateDiscountPromo;
+using DentalManagement.Application.Tests.Fakes;
 using DentalManagement.Domain.Promotions;
 using Xunit;
 
@@ -166,7 +167,7 @@ public class PromotionHandlersTests
             minOrderAmount: 1000000m);
         await _repo.AddAsync(promo, CancellationToken.None);
 
-        var handler = new ValidateDiscountPromoQueryHandler(_repo);
+        var handler = new ValidateDiscountPromoQueryHandler(_repo, new StubClock(DateTimeOffset.UtcNow));
         var query = new ValidateDiscountPromoQuery("VIP20", 2500000m);
 
         var result = await handler.Handle(query, CancellationToken.None);
@@ -192,7 +193,7 @@ public class PromotionHandlersTests
             minOrderAmount: 2000000m);
         await _repo.AddAsync(promo, CancellationToken.None);
 
-        var handler = new ValidateDiscountPromoQueryHandler(_repo);
+        var handler = new ValidateDiscountPromoQueryHandler(_repo, new StubClock(DateTimeOffset.UtcNow));
         var query = new ValidateDiscountPromoQuery("MIN2M", 1500000m);
 
         var result = await handler.Handle(query, CancellationToken.None);
@@ -204,12 +205,31 @@ public class PromotionHandlersTests
         Assert.Equal(0m, val.DiscountAmount);
         Assert.Equal(1500000m, val.FinalAmount);
     }
+
+    [Fact]
+    public async Task ValidateDiscountPromo_UsesInjectedClock_ForExpiry()
+    {
+        var now = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var promo = new DiscountPromo(
+            Guid.NewGuid(), "OLD", "Hết hạn", DiscountType.Percentage, 10m,
+            now.AddDays(-10), now.AddDays(-1));
+        await _repo.AddAsync(promo, CancellationToken.None);
+
+        var handler = new ValidateDiscountPromoQueryHandler(_repo, new StubClock(now));
+        var result = await handler.Handle(new ValidateDiscountPromoQuery("OLD", 200000m), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Value!.IsValid);
+        Assert.Equal("promo.expired", result.Value.ErrorCode);
+        Assert.Equal(0m, result.Value.DiscountAmount);
+    }
 }
 
 // In-Memory Fake Repository for unit testing
 internal sealed class FakeDiscountPromoRepository : IDiscountPromoRepository
 {
     private readonly List<DiscountPromo> _promos = [];
+    private readonly Dictionary<(string SourceType, Guid SourceId), (Guid PromoId, decimal DiscountAmount)> _redemptions = [];
 
     public Task<DiscountPromo?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -282,8 +302,34 @@ internal sealed class FakeDiscountPromoRepository : IDiscountPromoRepository
         return Task.CompletedTask;
     }
 
-    public Task RecordUsageAsync(DiscountPromo promo, CancellationToken cancellationToken) =>
-        ReplaceAsync(promo, cancellationToken);
+    public Task<bool> RedeemAsync(DiscountPromo promo, string sourceType, Guid sourceId, decimal discountAmount,
+        CancellationToken cancellationToken)
+    {
+        var key = (sourceType, sourceId);
+        if (_redemptions.TryGetValue(key, out var existing) && existing.PromoId == promo.Id)
+        {
+            _redemptions[key] = (promo.Id, discountAmount);
+            return Task.FromResult(true);
+        }
+        var usage = promo.RecordUsage();
+        if (usage.IsFailure) return Task.FromResult(false);
+        if (_redemptions.TryGetValue(key, out var previous))
+            _promos.FirstOrDefault(p => p.Id == previous.PromoId)?.ReleaseUsage();
+        _redemptions[key] = (promo.Id, discountAmount);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> HasRedemptionAsync(Guid promoId, string sourceType, Guid sourceId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(_redemptions.TryGetValue((sourceType, sourceId), out var existing) &&
+            existing.PromoId == promoId);
+
+    public Task ReleaseAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken)
+    {
+        if (_redemptions.Remove((sourceType, sourceId), out var existing))
+            _promos.FirstOrDefault(p => p.Id == existing.PromoId)?.ReleaseUsage();
+        return Task.CompletedTask;
+    }
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {

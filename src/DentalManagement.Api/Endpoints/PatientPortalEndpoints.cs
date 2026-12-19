@@ -32,7 +32,7 @@ public static class PatientPortalEndpoints
             if (result.IsFailure)
                 return Results.Problem(statusCode: result.Error!.Code switch
                 {
-                    "invalid" => 401, "verification" => 403, "unavailable" => 503, _ => 400
+                    "invalid" => 401, "verification" or "locked" => 403, "unavailable" => 503, _ => 400
                 }, detail: result.Error.Message);
             return result.Value!.Session is { } session ? Results.Ok(session) : Results.Ok(result.Value);
         }).RequireRateLimiting("portal-access");
@@ -64,13 +64,17 @@ public static class PatientPortalEndpoints
                 var direct = await access.AuthenticateAsync(SessionToken(context), ct);
                 return direct is null ? Results.Unauthorized() : Results.Ok(new { HasLinkedRecord = true });
             }
-            var resolved = await resolver.ResolveAccountAsync(account, PatientId(context), ct);
+            var locked = await access.IsAccountLockedAsync(account, ct);
+            var resolved = locked ? PortalAccessResult.RecordRequired() : await resolver.ResolveAccountAsync(account, PatientId(context), ct);
+            if (!locked && PatientId(context) is not null && resolved.Status == PortalAccessStatus.ProfileNotFound)
+                resolved = await resolver.ResolveAccountAsync(account, null, ct);
             return Results.Ok(new
             {
                 FullName = await accounts.FindFullNameAsync(account, ct),
                 HasLinkedRecord = resolved.Status is PortalAccessStatus.Authenticated or PortalAccessStatus.ProfileRequired,
                 ProfileRequired = resolved.Status == PortalAccessStatus.ProfileRequired,
-                Profiles = resolved.Profiles ?? []
+                Profiles = resolved.Profiles ?? [],
+                Locked = locked
             });
         });
         portal.MapGet("/profiles", async (PatientPortalAccess access, PortalProfileResolver resolver,
@@ -143,6 +147,7 @@ public static class PatientPortalEndpoints
             {
                 "portal.unauthorized" => 401,
                 "portal.profile_exists" => 409,
+                "portal.locked" => 403,
                 _ => 400
             };
             return Results.Problem(statusCode: status, title: result.Error.Code, detail: result.Error.Message);
@@ -178,12 +183,12 @@ public static class PatientPortalEndpoints
 
         protectedPortal.MapGet("/me", async (HttpContext context, PatientPortalService service, CancellationToken ct) =>
             await service.ProfileAsync(Identity(context), ct) is { } profile ? Results.Ok(profile) : Results.Unauthorized());
-        protectedPortal.MapGet("/doctors", async (HttpContext context, PatientPortalService service, CancellationToken ct) =>
-            Results.Ok(await service.DoctorsAsync(Identity(context), ct)));
-        protectedPortal.MapGet("/availability", async (Guid doctorId, DateOnly date, HttpContext context,
+        protectedPortal.MapGet("/doctors", async (Guid? clinicId, HttpContext context, PatientPortalService service, CancellationToken ct) =>
+            Results.Ok(await service.DoctorsAsync(Identity(context), clinicId, ct)));
+        protectedPortal.MapGet("/availability", async (Guid doctorId, DateOnly date, Guid? clinicId, HttpContext context,
             PatientPortalService service, CancellationToken ct) =>
         {
-            var result = await service.AvailabilityAsync(Identity(context), doctorId, date, ct);
+            var result = await service.AvailabilityAsync(Identity(context), doctorId, date, ct, clinicId);
             return result.IsSuccess ? Results.Ok(result.Value) : Problem(result.Error!);
         });
         protectedPortal.MapGet("/appointments", async (int? page, HttpContext context, PatientPortalService service, CancellationToken ct) =>
@@ -199,6 +204,12 @@ public static class PatientPortalEndpoints
         protectedPortal.MapGet("/invoices", async (int? page, HttpContext context, PatientPortalService service, CancellationToken ct) =>
             ValidPage(page) ? Results.Ok(await service.InvoicesAsync(Identity(context), new PagedQuery(page ?? 1, 20), ct))
                 : Results.BadRequest());
+        protectedPortal.MapPost("/patient/clinics/{clinicId:guid}", async (Guid clinicId, HttpContext context,
+            PatientPortalService service, CancellationToken ct) =>
+        {
+            var result = await service.JoinClinicAsync(Identity(context), clinicId, ct);
+            return result.IsSuccess ? Results.NoContent() : Problem(result.Error!);
+        }).RequireRateLimiting("portal-access");
         protectedPortal.MapPost("/appointments", async (PortalBookingRequest request, HttpContext context,
             PatientPortalService service, CancellationToken ct) =>
         {
@@ -231,6 +242,13 @@ public static class PatientPortalEndpoints
                 context.Connection.RemoteIpAddress?.ToString(), ct);
             return result.IsSuccess ? Results.Ok(result.Value) : Problem(result.Error!);
         });
+        staff.MapPut("/lock", async (Guid id, PortalLock request, ICurrentUser actor, PatientPortalAccess service,
+            HttpContext context, CancellationToken ct) =>
+        {
+            var result = await service.SetLockedAsync(new(id, actor.ClinicId!.Value), request.Locked,
+                actor.UserId!.Value, context.Connection.RemoteIpAddress?.ToString(), ct);
+            return result.IsSuccess ? Results.NoContent() : Problem(result.Error!);
+        });
         staff.MapDelete("", async (Guid id, ICurrentUser actor, PatientPortalAccess service, HttpContext context, CancellationToken ct) =>
         {
             var result = await service.RevokeAsync(new(id, actor.ClinicId!.Value), actor.UserId!.Value,
@@ -257,6 +275,7 @@ public static class PatientPortalEndpoints
             error.Code == "appointment.conflict" ? 409 : 400, title: error.Code, detail: error.Message);
 
     public sealed record PortalEmail(string? Email);
+    public sealed record PortalLock(bool Locked);
     public sealed record RedeemInvitation(string? Code, bool LinkGoogle = false, bool LinkOtp = false, bool LinkAccount = false);
     public sealed record CreateProfileRequest(Guid ClinicId, string? FullName, string? PhoneNumber,
         DateOnly? DateOfBirth, bool Consent);

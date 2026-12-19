@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, LogIn, Plus } from "lucide-react";
+import { Ban, Eye, EyeOff, Loader2, LogIn, Pencil, Plus, Power } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { readAdminPreferences, useAdminPreferences } from "@/lib/admin-preferences";
 import { clinicService } from "@/services/clinic-service";
@@ -95,6 +95,7 @@ export default function AdminClinicsPage() {
   const [editing, setEditing] = useState<Clinic | "new">();
   const [statusTarget, setStatusTarget] = useState<Clinic>();
   const [toggling, setToggling] = useState(false);
+  const [enteringId, setEnteringId] = useState<string>();
 
   const isSuperAdmin = user?.roles?.some((r) => r.toLowerCase() === "superadmin") ?? false;
 
@@ -140,6 +141,19 @@ export default function AdminClinicsPage() {
   function clearFilters() {
     filterRef.current?.reset();
     reload(new URLSearchParams({ page: "1", pageSize: String(preferences.pageSize) }));
+  }
+
+  async function enterClinic(clinic: Clinic) {
+    if (enteringId || !clinic.isActive) return;
+    if (!window.confirm(`Đăng nhập vào cổng quản lý của "${clinic.name}"?`)) return;
+    setEnteringId(clinic.id);
+    try {
+      await impersonateClinic(clinic.id);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Không thể đăng nhập chi nhánh.", "error");
+    } finally {
+      setEnteringId(undefined);
+    }
   }
 
   async function toggleStatus() {
@@ -198,27 +212,25 @@ export default function AdminClinicsPage() {
       header: "Thao tác",
       align: "right",
       render: (clinic) => (
-        <div className="flex flex-wrap justify-end gap-1.5">
-          <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => setEditing(clinic)}>Sửa</button>
-          <button type="button" className="ui-button px-2.5 py-1.5 text-[length:var(--text-xs)]" onClick={() => setStatusTarget(clinic)}>
-            {clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
+        <div className="flex min-w-max flex-nowrap items-center justify-end gap-1.5">
+          <button type="button" className="ui-button px-2.5" onClick={() => setEditing(clinic)}
+            aria-label={`Sửa ${clinic.name}`} title="Sửa chi nhánh">
+            <Pencil size={17} aria-hidden="true" />
+          </button>
+          <button type="button" className="ui-button px-2.5" onClick={() => setStatusTarget(clinic)}
+            aria-label={`${clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt"} ${clinic.name}`}
+            title={clinic.isActive ? "Ngừng hoạt động" : "Kích hoạt lại"}>
+            {clinic.isActive
+              ? <Ban size={17} className="text-red-700" aria-hidden="true" />
+              : <Power size={17} className="text-teal-700" aria-hidden="true" />}
           </button>
           {isSuperAdmin && clinic.isActive && (
-            <button
-              type="button"
-              className="ui-button-primary px-2.5 py-1.5 text-[length:var(--text-xs)] flex items-center gap-1"
-              onClick={async () => {
-                if (!window.confirm(`Đăng nhập vào cổng quản lý của "${clinic.name}"?`)) return;
-                try {
-                  await impersonateClinic(clinic.id);
-                } catch (error) {
-                  showToast(error instanceof Error ? error.message : "Không thể đăng nhập chi nhánh.", "error");
-                }
-              }}
-              title={`Đăng nhập ${clinic.name}`}
-            >
-              <LogIn size={12} aria-hidden="true" />
-              Đăng nhập
+            <button type="button" className="ui-button px-2.5 text-teal-700"
+              aria-label={`Vào ${clinic.name}`} title={`Đăng nhập ${clinic.name}`}
+              disabled={!!enteringId} onClick={() => enterClinic(clinic)}>
+              {enteringId === clinic.id
+                ? <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+                : <LogIn size={17} aria-hidden="true" />}
             </button>
           )}
         </div>

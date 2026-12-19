@@ -28,6 +28,7 @@ import {
   CreditCard,
   History,
   UserCheck,
+  Truck,
 } from "lucide-react";
 import { SITE } from "@/config/site";
 import Link from "next/link";
@@ -89,6 +90,7 @@ const allSections: NavItem[] = [
       { href: "/dental/inventory/stock", label: "Tồn kho", icon: Boxes },
       { href: "/dental/inventory/receipts", label: "Nhập kho", icon: PackagePlus },
       { href: "/dental/inventory/issues", label: "Xuất kho", icon: PackageMinus },
+      { href: "/dental/inventory/suppliers", label: "Nhà cung cấp", icon: Truck },
     ],
   },
   {

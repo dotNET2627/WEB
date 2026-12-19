@@ -481,7 +481,7 @@ public class DoctorRevenueTests
         var docRepo = new FakeDoctorRepo([docA, docB], new Dictionary<Guid, string>());
 
         var handler = new CreateInvoiceHandler(
-            new FakeInvoiceRepo([]), patientRepo, null!, null!, null!, docRepo, new PassThroughTx());
+            new FakeInvoiceRepo([]), patientRepo, null!, null!, null!, docRepo, new PassThroughTx(), new StubClock(DateTimeOffset.UtcNow));
 
         // 1. Legacy flow (DoctorId == null) still succeeds
         var legacyRes = await handler.Handle(new CreateInvoiceCommand(

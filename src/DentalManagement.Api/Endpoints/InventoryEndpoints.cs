@@ -1,4 +1,5 @@
 using DentalManagement.Api.Extensions;
+using DentalManagement.Api.Services;
 using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Inventory.Alerts.GetInventoryAlerts;
@@ -120,6 +121,65 @@ public static class InventoryEndpoints
         })
         .WithName("ListInventoryItems")
         .RequireAuthorization(DefaultPermissions.Inventory.Read);
+
+        // 3.1 Tải file Excel mẫu danh mục vật tư
+        group.MapGet("/items/template", (InventoryExcelService excel) =>
+            Results.File(excel.GetTemplate(), InventoryExcelService.XlsxContentType, InventoryExcelService.TemplateFileName))
+        .WithName("DownloadInventoryItemsTemplate")
+        .RequireAuthorization(DefaultPermissions.Inventory.Import);
+
+        // 3.2 Xuất Excel danh sách vật tư hiện tại
+        group.MapGet("/items/export", async (
+            [FromServices] ICurrentUser user,
+            InventoryExcelService excel,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await excel.ExportAsync(user.ClinicId!.Value, cancellationToken);
+            if (result.IsFailure)
+            {
+                var error = result.Error!;
+                return error.Code == "clinic.not_found"
+                    ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Không tìm thấy chi nhánh", detail: error.Message)
+                    : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Không thể xuất danh sách vật tư", detail: error.Message);
+            }
+
+            var export = result.Value;
+            return Results.File(export.Content, InventoryExcelService.XlsxContentType, export.FileName);
+        })
+        .WithName("ExportInventoryItems")
+        .RequireAuthorization(DefaultPermissions.Inventory.Read);
+
+        // 3.3 Nhập Excel danh mục vật tư
+        group.MapPost("/items/import", async (
+            [FromForm] IFormFile? file,
+            [FromServices] ICurrentUser user,
+            InventoryExcelService excel,
+            CancellationToken cancellationToken) =>
+        {
+            if (file is null || file.Length == 0)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "inventory.import_invalid_file", detail: "Vui lòng chọn tệp Excel.");
+            }
+
+            if (file.Length > 5 * 1024 * 1024)
+            {
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "inventory.import_invalid_file", detail: "Tệp vượt quá dung lượng tối đa 5 MB.");
+            }
+
+            if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "inventory.import_invalid_file", detail: "Chỉ chấp nhận tệp định dạng .xlsx.");
+            }
+
+            await using var stream = file.OpenReadStream();
+            var result = await excel.ImportAsync(user.ClinicId!.Value, stream, cancellationToken);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: result.Error!.Code, detail: result.Error.Message);
+        })
+        .WithName("ImportInventoryItems")
+        .RequireAuthorization(DefaultPermissions.Inventory.Import)
+        .DisableAntiforgery();
 
         // 4. Nhập lô hàng mới
         group.MapPost("/batches", async (

@@ -32,6 +32,8 @@ public sealed class PatientRecordLogin(IPatientRepository patients, IClinicRepos
             return Fail("clinic", "Vui lòng dùng mã kích hoạt của chi nhánh để mở đúng hồ sơ.");
         var identity = new PatientPortalIdentity(patient.Id, patient.Clinics.Single().ClinicId);
         if (await clinics.GetByIdAsync(identity.ClinicId, ct) is not { IsActive: true }) return Invalid();
+        if (await access.IsLockedAsync(identity, ct))
+            return Fail("locked", "Tài khoản bệnh nhân đã bị khóa. Vui lòng liên hệ phòng khám.");
 
         var hint = patient.Email is { } email ? email[..1] + "***@" + email.Split('@')[^1] : null;
         var canSkip = patient.Email is null && options.DemoPatients.Contains(patient.Id);

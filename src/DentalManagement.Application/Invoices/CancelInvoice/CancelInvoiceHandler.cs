@@ -8,11 +8,13 @@ public sealed class CancelInvoiceHandler
     : ICommandHandler<CancelInvoiceCommand, Result>
 {
     private readonly IInvoiceRepository _invoices;
+    private readonly IDiscountPromoRepository _promotions;
     private readonly ITransactionRunner _tx;
 
-    public CancelInvoiceHandler(IInvoiceRepository invoices, ITransactionRunner tx)
+    public CancelInvoiceHandler(IInvoiceRepository invoices, IDiscountPromoRepository promotions, ITransactionRunner tx)
     {
         _invoices = invoices;
+        _promotions = promotions;
         _tx = tx;
     }
 
@@ -26,6 +28,8 @@ public sealed class CancelInvoiceHandler
         var result = invoice.Cancel();
         if (result.IsFailure) return result;
 
+        if (!string.IsNullOrWhiteSpace(invoice.AppliedPromoCode))
+            await _promotions.ReleaseAsync("Invoice", invoice.Id, ct);
         await _invoices.ReplaceAsync(invoice, ct);
         return Result.Success();
     }, cancellationToken);

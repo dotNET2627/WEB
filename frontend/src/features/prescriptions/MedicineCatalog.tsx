@@ -2,19 +2,31 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Filter, Plus, Search } from "lucide-react";
+import { Download, FileSpreadsheet, Filter, Loader2, Plus, Search, Upload } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/hooks/useAuth";
-import { medicineService, type Medicine } from "@/services/prescription-service";
+import { medicineService, type Medicine, type MedicineImportResult } from "@/services/prescription-service";
 import { MedicineForm } from "./MedicineForm";
-import { fieldClass, primaryClass } from "./styles";
+import { MedicineImportDialog } from "./MedicineImportDialog";
+import { buttonClass, fieldClass, primaryClass } from "./styles";
 
 const searchFields = { name: "Tên", unit: "Đơn vị", route: "Cách dùng" };
 type SearchField = keyof typeof searchFields;
 const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 const collator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
 const date = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export function MedicineCatalog() {
   const { user, isLoading, hasPermission } = useAuth();
@@ -38,6 +50,48 @@ function Catalog() {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [form, setForm] = useState<Medicine | "new" | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState<"template" | "export" | null>(null);
+  const canImport = hasPermission("inventory.import");
+
+  async function downloadTemplate() {
+    if (busyAction) return;
+    setBusyAction("template");
+    try {
+      saveBlob(await medicineService.downloadTemplate(), "mau-danh-muc-thuoc-nha-khoa.xlsx");
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Không tải được file mẫu.", "error");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function exportExcel() {
+    if (busyAction) return;
+    setBusyAction("export");
+    try {
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      saveBlob(await medicineService.exportExcel(), `danh-muc-thuoc-${stamp}.xlsx`);
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Không xuất được danh mục thuốc.", "error");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function imported(result: MedicineImportResult) {
+    setError("");
+    setLoading(true);
+    setRevision(value => value + 1);
+    const created = result.imported + result.updated;
+    showToast(
+      created > 0
+        ? `Đã nhập ${result.imported} thuốc mới, cập nhật ${result.updated} thuốc.`
+        : "Không có dòng nào được nhập.",
+      result.errors.length ? "info" : "success"
+    );
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,9 +160,30 @@ function Catalog() {
             {categories.map(value => <option key={value}>{value}</option>)}
           </select>
           {(search || category) && <button type="button" className="text-teal-800 hover:underline" onClick={clear}>Xóa bộ lọc</button>}
-          {hasPermission("inventory.import") &&
-            <button type="button" disabled={loading || !!error} className={primaryClass + " ml-auto inline-flex items-center gap-2"}
-              onClick={() => setForm("new")}><Plus className="size-4" /> Tạo mới</button>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {canImport && (
+              <button type="button" className={buttonClass + " inline-flex items-center gap-1.5"} disabled={loading || !!error || busyAction !== null}
+                onClick={downloadTemplate}>
+                {busyAction === "template" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="size-4" aria-hidden="true" />}
+                Tải file mẫu
+              </button>
+            )}
+            {canImport && (
+              <button type="button" className={buttonClass + " inline-flex items-center gap-1.5"} disabled={loading || !!error || busyAction !== null}
+                onClick={() => setImportOpen(true)}>
+                <Upload className="size-4" aria-hidden="true" /> Nhập Excel
+              </button>
+            )}
+            <button type="button" className={buttonClass + " inline-flex items-center gap-1.5"} disabled={loading || !!error || busyAction !== null}
+              onClick={exportExcel}>
+              {busyAction === "export" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+              Xuất Excel
+            </button>
+            {canImport && (
+              <button type="button" disabled={loading || !!error} className={primaryClass + " inline-flex items-center gap-2"}
+                onClick={() => setForm("new")}><Plus className="size-4" /> Tạo mới</button>
+            )}
+          </div>
         </div>
       </div>
       <DataTable columns={columns} keyExtractor={row => row.id} minWidth="720px"
@@ -128,6 +203,7 @@ function Catalog() {
           setForm(null);
           showToast(form === "new" ? "Đã thêm loại thuốc." : "Đã cập nhật thuốc.", "success");
         }} />}
+      {importOpen && <MedicineImportDialog onClose={() => setImportOpen(false)} onImported={imported} />}
     </section>
   );
 }

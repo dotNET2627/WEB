@@ -78,6 +78,116 @@ public sealed class PatientAccountAccessTests
         Assert.Equal(request.Email, patient.Email);
     }
 
+    [Fact]
+    public async Task LockingOneProfileBlocksOnlyThatProfileAndUnlockRestoresExistingLink()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var session = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "lock@example.com", true, ct));
+        var first = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, first.Code, null, ct));
+        var secondClinic = world.AddPatient("Chi nhánh hai");
+        var second = (await service.IssueAsync(secondClinic, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, second.Code, null, ct));
+        var staff = Guid.NewGuid();
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, true, staff, "127.0.0.1", ct)).IsSuccess);
+        Assert.True((await service.GetStateAsync(world.PatientIdentity, ct)).Value!.IsLocked);
+        Assert.Equal(PortalAccessStatus.ProfileNotFound,
+            (await service.ResolveAsync(session.Token, world.PatientIdentity.PatientId, ct)).Status);
+        var onlySecond = await service.ResolveAsync(session.Token, null, ct);
+        Assert.Equal(PortalAccessStatus.Authenticated, onlySecond.Status);
+        Assert.Equal(secondClinic, onlySecond.Identity);
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, false, staff, "127.0.0.1", ct)).IsSuccess);
+        Assert.False((await service.GetStateAsync(world.PatientIdentity, ct)).Value!.IsLocked);
+        Assert.Equal(world.PatientIdentity,
+            (await service.ResolveAsync(session.Token, world.PatientIdentity.PatientId, ct)).Identity);
+        Assert.Equal(PortalAccessStatus.ProfileRequired, (await service.ResolveAsync(session.Token, null, ct)).Status);
+    }
+
+    [Fact]
+    public async Task LockedProfileRejectsRecordLoginUntilUnlocked()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var patient = world.Record;
+        patient.Verify(Guid.NewGuid(), "BN-000009", world.UtcNow);
+        patient.UpdateContact(patient.FullName, null, new DateOnly(1990, 5, 15));
+        var login = world.RecordLogin(new Mailbox { Configured = false }, true);
+        var lookup = new RecordLoginRequest("lookup", "BN-000009", "15051990", null, null);
+
+        Assert.True((await world.Service.SetLockedAsync(world.PatientIdentity, true, Guid.NewGuid(), null, ct)).IsSuccess);
+        var blocked = await login.RunAsync(lookup, null, ct);
+        Assert.Equal("locked", blocked.Error?.Code);
+
+        Assert.True((await world.Service.SetLockedAsync(world.PatientIdentity, false, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.True((await login.RunAsync(lookup, null, ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task LockedProfileDoesNotConsumeLegacyInvitationWhenRedeeming()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var invite = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, true, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.Null(await service.RedeemAsync(invite.Code, ct));
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, false, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.NotNull(await service.RedeemAsync(invite.Code, ct));
+    }
+
+    [Fact]
+    public async Task AccountIsLockedOnlyWhenAllLinkedProfilesAreLocked()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var session = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "all-locked@example.com", true, ct));
+        var first = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, first.Code, null, ct));
+        var secondClinic = world.AddPatient("Chi nhánh hai");
+        var second = (await service.IssueAsync(secondClinic, Guid.NewGuid(), null, ct)).Value!;
+        Assert.True(await service.LinkAccountAsync(session.Token, second.Code, null, ct));
+        var account = (await service.AuthenticateAccountAsync(session.Token, ct))!;
+
+        Assert.False(await service.IsAccountLockedAsync(account, ct));
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, true, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.False(await service.IsAccountLockedAsync(account, ct));
+        Assert.NotNull(await service.AuthenticateAsync(session.Token, ct));
+        Assert.True((await service.SetLockedAsync(secondClinic, true, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.True(await service.IsAccountLockedAsync(account, ct));
+        Assert.Null(await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "all-locked@example.com", false, ct));
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, false, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.False(await service.IsAccountLockedAsync(account, ct));
+        Assert.NotNull(await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "all-locked@example.com", false, ct));
+    }
+
+    [Fact]
+    public async Task LockedProfileRejectsEmailApprovalAndInviteLinkUntilUnlocked()
+    {
+        var ct = CancellationToken.None;
+        var world = new PortalFixture();
+        var service = world.Service;
+        var session = Assert.IsType<PortalSession>(
+            await service.StartAccountSessionAsync(PatientIdentityProvider.Email, "lock-link@example.com", true, ct));
+        var invite = (await service.IssueAsync(world.PatientIdentity, Guid.NewGuid(), null, ct)).Value!;
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, true, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.True((await service.ApproveEmailAsync(world.PatientIdentity, "lock@example.com", Guid.NewGuid(), null, ct)).IsFailure);
+        Assert.False(await service.LinkAccountAsync(session.Token, invite.Code, null, ct));
+
+        Assert.True((await service.SetLockedAsync(world.PatientIdentity, false, Guid.NewGuid(), null, ct)).IsSuccess);
+        Assert.True(await service.LinkAccountAsync(session.Token, invite.Code, null, ct));
+    }
+
     private sealed class Mailbox : IPortalEmailSender
     {
         public bool Configured { get; set; } = true;
@@ -288,6 +398,7 @@ public sealed class PatientAccountAccessTests
         private readonly Dictionary<PatientAccountIdentity, (string Hash, DateTimeOffset Expiry)> _sessions = [];
         private readonly Dictionary<string, (PatientPortalIdentity Identity, DateTimeOffset Expiry)> _invites = [];
         private readonly Dictionary<(string Hash, Guid PatientId), PatientAccountLink> _accountLinks = [];
+        private readonly HashSet<PatientPortalIdentity> _locked = [];
         public Dictionary<PatientAccountIdentity, PatientPortalIdentity> Links { get; } = [];
         public PatientPortalIdentity PatientIdentity { get; }
         public PatientPortalAccess Service { get; }
@@ -450,9 +561,33 @@ public sealed class PatientAccountAccessTests
         public Task ExecuteAsync(Func<CancellationToken, Task> action, CancellationToken ct) => action(ct);
         public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct) => action(ct);
 
-        public Task<PatientPortalAccessState?> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PatientPortalAccessState?> GetStateAsync(PatientPortalIdentity identity, CancellationToken ct) =>
+            Task.FromResult<PatientPortalAccessState?>(new(null, null, IsLocked: _locked.Contains(identity)));
+        public Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct)
+        {
+            var identities = _accountLinks.Values
+                .Where(link => link.AccountSubjectHash == account.SubjectHash)
+                .Select(link => new PatientPortalIdentity(link.PatientId, link.ClinicId)).ToList();
+            if (Links.TryGetValue(account, out var legacy) && !identities.Contains(legacy)) identities.Add(legacy);
+            return Task.FromResult(identities.Count > 0 && identities.All(_locked.Contains));
+        }
+        public Task<bool> IsLockedAsync(PatientPortalIdentity identity, CancellationToken ct) =>
+            Task.FromResult(_locked.Contains(identity));
+        public Task SetLockedAsync(PatientPortalIdentity identity, bool locked, Guid staffId, DateTimeOffset now,
+            CancellationToken ct)
+        {
+            if (locked) _locked.Add(identity);
+            else _locked.Remove(identity);
+            return Task.CompletedTask;
+        }
         public Task<PatientPortalIdentity?> RedeemAsync(string hash, DateTimeOffset now, string session, DateTimeOffset expires,
-            DateTimeOffset? google, DateTimeOffset? otp, CancellationToken ct) => throw new NotSupportedException();
+            DateTimeOffset? google, DateTimeOffset? otp, CancellationToken ct)
+        {
+            if (!_invites.TryGetValue(hash, out var invite) || invite.Expiry <= now)
+                return Task.FromResult<PatientPortalIdentity?>(null);
+            _invites.Remove(hash);
+            return Task.FromResult<PatientPortalIdentity?>(invite.Identity);
+        }
         public Task StoreGoogleChallengeAsync(string hash, DateTimeOffset expires, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> ConsumeGoogleChallengeAsync(string hash, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
         public Task<PatientPortalIdentity?> FindOtpCandidateAsync(string hash, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();

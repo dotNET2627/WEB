@@ -119,6 +119,21 @@ public sealed class PatientOnboardingTests
     }
 
     [Fact]
+    public async Task RejectsOnboardingWhenLinkedProfileIsLocked()
+    {
+        var world = new World();
+        var identity = world.AddPatient();
+        var account = World.Account("locked-onboard@example.test");
+        await world.CreateLinkAsync(account, identity.PatientId);
+        var session = await world.StartSessionAsync("locked-onboard@example.test");
+        Assert.True((await world.Portal.SetLockedAsync(identity, true, Guid.NewGuid(), null, Ct)).IsSuccess);
+        var result = await world.Onboarding.CreateAsync(session.Token,
+            new(world.ClinicId, "Bệnh nhân", "0901234567", null, true), null, Ct);
+        Assert.Equal("portal.locked", result.Error?.Code);
+        Assert.Single(world.Patients.Patients);
+    }
+
+    [Fact]
     public async Task RejectsSecondProfileForSameAccount()
     {
         var world = new World();
@@ -227,6 +242,7 @@ public sealed class PatientOnboardingTests
         private readonly Dictionary<Guid, Clinic> _clinics = [];
         private readonly Dictionary<PatientAccountIdentity, (string Hash, DateTimeOffset Expiry)> _sessions = [];
         private readonly Dictionary<(string Hash, Guid PatientId), PatientAccountLink> _accountLinks = [];
+        private readonly HashSet<PatientPortalIdentity> _locked = [];
         private readonly Dictionary<string, DateTimeOffset> _onboardingClaims = [];
 
         public FakePatientRepository Patients { get; } = new();
@@ -362,7 +378,26 @@ public sealed class PatientOnboardingTests
         public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken ct) => action(ct);
 
         Task<PatientPortalAccessState?> IPatientPortalAccessRepository.GetStateAsync(PatientPortalIdentity identity,
-            CancellationToken ct) => throw new NotSupportedException();
+            CancellationToken ct) => Task.FromResult<PatientPortalAccessState?>(new(null, null, IsLocked: _locked.Contains(identity)));
+        public Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct)
+        {
+            var identities = _accountLinks.Values
+                .Where(link => link.AccountSubjectHash == account.SubjectHash)
+                .Select(link => new PatientPortalIdentity(link.PatientId, link.ClinicId))
+                .Distinct().ToList();
+            if (Links.TryGetValue(account, out var legacy) && !identities.Contains(legacy)) identities.Add(legacy);
+            return Task.FromResult(identities.Count > 0 && identities.All(_locked.Contains));
+        }
+
+        public Task<bool> IsLockedAsync(PatientPortalIdentity identity, CancellationToken ct) =>
+            Task.FromResult(_locked.Contains(identity));
+        public Task SetLockedAsync(PatientPortalIdentity identity, bool locked, Guid staffId, DateTimeOffset now,
+            CancellationToken ct)
+        {
+            if (locked) _locked.Add(identity);
+            else _locked.Remove(identity);
+            return Task.CompletedTask;
+        }
         public Task ApproveEmailAsync(PatientPortalIdentity identity, string emailHash, DateTimeOffset until,
             CancellationToken ct) => throw new NotSupportedException();
         public Task<PatientPortalIdentity?> IssueEmailCodeAsync(string emailHash, string inviteHash,

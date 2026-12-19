@@ -8,7 +8,7 @@ using DentalManagement.Domain.Common;
 namespace DentalManagement.Application.PatientPortal;
 
 public sealed class PatientCredentials(IPatientCredentialRepository credentials, IPatientAccountRepository accounts,
-    IPasswordHasher passwords, IClock clock)
+    IPasswordHasher passwords, IClock clock, IPatientAccountLock accountLock)
 {
     public async Task<Result<PortalSession>> RegisterAsync(string? fullName, string? email, string? password, CancellationToken ct)
     {
@@ -35,6 +35,8 @@ public sealed class PatientCredentials(IPatientCredentialRepository credentials,
             return InvalidLogin();
         }
         if (!passwords.Verify(password, credential.PasswordHash)) return InvalidLogin();
+        if (await accountLock.IsAccountLockedAsync(new(PatientIdentityProvider.Email, credential.SubjectHash), ct))
+            return Result<PortalSession>.Failure("portal.locked", "Tài khoản bệnh nhân đã bị khóa. Vui lòng liên hệ phòng khám.");
         return Result<PortalSession>.Success(await StartSessionAsync(credential.SubjectHash, ct));
     }
 

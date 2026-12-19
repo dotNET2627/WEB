@@ -119,10 +119,10 @@ export function PortalOnboarding({ fullName, onCreated }: { fullName: string | n
 
   // The landing page stylesheet sets `main > section { min-height: 100svh }`.
   return (
-    <section style={{ minHeight: 0 }} className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-      <p className="text-sm font-medium text-teal-800">Cổng bệnh nhân</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight">Tạo hồ sơ tại phòng khám</h1>
-      <p className="mt-2 text-sm leading-relaxed text-slate-700">
+    <section style={{ minHeight: 0 }} className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <p className="text-sm font-semibold text-brand">Cổng bệnh nhân</p>
+      <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">Tạo hồ sơ tại phòng khám</h1>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600">
         Tài khoản của bạn đã sẵn sàng. Chọn chi nhánh và nhập số điện thoại để tạo hồ sơ. Phòng khám sẽ xác minh khi bạn đến lần đầu.
       </p>
 

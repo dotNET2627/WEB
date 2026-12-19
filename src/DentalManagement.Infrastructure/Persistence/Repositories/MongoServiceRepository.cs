@@ -113,6 +113,19 @@ public sealed class MongoServiceRepository : IServiceRepository
         return documents.Select(ServiceDocumentMapper.ToDomain).ToList();
     }
 
+    public async Task<IReadOnlyList<DentalService>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var query = _sessionAccessor.Current is { } session
+            ? _context.Services.Find(session, _ => true)
+            : _context.Services.Find(_ => true);
+        var documents = await query
+            .SortBy(x => x.CategoryName)
+            .ThenBy(x => x.Name)
+            .ToListAsync(cancellationToken);
+
+        return documents.Select(ServiceDocumentMapper.ToDomain).ToList();
+    }
+
     public async Task AddAsync(DentalService service, CancellationToken cancellationToken)
     {
         var document = ServiceDocumentMapper.ToDocument(service);

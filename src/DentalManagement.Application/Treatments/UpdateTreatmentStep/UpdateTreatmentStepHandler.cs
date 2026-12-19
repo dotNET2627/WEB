@@ -12,17 +12,20 @@ public sealed class UpdateTreatmentStepHandler : ICommandHandler<UpdateTreatment
     private readonly ITreatmentStepRepository _treatmentSteps;
     private readonly ITreatmentPlanRepository _treatmentPlans;
     private readonly IQueryHandler<ValidateDiscountPromoQuery, Result<DiscountValidationResultDto>> _validatePromoHandler;
+    private readonly IDiscountPromoRepository _promotions;
     private readonly ITransactionRunner _transactionRunner;
 
     public UpdateTreatmentStepHandler(
         ITreatmentStepRepository treatmentSteps,
         ITreatmentPlanRepository treatmentPlans,
         IQueryHandler<ValidateDiscountPromoQuery, Result<DiscountValidationResultDto>> validatePromoHandler,
+        IDiscountPromoRepository promotions,
         ITransactionRunner transactionRunner)
     {
         _treatmentSteps = treatmentSteps;
         _treatmentPlans = treatmentPlans;
         _validatePromoHandler = validatePromoHandler;
+        _promotions = promotions;
         _transactionRunner = transactionRunner;
     }
 
@@ -59,7 +62,8 @@ public sealed class UpdateTreatmentStepHandler : ICommandHandler<UpdateTreatment
                     _treatmentSteps,
                     _treatmentPlans,
                     _validatePromoHandler,
-                    cancellationToken);
+                    cancellationToken,
+                    _promotions);
             }
         }, cancellationToken);
 

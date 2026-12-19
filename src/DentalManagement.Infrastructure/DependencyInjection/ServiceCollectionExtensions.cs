@@ -74,7 +74,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInventoryItemRepository, MongoInventoryItemRepository>();
         services.AddScoped<IStockDocumentRepository, MongoStockDocumentRepository>();
         services.AddScoped<ISupplierRepository, MongoSupplierRepository>();
-        services.AddScoped<IPatientPortalAccessRepository, MongoPatientPortalAccessRepository>();
+        services.AddScoped<MongoPatientPortalAccessRepository>();
+        services.AddScoped<IPatientPortalAccessRepository>(sp => sp.GetRequiredService<MongoPatientPortalAccessRepository>());
+        services.AddScoped<IPatientAccountLock>(sp => sp.GetRequiredService<MongoPatientPortalAccessRepository>());
         services.AddScoped<IPatientAccountLinkRepository, MongoPatientAccountLinkRepository>();
         services.AddScoped<IPatientAccountRepository, MongoPatientAccountRepository>();
         services.AddScoped<IPatientCredentialRepository, MongoPatientAccountRepository>();

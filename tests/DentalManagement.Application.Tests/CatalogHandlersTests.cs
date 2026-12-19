@@ -225,6 +225,9 @@ internal sealed class FakeServiceRepository : IServiceRepository
     public Task<IReadOnlyList<DentalService>> GetAllActiveAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<DentalService>>(_items.Where(x => x.IsActive).ToList());
 
+    public Task<IReadOnlyList<DentalService>> GetAllAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DentalService>>(_items.ToList());
+
     public Task AddAsync(DentalService service, CancellationToken cancellationToken)
     {
         _items.Add(service);

@@ -1,13 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Download, Loader2, Upload } from "lucide-react";
 import { PageHeading } from "@/components/ui/page-heading";
 import { useAuth } from "@/hooks/useAuth";
+import { clinicDate } from "@/lib/format";
 import { dentalServiceApi } from "@/services/dental-service";
 import { CategoryModal } from "@/features/services/category-modal";
+import { ServiceExcelImportDialog } from "@/features/services/ServiceExcelImportDialog";
 import { ServiceModal } from "@/features/services/service-modal";
 import { ServiceTable } from "@/features/services/service-table";
-import type { DentalService, ServiceCategory } from "@/types/service";
+import type { DentalService, ServiceCategory, ServiceImportResult } from "@/types/service";
+
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function ServicesPage() {
   const { hasPermission } = useAuth();
@@ -27,7 +41,9 @@ export default function ServicesPage() {
   // Modals state
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [serviceToEdit, setServiceToEdit] = useState<DentalService | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   // Feedback notifications
   const [notification, setNotification] = useState<{
@@ -120,6 +136,34 @@ export default function ServicesPage() {
     }
   };
 
+  const handleExportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const isActiveParam =
+        statusFilter === "active" ? true : statusFilter === "inactive" ? false : undefined;
+      const blob = await dentalServiceApi.exportServicesExcel({
+        search: search.trim() || undefined,
+        categoryId: selectedCategory || undefined,
+        isActive: isActiveParam
+      });
+      saveBlob(blob, `bang-gia-dich-vu-${clinicDate().replaceAll("-", "")}.xlsx`);
+      showNotification("success", "Đã xuất bảng giá dịch vụ ra Excel.");
+    } catch (err: unknown) {
+      showNotification("error", err instanceof Error ? err.message : "Lỗi khi xuất Excel.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleImported = (result: ServiceImportResult) => {
+    if (result.imported > 0) {
+      showNotification("success", `Đã nhập ${result.imported} dịch vụ từ Excel.`);
+      loadServices();
+      loadCategories();
+    }
+  };
+
   const totalPages = Math.ceil(totalCount / pageSize);
 
   // Quick Stats
@@ -138,6 +182,23 @@ export default function ServicesPage() {
         <div className="flex flex-wrap gap-2">
           {canManage && (
             <>
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => void handleExportExcel()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition disabled:opacity-50"
+              >
+                {exporting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+                Xuất Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition"
+              >
+                <Upload className="size-4" aria-hidden="true" />
+                Nhập Excel
+              </button>
               <button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(true)}
@@ -332,6 +393,13 @@ export default function ServicesPage() {
           loadCategories();
         }}
       />
+
+      {isImportOpen && (
+        <ServiceExcelImportDialog
+          onClose={() => setIsImportOpen(false)}
+          onImported={handleImported}
+        />
+      )}
     </div>
   );
 }

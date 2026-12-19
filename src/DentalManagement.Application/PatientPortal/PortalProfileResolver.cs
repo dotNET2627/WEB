@@ -109,6 +109,7 @@ public sealed class PortalProfileResolver(
         PortalProfileRelationship relationship, DateTimeOffset? verifiedAt, DateTimeOffset? lastUsedAt,
         CancellationToken ct)
     {
+        if (await access.IsLockedAsync(identity, ct)) return null;
         var patient = await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct);
         var clinic = await clinics.GetByIdAsync(identity.ClinicId, ct);
         return patient is not null && clinic is { IsActive: true }

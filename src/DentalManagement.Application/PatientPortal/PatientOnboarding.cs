@@ -43,17 +43,19 @@ public sealed class PatientOnboarding(
 
         try
         {
-            var created = await transactions.ExecuteAsync(async token =>
+            return await transactions.ExecuteAsync(async token =>
             {
+                if (await access.IsAccountLockedAsync(account, token))
+                    return Result.Failure("portal.locked", "Tài khoản bệnh nhân đã bị khóa. Vui lòng liên hệ phòng khám.");
                 // Dùng resolver để chặn cả liên kết legacy trong patientPortalAccess.
                 if (await profiles.ResolveAccountAsync(account, null, token) is not
                     { Status: PortalAccessStatus.RecordRequired })
-                    return false;
+                    return Result.Failure("portal.profile_exists", "Tài khoản đã có hồ sơ bệnh nhân.");
 
                 var now = clock.UtcNow;
                 // Claim chống double-submit; nằm trong transaction nên rollback nếu tạo hồ sơ lỗi.
                 if (!await accounts.TryBeginOnboardingAsync(account, now, OnboardingLease, token))
-                    return false;
+                    return Result.Failure("portal.profile_exists", "Tài khoản đã có hồ sơ bệnh nhân.");
 
                 var patient = new Patient(Guid.NewGuid(), fullName, PatientSource.Portal,
                     PatientVerificationStatus.Pending);
@@ -65,12 +67,8 @@ public sealed class PatientOnboarding(
                     ConsentVersion, now, now, null, null, null, null), token);
                 await audit.AppendAsync(new(Guid.NewGuid(), now, Guid.Empty, ip, "portal.profile_created",
                     "patient", patient.Id, null, null, null, command.ClinicId), token);
-                return true;
+                return Result.Success();
             }, ct);
-
-            return created
-                ? Result.Success()
-                : Result.Failure("portal.profile_exists", "Tài khoản đã có hồ sơ bệnh nhân.");
         }
         catch (DuplicateIdentityException)
         {

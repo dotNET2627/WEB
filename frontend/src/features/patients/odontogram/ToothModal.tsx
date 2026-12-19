@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Check } from "lucide-react";
+import { Drawer } from "@/components/ui/drawer";
 import type { ToothCondition, ToothConditionType, ToothSurface } from "@/types/patient";
 
 interface ToothModalProps {
@@ -13,15 +13,15 @@ interface ToothModalProps {
   onSave: (toothNumber: number, data: { condition: ToothConditionType; surfaces: ToothSurface[]; notes: string }) => Promise<void>;
 }
 
-const CONDITION_OPTIONS: { type: ToothConditionType; label: string; description: string; badgeColor: string }[] = [
-  { type: "healthy", label: "Khỏe mạnh", description: "Răng bình thường, chưa can thiệp", badgeColor: "bg-slate-100 text-slate-700" },
-  { type: "caries", label: "Sâu răng", description: "Tổn thương mất mô khoáng men/ngà", badgeColor: "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]" },
-  { type: "filled", label: "Đã trám", description: "Đã phục hồi bằng Composite hoặc GIC", badgeColor: "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]" },
-  { type: "crown", label: "Bọc răng sứ", description: "Mão toàn sứ, Zirconia hoặc kim loại", badgeColor: "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]" },
-  { type: "bridge", label: "Cầu răng", description: "Cầu sứ 3 đơn vị thay thế răng mất", badgeColor: "bg-cyan-100 text-cyan-800" },
-  { type: "root_canal", label: "Điều trị tủy", description: "Đã nội nha bít ống tủy", badgeColor: "bg-purple-100 text-purple-800" },
-  { type: "extracted", label: "Đã nhổ / Mất răng", description: "Răng đã bị nhổ hoặc mất bẩm sinh", badgeColor: "bg-neutral-200 text-neutral-800 line-through" },
-  { type: "implant", label: "Cấy ghép Implant", description: "Trụ Implant phục hình thay thế chân răng", badgeColor: "bg-teal-100 text-teal-800" }
+const CONDITION_OPTIONS: { type: ToothConditionType; label: string; description: string }[] = [
+  { type: "healthy", label: "Khỏe mạnh", description: "Răng bình thường, chưa can thiệp" },
+  { type: "caries", label: "Sâu răng", description: "Tổn thương mất mô khoáng men/ngà" },
+  { type: "filled", label: "Đã trám", description: "Đã phục hồi bằng Composite hoặc GIC" },
+  { type: "crown", label: "Bọc răng sứ", description: "Mão toàn sứ, Zirconia hoặc kim loại" },
+  { type: "bridge", label: "Cầu răng", description: "Cầu sứ 3 đơn vị thay thế răng mất" },
+  { type: "root_canal", label: "Điều trị tủy", description: "Đã nội nha bít ống tủy" },
+  { type: "extracted", label: "Đã nhổ / Mất răng", description: "Răng đã bị nhổ hoặc mất bẩm sinh" },
+  { type: "implant", label: "Cấy ghép Implant", description: "Trụ Implant phục hình thay thế chân răng" }
 ];
 
 const SURFACES: { code: ToothSurface; label: string; fullTerm: string }[] = [
@@ -59,6 +59,10 @@ export function ToothModal({
 
   if (!isOpen || toothNumber === null) return null;
 
+  const close = () => {
+    if (!isSaving) onClose();
+  };
+
   const toggleSurface = (code: ToothSurface) => {
     setSurfaces((prev) =>
       prev.includes(code) ? prev.filter((s) => s !== code) : [...prev, code]
@@ -95,170 +99,137 @@ export function ToothModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/40"
-        onClick={() => !isSaving && onClose()}
-        aria-hidden="true"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tooth-modal-title"
-        className="relative z-10 w-full max-w-lg bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius)] shadow-[var(--shadow-overlay)] p-6 space-y-5"
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between pb-3 border-b border-[var(--color-border)]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-bold tabular-nums">
-                Răng {toothNumber}
-              </span>
-              <h2 id="tooth-modal-title" className="text-[18px] font-semibold text-[var(--color-text)]">
-                {toothName}
-              </h2>
-            </div>
-            <p className="mt-1 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
-              Ký hiệu FDI tiêu chuẩn quốc tế • Đăng ký thủ thuật & bệnh lý 5 mặt răng
-            </p>
-          </div>
+    <Drawer
+      isOpen
+      onClose={close}
+      title={`Răng ${toothNumber} · ${toothName || `Răng số ${toothNumber}`}`}
+      description="Ký hiệu FDI tiêu chuẩn quốc tế · Chọn tình trạng và mặt răng can thiệp"
+      placement="center"
+      width="wide"
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             disabled={isSaving}
-            onClick={onClose}
-            aria-label="Đóng"
-            className="text-[var(--color-text-muted)] hover:text-[var(--color-text)] p-1 rounded cursor-pointer"
+            onClick={handleResetHealthy}
+            className="order-2 min-h-11 w-full rounded-[var(--radius)] border border-[var(--color-border)] px-3 text-[length:var(--text-sm)] font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-bg)] hover:text-[var(--color-text)] disabled:opacity-50 sm:order-none sm:w-auto cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            Đặt lại Khỏe mạnh
           </button>
-        </div>
-
-        <form onSubmit={handleSave} className="space-y-4">
-          {/* 1. Chọn tình trạng răng */}
-          <div>
-            <label className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-2">
-              Tình trạng răng (bắt buộc)
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {CONDITION_OPTIONS.map((opt) => {
-                const isSelected = condition === opt.type;
-                return (
-                  <button
-                    key={opt.type}
-                    type="button"
-                    onClick={() => setCondition(opt.type)}
-                    className={`flex items-start gap-2.5 p-2.5 text-left rounded-[var(--radius)] border transition cursor-pointer ${
-                      isSelected
-                        ? "border-[var(--color-primary)] bg-[var(--status-info-bg)]/40 ring-1 ring-[var(--color-primary)]"
-                        : "border-[var(--color-border)] hover:bg-[var(--color-bg)]"
-                    }`}
-                  >
-                    <div
-                      className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${
-                        isSelected
-                          ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                          : "border-[var(--color-border-input)] bg-white"
-                      }`}
-                    >
-                      {isSelected && <Check className="w-2.5 h-2.5" />}
-                    </div>
-                    <div>
-                      <p className="text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
-                        {opt.label}
-                      </p>
-                      <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
-                        {opt.description}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 2. Mặt răng can thiệp (Chỉ hiện khi không phải Răng mất hoặc Khỏe mạnh) */}
-          {condition !== "extracted" && condition !== "healthy" && (
-            <div className="border-t border-[var(--color-border)] pt-3">
-              <label className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-                Các mặt răng can thiệp (5 mặt giải phẫu)
-              </label>
-              <p className="text-[length:var(--text-xs)] text-[var(--color-text-muted)] mb-2">
-                Chọn các mặt bị sâu, trám hoặc cần chỉ định phục hình
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {SURFACES.map((surf) => {
-                  const isChecked = surfaces.includes(surf.code);
-                  return (
-                    <label
-                      key={surf.code}
-                      className={`flex items-center gap-2 p-2 rounded-[var(--radius)] border cursor-pointer select-none text-[length:var(--text-xs)] font-medium transition ${
-                        isChecked
-                          ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] text-[var(--color-text)] font-semibold"
-                          : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg)]"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleSurface(surf.code)}
-                        className="rounded border-[var(--color-border-input)] text-[var(--color-primary)] focus:ring-[var(--color-focus)]"
-                      />
-                      <span>{surf.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 3. Ghi chú chẩn đoán lâm sàng */}
-          <div className="border-t border-[var(--color-border)] pt-3">
-            <label htmlFor="tooth-notes" className="block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-              Ghi chú chẩn đoán lâm sàng
-            </label>
-            <textarea
-              id="tooth-notes"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ví dụ: Trám xoang II Composite, theo dõi phản ứng tủy sau 2 tuần..."
-              className="w-full px-3 py-2 text-[length:var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            />
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border)]">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
               disabled={isSaving}
-              onClick={handleResetHealthy}
-              className="px-3 py-1.5 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-xs)] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg)] transition cursor-pointer"
+              onClick={close}
+              className="min-h-11 flex-1 rounded-[var(--radius)] border border-[var(--color-border)] px-4 text-[length:var(--text-sm)] font-medium text-[var(--color-text)] transition hover:bg-[var(--color-bg)] disabled:opacity-50 sm:flex-none cursor-pointer"
             >
-              Đặt lại Khỏe mạnh
+              Hủy bỏ
             </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={onClose}
-                className="px-4 py-2 border border-[var(--color-border)] rounded-[var(--radius)] text-[length:var(--text-sm)] font-medium text-[var(--color-text)] hover:bg-[var(--color-bg)] transition disabled:opacity-50 cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="px-5 py-2 rounded-[var(--radius)] bg-[var(--color-primary)] text-[var(--color-primary-contrast)] text-[length:var(--text-sm)] font-medium hover:bg-[var(--color-primary-hover)] transition disabled:opacity-50 cursor-pointer"
-              >
-                {isSaving ? "Đang lưu..." : "Lưu tình trạng"}
-              </button>
-            </div>
+            <button
+              type="submit"
+              form="tooth-condition-form"
+              disabled={isSaving}
+              className="min-h-11 flex-1 rounded-[var(--radius)] bg-[var(--color-primary)] px-4 text-[length:var(--text-sm)] font-semibold text-[var(--color-primary-contrast)] transition hover:bg-[var(--color-primary-hover)] disabled:opacity-50 sm:flex-none cursor-pointer"
+            >
+              {isSaving ? "Đang lưu…" : "Lưu tình trạng"}
+            </button>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+      }
+    >
+      <form id="tooth-condition-form" onSubmit={handleSave} className="space-y-5">
+        {/* 1. Chọn tình trạng răng */}
+        <fieldset>
+          <legend className="mb-2 text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
+            Tình trạng răng <span className="text-[var(--color-danger)]" aria-hidden="true">*</span>
+          </legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {CONDITION_OPTIONS.map((opt) => {
+              const isSelected = condition === opt.type;
+              return (
+                <label
+                  key={opt.type}
+                  className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-[var(--radius)] border p-3 transition ${
+                    isSelected
+                      ? "border-[var(--color-primary)] bg-[var(--status-info-bg)]/40 ring-1 ring-[var(--color-primary)]"
+                      : "border-[var(--color-border)] hover:bg-[var(--color-bg)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="tooth-condition"
+                    value={opt.type}
+                    checked={isSelected}
+                    onChange={() => setCondition(opt.type)}
+                    disabled={isSaving}
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[length:var(--text-sm)] font-medium text-[var(--color-text)]">
+                      {opt.label}
+                    </span>
+                    <span className="block text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
+                      {opt.description}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {/* 2. Mặt răng can thiệp */}
+        {condition !== "extracted" && condition !== "healthy" && (
+          <fieldset className="border-t border-[var(--color-border)] pt-4">
+            <legend className="mb-1 text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
+              Các mặt răng can thiệp (5 mặt giải phẫu)
+            </legend>
+            <p className="mb-2 text-[length:var(--text-xs)] text-[var(--color-text-muted)]">
+              Chọn các mặt bị sâu, trám hoặc cần chỉ định phục hình
+            </p>
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3">
+              {SURFACES.map((surf) => {
+                const isChecked = surfaces.includes(surf.code);
+                return (
+                  <label
+                    key={surf.code}
+                    className={`flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-[var(--radius)] border p-2.5 text-[length:var(--text-xs)] font-medium transition ${
+                      isChecked
+                        ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] font-semibold text-[var(--color-text)]"
+                        : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg)]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleSurface(surf.code)}
+                      disabled={isSaving}
+                      className="size-4 shrink-0 rounded border-[var(--color-border-input)] accent-[var(--color-primary)]"
+                    />
+                    <span className="min-w-0">{surf.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        {/* 3. Ghi chú chẩn đoán lâm sàng */}
+        <div className="border-t border-[var(--color-border)] pt-4">
+          <label htmlFor="tooth-notes" className="mb-1 block text-[length:var(--text-sm)] font-semibold text-[var(--color-text)]">
+            Ghi chú chẩn đoán lâm sàng
+          </label>
+          <textarea
+            id="tooth-notes"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            disabled={isSaving}
+            placeholder="Ví dụ: Trám xoang II Composite, theo dõi phản ứng tủy sau 2 tuần..."
+            className="w-full rounded-[var(--radius)] border border-[var(--color-border-input)] bg-[var(--color-surface)] px-3 py-2 text-[length:var(--text-sm)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+          />
+        </div>
+      </form>
+    </Drawer>
   );
 }

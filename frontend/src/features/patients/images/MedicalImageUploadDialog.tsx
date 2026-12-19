@@ -6,7 +6,7 @@ import { Upload } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { patientService } from "@/services/patient-service";
 import { useToast } from "@/components/ui/toast";
-import { IMAGE_TYPES, type MedicalImage, type MedicalImageType } from "@/types/patient";
+import type { MedicalImage } from "@/types/patient";
 
 const isDicomFile = (name: string) => /\.(dcm|dicom)$/i.test(name);
 
@@ -14,20 +14,16 @@ interface UploadProps {
   patientId: string;
   description?: string;
   initialDate?: string;
-  initialType?: MedicalImageType | null;
   onClose: () => void;
   onUploaded?: (image: MedicalImage) => void;
 }
 
 export function MedicalImageUploadDialog({
-  patientId, description, initialDate, initialType, onClose, onUploaded,
+  patientId, description, initialDate, onClose, onUploaded,
 }: UploadProps) {
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadType, setUploadType] = useState<MedicalImageType>(initialType ?? "xray");
-  const [uploadTooth, setUploadTooth] = useState<string>("");
-  const [uploadRole, setUploadRole] = useState<"before" | "after" | "regular">("regular");
   const [uploadDate, setUploadDate] = useState(initialDate ?? "");
   const [uploadNotes, setUploadNotes] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -58,7 +54,6 @@ export function MedicalImageUploadDialog({
     if (!uploadTitle) setUploadTitle(file.name.replace(/\.[^/.]+$/, ""));
   };
 
-  // Submit upload image
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isUploading) return;
@@ -72,9 +67,7 @@ export function MedicalImageUploadDialog({
       const form = new FormData();
       form.append("file", uploadFile);
       form.append("title", uploadTitle.trim());
-      form.append("type", uploadType);
-      form.append("comparisonRole", uploadRole);
-      if (uploadTooth) form.append("toothNumber", uploadTooth);
+      form.append("type", "xray");
       if (uploadDate) form.append("capturedAt", `${uploadDate}T00:00:00+07:00`);
       if (uploadNotes.trim()) form.append("notes", uploadNotes.trim());
       const newImg = await patientService.uploadMedicalImage(patientId, form);
@@ -169,73 +162,18 @@ export function MedicalImageUploadDialog({
           />
         </div>
 
-        {/* Type & Tooth */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="upload-img-type" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-              Loại hình ảnh
-            </label>
-            <select
-              id="upload-img-type"
-              value={uploadType}
-              onChange={(e) => setUploadType(e.target.value as MedicalImageType)}
-              className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
-            >
-              {IMAGE_TYPES.map((t) => (
-                <option key={t.type} value={t.type}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="upload-img-tooth" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-              Răng liên quan (tùy chọn)
-            </label>
-            <input
-              id="upload-img-tooth"
-              type="number"
-              min="11"
-              max="85"
-              value={uploadTooth}
-              onChange={(e) => setUploadTooth(e.target.value)}
-              placeholder="ví dụ: 16"
-              className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
-            />
-          </div>
-        </div>
-
-        {/* Comparison Role & Date */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="upload-img-role" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-              Mục đích so sánh
-            </label>
-            <select
-              id="upload-img-role"
-              value={uploadRole}
-              onChange={(e) => setUploadRole(e.target.value as "before" | "after" | "regular")}
-              className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] cursor-pointer"
-            >
-              <option value="regular">Thường quy / Định kỳ</option>
-              <option value="before">Trước can thiệp (Before)</option>
-              <option value="after">Sau can thiệp (After)</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="upload-img-date" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
-              Ngày chụp
-            </label>
-            <input
-              id="upload-img-date"
-              type="date"
-              value={uploadDate}
-              onChange={(e) => setUploadDate(e.target.value)}
-              className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
-            />
-          </div>
+        {/* Date */}
+        <div>
+          <label htmlFor="upload-img-date" className="block text-[var(--text-sm)] font-semibold text-[var(--color-text)] mb-1">
+            Ngày chụp
+          </label>
+          <input
+            id="upload-img-date"
+            type="date"
+            value={uploadDate}
+            onChange={(e) => setUploadDate(e.target.value)}
+            className="w-full px-3 py-2 text-[var(--text-sm)] border border-[var(--color-border-input)] rounded-[var(--radius)] bg-[var(--color-surface)] text-[var(--color-text)] tabular-nums"
+          />
         </div>
 
         {/* Clinical Notes */}

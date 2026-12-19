@@ -53,3 +53,16 @@ export interface ServiceSearchParams {
   page?: number;
   pageSize?: number;
 }
+
+export interface ServiceImportIssue {
+  row: number;
+  code?: string | null;
+  message: string;
+}
+
+export interface ServiceImportResult {
+  totalRows: number;
+  imported: number;
+  skipped: number;
+  errors: ServiceImportIssue[];
+}

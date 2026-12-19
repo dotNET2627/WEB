@@ -1,4 +1,5 @@
 using DentalManagement.Application.Abstractions.Persistence;
+using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Promotions.Common;
 using DentalManagement.Domain.Common;
@@ -9,16 +10,20 @@ public sealed record ValidateDiscountPromoQuery(
     string Code,
     decimal OrderAmount,
     IReadOnlyCollection<Guid>? ServiceIds = null,
-    IReadOnlyCollection<Guid>? CategoryIds = null);
+    IReadOnlyCollection<Guid>? CategoryIds = null,
+    string? SourceType = null,
+    Guid? SourceId = null);
 
 public sealed class ValidateDiscountPromoQueryHandler
     : IQueryHandler<ValidateDiscountPromoQuery, Result<DiscountValidationResultDto>>
 {
     private readonly IDiscountPromoRepository _promoRepository;
+    private readonly IClock _clock;
 
-    public ValidateDiscountPromoQueryHandler(IDiscountPromoRepository promoRepository)
+    public ValidateDiscountPromoQueryHandler(IDiscountPromoRepository promoRepository, IClock clock)
     {
         _promoRepository = promoRepository;
+        _clock = clock;
     }
 
     public async Task<Result<DiscountValidationResultDto>> Handle(
@@ -52,11 +57,14 @@ public sealed class ValidateDiscountPromoQueryHandler
                 Promo: null));
         }
 
+        var alreadyRedeemed = query.SourceType is not null && query.SourceId is { } sourceId &&
+            await _promoRepository.HasRedemptionAsync(promo.Id, query.SourceType, sourceId, cancellationToken);
         var canApplyResult = promo.CanApply(
             query.OrderAmount,
             query.ServiceIds,
             query.CategoryIds,
-            DateTimeOffset.UtcNow);
+            _clock.UtcNow,
+            alreadyRedeemed);
 
         if (canApplyResult.IsFailure)
         {

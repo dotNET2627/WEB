@@ -15,6 +15,7 @@ public interface IServiceRepository
         PagedQuery pagedQuery,
         CancellationToken cancellationToken);
     Task<IReadOnlyList<DentalService>> GetAllActiveAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<DentalService>> GetAllAsync(CancellationToken cancellationToken);
     Task AddAsync(DentalService service, CancellationToken cancellationToken);
     Task ReplaceAsync(DentalService service, CancellationToken cancellationToken);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);

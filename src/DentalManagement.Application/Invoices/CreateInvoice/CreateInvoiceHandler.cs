@@ -1,4 +1,5 @@
 using DentalManagement.Application.Abstractions.Persistence;
+using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Billing;
 using DentalManagement.Domain.Common;
@@ -16,9 +17,11 @@ public sealed class CreateInvoiceHandler
     private readonly IServiceRepository _services;
     private readonly IDoctorRepository _doctors;
     private readonly ITransactionRunner _tx;
+    private readonly IClock _clock;
 
     public CreateInvoiceHandler(IInvoiceRepository invoices, IPatientRepository patients, IAppointmentRepository appointments,
-        IDiscountPromoRepository promotions, IServiceRepository services, IDoctorRepository doctors, ITransactionRunner tx)
+        IDiscountPromoRepository promotions, IServiceRepository services, IDoctorRepository doctors, ITransactionRunner tx,
+        IClock clock)
     {
         _invoices = invoices;
         _patients = patients;
@@ -27,6 +30,7 @@ public sealed class CreateInvoiceHandler
         _services = services;
         _doctors = doctors;
         _tx = tx;
+        _clock = clock;
     }
 
     public async Task<Result<Guid>> Handle(CreateInvoiceCommand command, CancellationToken cancellationToken)
@@ -104,7 +108,7 @@ public sealed class CreateInvoiceHandler
             ? (await _services.GetAllActiveAsync(ct)).Where(service => serviceIds.Contains(service.Id) && service.CategoryId.HasValue)
                 .ToDictionary(service => service.Id, service => service.CategoryId!.Value)
             : new Dictionary<Guid, Guid>();
-        var allowed = promo.CanApply(invoice.SubTotal, serviceIds, categoriesByService.Values, DateTimeOffset.UtcNow);
+        var allowed = promo.CanApply(invoice.SubTotal, serviceIds, categoriesByService.Values, _clock.UtcNow);
         if (allowed.IsFailure) return allowed;
 
         var eligibleAmount = promo.Scope switch
@@ -123,10 +127,9 @@ public sealed class CreateInvoiceHandler
         var applied = invoice.ApplyPromotion(promo.Code, amount);
         if (applied.IsFailure) return applied;
 
-        var usage = promo.RecordUsage();
-        if (usage.IsFailure) return usage;
-
-        await _promotions.RecordUsageAsync(promo, ct);
+        var redeemed = await _promotions.RedeemAsync(promo, "Invoice", invoice.Id, amount, ct);
+        if (!redeemed)
+            return Result.Failure("promo.usage_exceeded", "Mã khuyến mãi đã hết lượt sử dụng.");
         return Result.Success();
     }
 }

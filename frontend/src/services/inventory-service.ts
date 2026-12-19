@@ -7,6 +7,7 @@ import type {
   CreateInventoryItemRequest,
   InventoryAlerts,
   InventoryBatch,
+  InventoryImportResult,
   InventoryItem,
   InventoryTransaction,
   InventoryTransactionType,
@@ -80,5 +81,19 @@ export const inventoryService = {
       "/api/v1/inventory/audits",
       payload
     );
+  },
+
+  async downloadItemsTemplate(): Promise<Blob> {
+    return apiClient.getBlob("/api/v1/inventory/items/template");
+  },
+
+  async exportItemsExcel(): Promise<Blob> {
+    return apiClient.getBlob("/api/v1/inventory/items/export");
+  },
+
+  async importItemsExcel(file: File): Promise<InventoryImportResult> {
+    const form = new FormData();
+    form.append("file", file);
+    return apiClient.post<InventoryImportResult, FormData>("/api/v1/inventory/items/import", form);
   }
 };

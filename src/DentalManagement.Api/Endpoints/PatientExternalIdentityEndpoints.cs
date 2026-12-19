@@ -34,6 +34,9 @@ internal static class PatientExternalIdentityEndpoints
                 if (string.IsNullOrEmpty(getClientId(context.RequestServices))) return Disabled();
                 var subject = await VerifyAsync(proof, context, access, scheme, provider, ct);
                 if (subject is null) return InvalidProof();
+                if (await access.IsAccountLockedAsync(provider, subject, ct))
+                    return Results.Problem(statusCode: 403, title: "portal.locked",
+                        detail: "Tài khoản bệnh nhân đã bị khóa. Vui lòng liên hệ phòng khám.");
                 var session = await access.StartAccountSessionAsync(provider, subject, register, ct);
                 return session is null
                     ? Results.Problem(statusCode: 401, title: "portal.account_not_registered",

@@ -10,7 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { clinicDate, formatVND } from "@/lib/format";
 import { inventoryService } from "@/services/inventory-service";
 import { patientService } from "@/services/patient-service";
-import { stockDocumentsService as stock, type StockPosting } from "@/services/stock-documents-service";
+import { stockDocumentsService as stock, type StockPosting, type Supplier } from "@/services/stock-documents-service";
 import type { InventoryItem, InventoryBatch } from "@/types/inventory";
 import { errorMessage, field } from "./stock-controls";
 
@@ -74,21 +74,7 @@ export function ItemDialog({ item, categories, companies, onClose, onSaved }: Ac
 const newLine = () => ({ id: crypto.randomUUID(), itemId: "", quantity: "", price: "", expiry: "", batchId: "" });
 type Line = ReturnType<typeof newLine>;
 
-function BatchPicker({ line, select }: { line: Line; select: (id: string) => void }) {
-  const [batches, setBatches] = useState<InventoryBatch[]>([]);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let active = true;
-    inventoryService.listBatches(line.itemId).then(list => {
-      if (active) setBatches(list.filter(b => b.quantityOnHand > 0));
-    }).catch(() => { if (active) setError(true); });
-    return () => { active = false; };
-  }, [line.itemId]);
-  return <select className={field} required aria-label="Lô hủy" value={line.batchId} onChange={e => select(e.target.value)}>
-    <option value="">{error ? "Lỗi tải lô" : batches.length ? "Chọn lô" : "Chưa có lô"}</option>
-    {batches.map(b => <option key={b.id} value={b.id}>{b.batchNumber} · còn {b.quantityOnHand} · {dateLabel(b.expirationDate)}</option>)}
-  </select>;
-}
+type BatchState = InventoryBatch[] | "loading" | "error";
 
 export function PostingDialog({ receipt, items, onClose, onSaved }: Actions & { receipt: boolean; items: InventoryItem[] }) {
   const { hasPermission } = useAuth();
@@ -101,31 +87,132 @@ export function PostingDialog({ receipt, items, onClose, onSaved }: Actions & { 
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [supplierId, setSupplierId] = useState("");
+  const [batchesByItem, setBatchesByItem] = useState<Record<string, BatchState>>({});
   const total = lines.reduce((sum, l) => sum + Number(l.quantity) * Number(l.price), 0);
   const update = (line: Line, patch: Partial<Line>) => setLines(prev => prev.map(l => l.id === line.id ? { ...l, ...patch } : l));
+  const batchesOf = (line: Line) => batchesByItem[line.itemId];
+  const validBatches = (line: Line) => {
+    const state = batchesOf(line);
+    return Array.isArray(state) ? state.filter(b => disposal || !b.isExpired) : [];
+  };
+  const selectedBatch = (line: Line) => {
+    const state = batchesOf(line);
+    if (!Array.isArray(state)) return undefined;
+    if (line.batchId) return state.find(b => b.id === line.batchId);
+    const valid = state.filter(b => disposal || !b.isExpired);
+    return valid.length === 1 ? valid[0] : undefined;
+  };
+
+  useEffect(() => {
+    if (!receipt) return;
+    const controller = new AbortController();
+    stock.suppliers("", 1, true, controller.signal)
+      .then(page => { if (!controller.signal.aborted) setSuppliers(page.items); })
+      .catch(() => { if (!controller.signal.aborted) setSuppliers([]); });
+    return () => controller.abort();
+  }, [receipt]);
+
+  useEffect(() => {
+    if (receipt) return;
+    const pending = new Set(lines.map(l => l.itemId).filter(id => id && batchesByItem[id] === undefined));
+    for (const id of pending) {
+      setBatchesByItem(prev => ({ ...prev, [id]: "loading" }));
+      inventoryService.listBatches(id).then(list => {
+        setBatchesByItem(prev => ({ ...prev, [id]: list.filter(b => b.quantityOnHand > 0) }));
+      }).catch(() => setBatchesByItem(prev => ({ ...prev, [id]: "error" })));
+    }
+  }, [lines, receipt, batchesByItem]);
+
+  useEffect(() => {
+    if (receipt) return;
+    setLines(prev => {
+      const next = prev.map(line => {
+        const state = batchesByItem[line.itemId];
+        if (!Array.isArray(state) || line.batchId) return line;
+        const valid = state.filter(b => disposal || !b.isExpired);
+        return valid.length === 1 ? { ...line, batchId: valid[0].id } : line;
+      });
+      return next.some((line, i) => line !== prev[i]) ? next : prev;
+    });
+  }, [batchesByItem, disposal, lines, receipt]);
+
+  const availableItems = receipt ? items : items.filter(item => item.totalQuantityOnHand > 0);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || reading) return;
     const values = new FormData(e.currentTarget);
-    const externalReference = String(values.get("reference") ?? "").trim();
     const note = String(values.get("note") ?? "").trim();
-    if (!externalReference) return setError("Vui lòng nhập mã lô.");
-    if (disposal && !note) return setError("Ghi lý do xuất hủy.");
-    if (!receipt && new Set(lines.map(l => disposal ? l.batchId : l.itemId)).size !== lines.length)
-      return setError("Gộp số lượng của các dòng trùng vật tư hoặc lô xuất.");
+    const today = clinicDate();
+    let externalReference = "";
+    if (!date || date === "0001-01-01" || date > today)
+      return setError(receipt ? "Ngày nhập không hợp lệ." : "Ngày xuất không hợp lệ.");
+    if (!lines.length || lines.length > 50)
+      return setError("Mỗi phiếu phải có từ 1 đến 50 dòng vật tư.");
+    if (note.length > 1000) return setError("Ghi chú tối đa 1000 ký tự.");
+    if (receipt) {
+      externalReference = String(values.get("reference") ?? "").trim();
+      if (!externalReference) return setError("Vui lòng nhập mã lô.");
+      if (externalReference.length > 100) return setError("Mã lô tối đa 100 ký tự.");
+      const selectedItems = new Set<string>();
+      for (const [index, line] of lines.entries()) {
+        const row = index + 1;
+        if (!line.itemId) return setError(`Chọn vật tư cho dòng ${row}.`);
+        if (selectedItems.has(line.itemId))
+          return setError("Mỗi vật tư chỉ nhập một lần trong phiếu nhập. Gộp số lượng vào dòng đã chọn.");
+        selectedItems.add(line.itemId);
+        const quantity = Number(line.quantity);
+        if (line.quantity.trim() === "" || !Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647)
+          return setError(`Số lượng dòng ${row} phải là số nguyên từ 1 đến 2.147.483.647.`);
+        const price = Number(line.price);
+        if (line.price.trim() === "" || !Number.isFinite(price) || price < 0 || price > 1000000000000)
+          return setError(`Đơn giá dòng ${row} phải là số từ 0 đến 1.000.000.000.000.`);
+        if (line.expiry && (line.expiry === "0001-01-01" || !/^\d{4}-\d{2}-\d{2}$/.test(line.expiry)))
+          return setError(`Hạn sử dụng dòng ${row} không hợp lệ.`);
+        if (line.expiry && line.expiry < today)
+          return setError(`Hạn sử dụng dòng ${row} đã hết hạn.`);
+      }
+      const paid = values.get("paid");
+      if (paid !== "yes" && paid !== "no") return setError("Chọn trạng thái thanh toán.");
+    } else {
+      if (disposal && !note) return setError("Ghi lý do xuất hủy.");
+      for (const [index, line] of lines.entries()) {
+        const row = index + 1;
+        if (!line.itemId) return setError(`Chọn vật tư cho dòng ${row}.`);
+        const quantity = Number(line.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647)
+          return setError(`Số lượng dòng ${row} phải là số nguyên từ 1 đến 2.147.483.647.`);
+      }
+      const chosen = lines.map(selectedBatch);
+      const missing = chosen.findIndex(batch => !batch);
+      if (missing >= 0) return setError(`Chọn lô xuất cho dòng ${missing + 1}.`);
+      for (const [index, line] of lines.entries()) {
+        const batch = chosen[index]!;
+        if (!disposal && batch.isExpired) return setError(`Lô ${batch.batchNumber} đã hết hạn.`);
+        if (Number(line.quantity) > batch.quantityOnHand)
+          return setError(`Lô ${batch.batchNumber} chỉ còn ${batch.quantityOnHand}.`);
+      }
+      if (new Set(lines.map(l => `${l.itemId}|${selectedBatch(l)!.id}`)).size !== lines.length)
+        return setError("Gộp số lượng của các dòng trùng vật tư và lô xuất.");
+      const numbers = [...new Set(chosen.map(batch => batch!.batchNumber))];
+      const joined = numbers.join(", ");
+      externalReference = joined.length <= 100 ? joined : `${numbers.length} lô`;
+    }
     const common = { requestId, postingDate: date, externalReference, note };
     setError("");
     setBusy(true);
     try {
       if (receipt) {
         await stock.receipt({ ...common, paid: values.get("paid") === "yes", imageDataUrl: image || undefined,
+          supplierId: supplierId || undefined,
           lines: lines.map(l => ({ itemId: l.itemId, batchNumber: externalReference, quantity: Number(l.quantity),
             unitCost: Number(l.price), expirationDate: l.expiry || "9999-12-31" })) });
       } else {
         await stock.issue({ ...common, purpose: disposal ? "Disposal" : "Procedure", note: note || "Xuất sử dụng",
           patientId: !disposal && patientId ? patientId : undefined,
-          lines: lines.map(l => ({ itemId: l.itemId, quantity: Number(l.quantity), batchId: disposal ? l.batchId : undefined })) });
+          lines: lines.map(l => ({ itemId: l.itemId, quantity: Number(l.quantity), batchId: selectedBatch(l)!.id })) });
       }
       onSaved();
     } catch (err) { setError(errorMessage(err, "Không lưu được phiếu kho.")); }
@@ -133,17 +220,96 @@ export function PostingDialog({ receipt, items, onClose, onSaved }: Actions & { 
   }
 
   return <Drawer isOpen width="full" title={receipt ? "Nhập dụng cụ" : "Xuất kho"} onClose={() => !busy && onClose()}
-    footer={items.length ? <Footer busy={busy || reading} error={error} onClose={onClose}/> : undefined}>
-    {!items.length ? <p>Chưa có vật tư đang hoạt động. <Link className="text-teal-800 underline" href="/dental/inventory/items">Mở danh sách vật tư</Link></p> :
-    <form id="inventory-editor" className="space-y-5" onSubmit={submit}>
-      <div className="grid gap-4 md:grid-cols-3">
-        <label className={label}>{receipt ? "Lô nhập" : "Lô xuất"} *<input name="reference" required maxLength={100} className={field} placeholder={receipt ? "Lô nhập" : "Lô xuất"}/></label>
+    footer={availableItems.length ? <Footer busy={busy || reading} error={error} onClose={onClose}/> : undefined}>
+    {!availableItems.length ? <p>{receipt ? "Chưa có vật tư đang hoạt động." : "Chưa có vật tư nào còn tồn kho khả dụng."} <Link className="text-teal-800 underline" href="/dental/inventory/items">Mở danh sách vật tư</Link></p> :
+    <form id="inventory-editor" className="space-y-5" noValidate onSubmit={submit}>
+      <div className="grid items-start gap-4 md:grid-cols-3">
+        {receipt ? (
+          <label className={label}>Lô nhập *<input name="reference" required maxLength={100} autoComplete="off" spellCheck={false} className={field} placeholder="Lô nhập"/></label>
+        ) : (
+          <div className={label + " min-w-0"}>
+            <span>Lô xuất *</span>
+            <div className="space-y-1.5">
+              {lines.map((line, i) => {
+                const state = batchesOf(line);
+                const valid = validBatches(line);
+                const aria = `Lô xuất ${i + 1}`;
+                const prefix = lines.length > 1
+                  ? <span className="w-14 shrink-0 text-xs font-medium text-slate-500">Dòng {i + 1}</span>
+                  : null;
+                if (!line.itemId) return (
+                  <div key={line.id} className="flex items-center gap-2">
+                    {prefix}
+                    <input className={field + " min-w-0 bg-slate-50"} aria-label={aria} readOnly value="" placeholder="Chọn vật tư bên dưới"/>
+                  </div>
+                );
+                if (state === "error") return (
+                  <div key={line.id} className="flex items-center gap-2">
+                    {prefix}
+                    <p role="alert" className="text-xs font-normal text-red-700">Không tải được lô của vật tư. Thử chọn lại vật tư.</p>
+                  </div>
+                );
+                if (!Array.isArray(state)) return (
+                  <div key={line.id} className="flex items-center gap-2">
+                    {prefix}
+                    <input className={field + " min-w-0 bg-slate-50"} aria-label={aria} readOnly value="" placeholder="Đang tải lô…"/>
+                  </div>
+                );
+                if (!valid.length) return (
+                  <div key={line.id} className="flex items-center gap-2">
+                    {prefix}
+                    <input className={field + " min-w-0 bg-slate-50"} aria-label={aria} readOnly value=""
+                      placeholder={disposal ? "Chưa có lô" : "Chưa có lô còn hạn"}/>
+                  </div>
+                );
+                if (valid.length === 1) return (
+                  <div key={line.id} className="flex items-center gap-2">
+                    {prefix}
+                    <input className={field + " min-w-0 bg-slate-50"} aria-label={aria} readOnly
+                      value={`${valid[0].batchNumber} · còn ${valid[0].quantityOnHand} · HSD ${dateLabel(valid[0].expirationDate)}`}/>
+                  </div>
+                );
+                return (
+                  <div key={line.id} className="flex items-center gap-2">
+                    {prefix}
+                    <select className={field + " min-w-0"} aria-label={aria} required value={line.batchId}
+                      onChange={e => update(line, { batchId: e.target.value })}>
+                      <option value="">Chọn lô</option>
+                      {valid.map(batch => <option key={batch.id} value={batch.id}>
+                        {batch.batchNumber} · còn {batch.quantityOnHand} · HSD {dateLabel(batch.expirationDate)}
+                      </option>)}
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <label className={label}>{receipt ? "Ngày nhập" : "Ngày xuất"} *<input type="date" required max={clinicDate()} value={date} onChange={e => setDate(e.target.value)} className={field}/></label>
         {receipt ? <label className={label}>Trạng thái *<select required name="paid" className={field}>
           <option value="yes">Đã thanh toán</option><option value="no">Chưa thanh toán</option></select></label> :
           <label className={label}>Mục đích xuất *<select className={field} value={disposal ? "discard" : "use"}
-            onChange={e => { setDisposal(e.target.value === "discard"); setPatientId(""); setError(""); }}>
+            onChange={e => {
+              const nextDisposal = e.target.value === "discard";
+              setDisposal(nextDisposal);
+              setPatientId("");
+              setLines(prev => prev.map(l => {
+                const state = batchesByItem[l.itemId];
+                const batch = Array.isArray(state) ? state.find(b => b.id === l.batchId) : undefined;
+                return !nextDisposal && batch?.isExpired ? { ...l, batchId: "" } : l;
+              }));
+              setError("");
+            }}>
             <option value="use">Xuất sử dụng</option><option value="discard">Xuất hủy</option></select></label>}
+        {receipt && (
+          <label className={label + " md:col-span-3"}>Nhà cung cấp
+            <select className={field} aria-label="Nhà cung cấp" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
+              <option value="">Không có nhà cung cấp</option>
+              {suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+            </select>
+            <span className="text-xs font-normal text-slate-500">Để trống nếu chưa có nhà cung cấp. Quản lý tại Kho vật tư → Nhà cung cấp.</span>
+          </label>
+        )}
         {!receipt && !disposal && hasPermission("patients.read") &&
           <div className={label + " md:col-span-2"}>Bệnh nhân
             <SearchableSelect value={patientId} onChange={setPatientId} placeholder="Tìm tên hoặc mã bệnh nhân..." minSearchLength={1}
@@ -160,23 +326,35 @@ export function PostingDialog({ receipt, items, onClose, onSaved }: Actions & { 
             <thead className="bg-slate-50"><tr>
               <th className={cell + " w-[30%]"}>Tên dụng cụ</th><th className={cell + " w-28"}>Số lượng</th><th className={cell}>Đơn vị</th>
               {receipt ? <><th className={cell + " w-40"}>Đơn giá</th><th className={cell}>Thành tiền</th><th className={cell}>Hạn sử dụng</th></> :
-                <th className={cell}>{disposal ? "Lô hủy" : "Tồn khả dụng"}</th>}
+                <th className={cell}>Tồn khả dụng</th>}
               <th className="w-12"><span className="sr-only">Xóa</span></th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">{lines.map((line, i) => {
               const item = items.find(v => v.id === line.itemId);
+              const batch = selectedBatch(line);
+              const batchState = batchesOf(line);
+              const usedByOtherLines = new Set(lines.filter(other => other.id !== line.id).map(other => other.itemId));
               return <tr key={line.id}>
                 <td className={cell}><select aria-label={`Tên dụng cụ ${i+1}`} className={field + " max-w-80"} value={line.itemId} required
                   onChange={e => update(line, { itemId: e.target.value, batchId: "" })}>
-                  <option value="">Chọn tên dụng cụ</option>{items.map(it => <option key={it.id} value={it.id}>{it.name} · {it.code}</option>)}
+                  <option value="">Chọn tên dụng cụ</option>{availableItems.map(it => <option key={it.id} value={it.id}
+                    disabled={receipt && usedByOtherLines.has(it.id)}>{it.name}</option>)}
                 </select></td>
-                <td className={cell}><input aria-label={`Số lượng ${i+1}`} type="number" min={1} max={2147483647} required placeholder="0" className={field} value={line.quantity} onChange={e => update(line, { quantity: e.target.value })}/></td>
+                <td className={cell}><input aria-label={`Số lượng ${i+1}`} type="number" step={1} inputMode="numeric" min={1} max={receipt ? 2147483647 : batch?.quantityOnHand} required placeholder="0" className={field} value={line.quantity} onChange={e => update(line, { quantity: e.target.value })}/></td>
                 <td className={cell}>{item?.unit ?? "—"}</td>
                 {receipt ? <>
-                  <td className={cell}><input aria-label={`Đơn giá ${i+1}`} type="number" required min={0} max={1000000000000} placeholder="0" className={field} value={line.price} onChange={e => update(line, { price: e.target.value })}/></td>
+                  <td className={cell}><input aria-label={`Đơn giá ${i+1}`} type="number" step="any" required min={0} max={1000000000000} placeholder="0" className={field} value={line.price} onChange={e => update(line, { price: e.target.value })}/></td>
                   <td className={cell + " whitespace-nowrap tabular-nums"}>{money(Number(line.price) * Number(line.quantity))}</td>
-                  <td className={cell}><input aria-label={`Hạn sử dụng ${i+1}`} type="date" className={field} value={line.expiry} onChange={e => update(line, { expiry: e.target.value })}/></td>
-                </> : <td className={cell}>{disposal && item ? <BatchPicker key={line.itemId} line={line} select={batchId => update(line, { batchId })}/> : item?.totalQuantityOnHand ?? "—"}</td>}
+                  <td className={cell}><input aria-label={`Hạn sử dụng ${i+1}`} type="date" min={clinicDate()} title="Để trống nếu không có hạn sử dụng" className={field} value={line.expiry} onChange={e => update(line, { expiry: e.target.value })}/></td>
+                </> : <td className={cell}>{!item ? "—" : batch ? (
+                  <div className="whitespace-nowrap">
+                    <span className="font-medium tabular-nums">{batch.quantityOnHand} {item.unit}</span>
+                    <p className="text-xs font-normal text-slate-500">HSD {dateLabel(batch.expirationDate)}</p>
+                  </div>
+                ) : batchState === "error" ? <span className="text-xs text-red-700">Lỗi tải lô</span>
+                  : !Array.isArray(batchState) ? <span className="text-xs text-slate-500">Đang tải lô…</span>
+                  : !validBatches(line).length ? <span className="text-xs text-slate-500">Chưa có lô</span>
+                  : <span className="text-xs text-slate-500">Chọn lô ở trên</span>}</td>}
                 <td className="px-2"><button type="button" aria-label={`Xóa dòng ${i+1}`} className="cursor-pointer rounded-md p-2 text-red-600 hover:bg-red-50"
                   onClick={() => setLines(lines.length === 1 ? [newLine()] : lines.filter(l => l.id !== line.id))}><Trash2 size={16}/></button></td>
               </tr>;
@@ -199,19 +377,34 @@ export function PostingImage({ image, reading, setImage, setReading, setError }:
   image: string; reading: boolean; setImage: (data: string) => void;
   setReading: (value: boolean) => void; setError: (message: string) => void;
 }) {
-  function readImage(file?: File) {
+  async function readImage(file?: File) {
     if (!file) return;
-    if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 2 * 1024 * 1024) {
-      setError("Chọn ảnh PNG hoặc JPEG tối đa 2 MB.");
+    if (!["image/png", "image/jpeg"].includes(file.type) || file.size < 8 || file.size > 2 * 1024 * 1024) {
+      setError("Chọn ảnh PNG hoặc JPEG hợp lệ, tối đa 2 MB.");
       return;
     }
     setError("");
     setReading(true);
-    const reader = new FileReader();
-    reader.onload = () => setImage(String(reader.result));
-    reader.onerror = () => setError("Không đọc được ảnh.");
-    reader.onloadend = () => setReading(false);
-    reader.readAsDataURL(file);
+    try {
+      const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const png = file.type === "image/png" && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => head[index] === byte);
+      const jpeg = file.type === "image/jpeg" && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      if (!png && !jpeg) {
+        setError("Ảnh phải là tệp PNG hoặc JPEG hợp lệ.");
+        return;
+      }
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      setImage(data);
+    } catch {
+      setError("Không đọc được ảnh.");
+    } finally {
+      setReading(false);
+    }
   }
   return (
       <div className={label}>
@@ -223,7 +416,7 @@ export function PostingImage({ image, reading, setImage, setReading, setError }:
           </div>}
           <label className="flex size-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-teal-50 focus-within:ring-2 focus-within:ring-teal-700">
             <Plus size={18}/>{image ? "Đổi hình" : "Tải hình"}
-            <input className="sr-only" type="file" accept="image/png,image/jpeg" disabled={reading} onChange={e => { readImage(e.target.files?.[0]); e.target.value = ""; }}/>
+            <input className="sr-only" type="file" accept="image/png,image/jpeg" disabled={reading} onChange={e => { void readImage(e.target.files?.[0]); e.target.value = ""; }}/>
           </label>
         </div>
       </div>

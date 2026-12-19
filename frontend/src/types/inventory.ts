@@ -147,3 +147,16 @@ export interface AuditBatchStockResult {
   actualQuantity: number;
   delta: number;
 }
+
+export interface InventoryImportError {
+  row: number;
+  code: string | null;
+  message: string;
+}
+
+export interface InventoryImportResult {
+  totalRows: number;
+  imported: number;
+  skipped: number;
+  errors: InventoryImportError[];
+}

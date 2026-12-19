@@ -199,6 +199,20 @@ public sealed class MongoIndexInitializer
                     .Ascending(doc => doc.DeliverAt), new CreateIndexOptions { Name = "ix_patient_otp_delivery" })
             ], cancellationToken: cancellationToken);
 
+        await _context.PromotionRedemptions.Indexes.CreateOneAsync(
+            new CreateIndexModel<PromotionRedemptionDocument>(
+                Builders<PromotionRedemptionDocument>.IndexKeys
+                    .Ascending(document => document.SourceType)
+                    .Ascending(document => document.SourceId),
+                new CreateIndexOptions { Unique = true, Name = "uq_promotion_redemptions_source" }),
+            cancellationToken: cancellationToken);
+
+        await _context.PromotionRedemptions.Indexes.CreateOneAsync(
+            new CreateIndexModel<PromotionRedemptionDocument>(
+                Builders<PromotionRedemptionDocument>.IndexKeys.Ascending(document => document.PromoId),
+                new CreateIndexOptions { Name = "ix_promotion_redemptions_promo" }),
+            cancellationToken: cancellationToken);
+
         await _context.InventoryBatches.Indexes.CreateOneAsync(
             new CreateIndexModel<InventoryBatchDocument>(
                 Builders<InventoryBatchDocument>.IndexKeys.Ascending(document => document.ClinicId).Ascending(document => document.InventoryItemId).Ascending(document => document.ExpirationDate),

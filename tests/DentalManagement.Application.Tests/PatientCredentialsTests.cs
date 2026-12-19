@@ -11,7 +11,7 @@ public sealed class PatientCredentialsTests
     public async Task RegistrationNormalizesEmailAndRejectsDuplicatesWithoutChangingThePassword()
     {
         var store = new Store();
-        var service = new PatientCredentials(store, store, store, store);
+        var service = new PatientCredentials(store, store, store, store, store);
         var registered = await service.RegisterAsync(" Test Patient ", " TEST@example.test ", "long-password", CancellationToken.None);
         Assert.True(registered.IsSuccess);
         Assert.Equal("Test Patient", store.FullName);
@@ -24,6 +24,22 @@ public sealed class PatientCredentialsTests
         Assert.Equal(PatientIdentityProvider.Email, store.LastIdentity!.Provider);
     }
 
+    [Fact]
+    public async Task LockedAccountCannotLoginWithPassword()
+    {
+        var store = new Store();
+        var service = new PatientCredentials(store, store, store, store, store);
+        Assert.True((await service.RegisterAsync("Locked", "locked@example.test", "long-password", CancellationToken.None)).IsSuccess);
+        var starts = store.SessionStarts;
+        store.AccountLocked = true;
+        var denied = await service.LoginAsync("locked@example.test", "long-password", CancellationToken.None);
+        Assert.Equal("portal.locked", denied.Error?.Code);
+        Assert.Equal(starts, store.SessionStarts);
+        Assert.Equal("account.invalid_login",
+            (await service.LoginAsync("locked@example.test", "wrong-password", CancellationToken.None)).Error?.Code);
+        Assert.Equal(starts, store.SessionStarts);
+    }
+
     [Theory]
     [InlineData("", "patient@example.test", "long-password")]
     [InlineData("Patient", "invalid-email", "long-password")]
@@ -32,18 +48,21 @@ public sealed class PatientCredentialsTests
     public async Task InvalidRegistrationDoesNotWriteAnAccount(string name, string email, string password)
     {
         var store = new Store();
-        Assert.False((await new PatientCredentials(store, store, store, store)
+        Assert.False((await new PatientCredentials(store, store, store, store, store)
             .RegisterAsync(name, email, password, CancellationToken.None)).IsSuccess);
         Assert.Null(store.Credential);
     }
 
-    private sealed class Store : IPatientCredentialRepository, IPatientAccountRepository, IPasswordHasher, IClock
+    private sealed class Store : IPatientCredentialRepository, IPatientAccountRepository, IPatientAccountLock, IPasswordHasher, IClock
     {
         public PatientCredential? Credential { get; private set; }
         public string? FullName { get; private set; }
         public PatientAccountIdentity? LastIdentity { get; private set; }
         public int DummyCalls { get; private set; }
+        public int SessionStarts { get; private set; }
+        public bool AccountLocked { get; set; }
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+        public Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct) => Task.FromResult(AccountLocked);
 
         public Task<bool> CreateAsync(PatientCredential credential, string name, DateTimeOffset now, CancellationToken ct)
         {
@@ -58,6 +77,7 @@ public sealed class PatientCredentialsTests
             DateTimeOffset now, bool create, CancellationToken ct)
         {
             LastIdentity = account;
+            SessionStarts++;
             Assert.False(create);
             return Task.FromResult(Credential?.SubjectHash == account.SubjectHash);
         }

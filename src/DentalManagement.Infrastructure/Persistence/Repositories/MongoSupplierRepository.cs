@@ -42,9 +42,23 @@ public sealed class MongoSupplierRepository(MongoDatabaseContext database, Mongo
         };
         try
         {
-            if (isNew) await database.Suppliers.InsertOneAsync(doc, cancellationToken: ct);
-            else await database.Suppliers.ReplaceOneAsync(item => item.ClinicId == doc.ClinicId && item.Id == doc.Id,
-                doc, cancellationToken: ct);
+            if (isNew)
+            {
+                if (sessions.Current is { } session)
+                    await database.Suppliers.InsertOneAsync(session, doc, cancellationToken: ct);
+                else
+                    await database.Suppliers.InsertOneAsync(doc, cancellationToken: ct);
+            }
+            else if (sessions.Current is { } session)
+            {
+                await database.Suppliers.ReplaceOneAsync(session, item => item.ClinicId == doc.ClinicId && item.Id == doc.Id,
+                    doc, cancellationToken: ct);
+            }
+            else
+            {
+                await database.Suppliers.ReplaceOneAsync(item => item.ClinicId == doc.ClinicId && item.Id == doc.Id,
+                    doc, cancellationToken: ct);
+            }
         }
         catch (MongoWriteException error) when (error.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {

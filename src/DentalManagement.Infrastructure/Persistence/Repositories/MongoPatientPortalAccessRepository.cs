@@ -5,7 +5,7 @@ using MongoDB.Driver;
 namespace DentalManagement.Infrastructure.Persistence.Repositories;
 
 public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext database, MongoSessionAccessor sessions)
-    : IPatientPortalAccessRepository
+    : IPatientPortalAccessRepository, IPatientAccountLock
 {
     private static FilterDefinitionBuilder<PatientPortalAccessDocument> Filter => Builders<PatientPortalAccessDocument>.Filter;
     private static UpdateDefinitionBuilder<PatientPortalAccessDocument> Update => Builders<PatientPortalAccessDocument>.Update;
@@ -43,7 +43,38 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
         var doc = await database.PatientPortalAccess.Find(ForPatient(identity)).FirstOrDefaultAsync(ct);
         return doc is null ? null : new(doc.InviteExpiresAt, doc.SessionExpiresAt,
             doc.GoogleSubjectHash is not null, doc.OtpPhoneHash is not null, doc.MicrosoftSubjectHash is not null,
-            doc.EmailSubjectHash is not null, EmailApprovalUntil: doc.EmailApprovalUntil);
+            doc.EmailSubjectHash is not null, EmailApprovalUntil: doc.EmailApprovalUntil, IsLocked: doc.LockedAt is not null);
+    }
+
+    public Task<bool> IsLockedAsync(PatientPortalIdentity identity, CancellationToken ct) =>
+        database.PatientPortalAccess.Find(ForPatient(identity) & Filter.Ne(doc => doc.LockedAt, null)).AnyAsync(ct);
+
+    public async Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct)
+    {
+        var linkFilter = Builders<PatientAccountLinkDocument>.Filter.Eq(link => link.AccountSubjectHash, account.SubjectHash);
+        var query = sessions.Current is { } session
+            ? database.PatientAccountLinks.Find(session, linkFilter)
+            : database.PatientAccountLinks.Find(linkFilter);
+        var identities = (await query.ToListAsync(ct))
+            .Select(link => new PatientPortalIdentity(link.PatientId, link.ClinicId))
+            .Distinct()
+            .ToList();
+        if (identities.Count == 0 && await FindLinkedAccountAsync(account, ct) is { } legacy)
+            identities.Add(legacy);
+        if (identities.Count == 0) return false;
+        foreach (var identity in identities)
+            if (!await IsLockedAsync(identity, ct)) return false;
+        return true;
+    }
+
+    public Task SetLockedAsync(PatientPortalIdentity identity, bool locked, Guid staffId, DateTimeOffset now, CancellationToken ct)
+    {
+        var update = locked
+            ? Update.Set(doc => doc.LockedAt, now.UtcDateTime).Set(doc => doc.LockedBy, staffId)
+                .Unset(doc => doc.SessionHash).Unset(doc => doc.SessionExpiresAt).Unset(doc => doc.OtpSession)
+            : Update.Unset(doc => doc.LockedAt).Unset(doc => doc.LockedBy);
+        return database.PatientPortalAccess.UpdateOneAsync(Session(), ForPatient(identity), update,
+            new UpdateOptions { IsUpsert = locked }, ct);
     }
 
     private static UpdateDefinition<PatientPortalAccessDocument> ClearApproval =>
@@ -60,7 +91,8 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
         DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken ct)
     {
         var approved = Filter.Eq(doc => doc.ApprovedEmailHash, emailHash)
-            & Filter.Gt(doc => doc.EmailApprovalUntil, now.UtcDateTime);
+            & Filter.Gt(doc => doc.EmailApprovalUntil, now.UtcDateTime)
+            & Filter.Eq(doc => doc.LockedAt, null);
         // Do not pick an arbitrary record when two clinics approved the same mailbox.
         var matches = await Find(approved).Limit(2).ToListAsync(ct);
         if (matches.Count != 1) return null;
@@ -108,7 +140,8 @@ public sealed class MongoPatientPortalAccessRepository(MongoDatabaseContext data
         Identity(await Find(ValidInvitation(inviteHash, now)).FirstOrDefaultAsync(ct));
 
     private static FilterDefinition<PatientPortalAccessDocument> ValidInvitation(string inviteHash, DateTimeOffset now) =>
-        Filter.Eq(doc => doc.InviteHash, inviteHash) & Filter.Gt(doc => doc.InviteExpiresAt, now.UtcDateTime);
+        Filter.Eq(doc => doc.InviteHash, inviteHash) & Filter.Gt(doc => doc.InviteExpiresAt, now.UtcDateTime) &
+        Filter.Eq(doc => doc.LockedAt, null);
 
     public Task StoreGoogleChallengeAsync(string nonceHash, DateTimeOffset expiresAt, CancellationToken ct) =>
         database.PatientPortalGoogleChallenges.InsertOneAsync(

@@ -232,7 +232,7 @@ public class PatientFinanceTests
             // Deleting one plan must not touch another plan with the same name or any issued invoices.
             var other = new TreatmentPlan(Guid.NewGuid(), patient.Id, clinic, plan.Name, 0, now);
             await plans.AddAsync(other, ct);
-            var delete = new DeleteTreatmentPlanHandler(plans, tx, new MongoAuditRepository(db, sessions), new SystemClock());
+            var delete = new DeleteTreatmentPlanHandler(plans, null!, tx, new MongoAuditRepository(db, sessions), new SystemClock());
             var command = new DeleteTreatmentPlanCommand(clinic, patient.Id, plan.Id, actor);
             Assert.True((await delete.Handle(command with { PatientId = Guid.NewGuid() }, ct)).IsFailure);
             Assert.True((await delete.Handle(command with { ClinicId = Guid.NewGuid() }, ct)).IsFailure);

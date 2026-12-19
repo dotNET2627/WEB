@@ -29,6 +29,7 @@ public static class CollectionNames
     public const string BankTransferReceipts = "bankTransferReceipts";
     public const string DiscountPrograms = "discountPrograms";
     public const string DiscountPromos = "discountPromos";
+    public const string PromotionRedemptions = "promotionRedemptions";
     public const string InsuranceClaims = "insuranceClaims";
     public const string CashierShifts = "cashierShifts";
     public const string AuditLogs = "auditLogs";

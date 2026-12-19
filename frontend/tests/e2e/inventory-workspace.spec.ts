@@ -249,6 +249,14 @@ test("Kho vật tư – danh sách, tồn, nhập nhiều dòng và xuất", asy
   const common = { company: "ABC", category: "Vật liệu", unit: "Hộp", minimumStock: 1, createdAt: "2025-01-15T06:00:00Z",
     totalQuantityOnHand: 15, isActive: true };
   const items = [{ ...common, id: "a", code: "A", name: "Găng tay" }, { ...common, id: "b", code: "B", name: "Khẩu trang" }];
+  const batch = (itemId: string, id: string, batchNumber: string, quantityOnHand: number) => ({
+    id, clinicId: clinic, inventoryItemId: itemId, batchNumber, quantityOnHand, unitCost: 100,
+    expirationDate: "2027-02-01", isExpired: false, isExpiringSoon: false, createdAt: "2025-01-15T06:00:00Z"
+  });
+  const batchesFor: Record<string, unknown[]> = {
+    a: [batch("a", "a1", "LA-01", 5), batch("a", "a2", "LA-02", 10)],
+    b: [batch("b", "b1", "LB-01", 8)]
+  };
   const receipts: Record<string, unknown>[] = [], issues: Record<string, unknown>[] = [];
   await page.route("**/api/**", route => {
     const req = route.request();
@@ -259,6 +267,8 @@ test("Kho vật tư – danh sách, tồn, nhập nhiều dòng và xuất", asy
     if (path.endsWith("/auth/me")) json = staff;
     if (path.endsWith("/auth/refresh-token")) json = { accessToken: "mock", expiresIn: 900 };
     if (path.endsWith("/notifications")) json = { data: { items: [], unreadCount: 0 } };
+    const batches = path.match(/\/inventory\/items\/([^/]+)\/batches$/);
+    if (batches) json = batchesFor[batches[1]] ?? [];
     if (path.endsWith("/inventory/items")) {
       if (req.method() === "POST") items.push({ ...common, ...req.postDataJSON(), id: "c" });
       json = req.method() === "POST" ? { id: "c" } : items;
@@ -318,13 +328,176 @@ test("Kho vật tư – danh sách, tồn, nhập nhiều dòng và xuất", asy
   await page.getByRole("link", { name: "Xuất kho", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Xuất kho" })).toBeVisible();
   await create.click();
-  await dialog.getByLabel("Lô xuất").fill("XK-1");
-  await dialog.getByLabel("Tên dụng cụ 1").selectOption("b");
+  await dialog.getByLabel("Tên dụng cụ 1").selectOption("a");
+  await expect(dialog.getByLabel("Tên dụng cụ 1").locator("option:checked")).toHaveText("Găng tay");
+  const firstLot = dialog.getByLabel("Lô xuất 1");
+  await expect(firstLot.locator("option")).toHaveCount(3);
+  await expect(firstLot).toHaveValue("");
   await dialog.getByLabel("Số lượng 1").fill("2");
   await save.click();
-  await expect(page.getByRole("button", { name: "XK-1" })).toBeVisible();
-  expect(issues[0].lines).toMatchObject([{ itemId:"b", quantity:2 }]);
+  expect(issues).toHaveLength(0);
+  await firstLot.selectOption("a2");
+  await dialog.getByRole("button", { name: "Thêm dụng cụ" }).click();
+  await dialog.getByLabel("Tên dụng cụ 2").selectOption("b");
+  await expect(dialog.getByLabel("Lô xuất 2")).toHaveValue("LB-01 · còn 8 · HSD 01/02/2027");
+  await dialog.getByLabel("Số lượng 2").fill("2");
+  await save.click();
+  await expect(page.getByRole("button", { name: "LA-02, LB-01" })).toBeVisible();
+  expect(issues[0].externalReference).toBe("LA-02, LB-01");
+  expect(issues[0].lines).toMatchObject([{ itemId: "a", batchId: "a2", quantity: 2 }, { itemId: "b", batchId: "b1", quantity: 2 }]);
   await page.getByRole("button", { name: "Chi tiết", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Khẩu trang" })).toHaveCount(1);
   await expect(page.getByText(/excel/i)).toHaveCount(0);
+});
+
+test("Nhập kho – chặn input ngoại lệ và báo lỗi rõ ràng", async ({ page, context, baseURL }) => {
+  test.setTimeout(90000);
+  await context.addCookies([
+    { name: "auth_session", value: "1", url: baseURL! },
+    { name: "auth_role", value: "superadmin", url: baseURL! }
+  ]);
+  const clinic = "11111111-1111-1111-1111-111111111111";
+  const staff = { id: "staff", activeClinicId: clinic, fullName: "Demo", email: "demo@example.test",
+    roles: ["SuperAdmin"], assignedClinicIds: [clinic], permissions: ["inventory.read", "inventory.import", "inventory.export", "patients.read", "clinics.read"] };
+  const common = { clinicId: clinic, category: "Vật liệu", unit: "Hộp", minimumStock: 1, createdAt: "2025-01-15T06:00:00Z",
+    totalQuantityOnHand: 0, isActive: true };
+  const items = [{ ...common, id: "a", code: "A", name: "Găng tay" }, { ...common, id: "b", code: "B", name: "Khẩu trang" }];
+  const receipts: Record<string, unknown>[] = [];
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+  await page.route("**/api/**", route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const paged = (rows: unknown[]) => ({ items: rows, page: 1, pageSize: 100, totalCount: rows.length });
+    let json: unknown = paged([]);
+    if (path.endsWith("/auth/me")) json = staff;
+    if (path.endsWith("/auth/refresh-token")) json = { accessToken: "mock", expiresIn: 900 };
+    if (path.endsWith("/notifications")) json = { data: { items: [], unreadCount: 0 } };
+    if (path.endsWith("/inventory/items")) json = items;
+    if (path.endsWith("/documents")) json = paged(receipts);
+    if (path.endsWith("/documents/receipts")) {
+      const body = req.postDataJSON();
+      const doc = { ...body, id: "receipt-1", kind: "Receipt", status: "Posted",
+        lines: body.lines.map((line: { itemId: string }) => ({ ...line, itemName: items.find(i => i.id === line.itemId)?.name, unit: "Hộp", batchId: "b-" + line.itemId })) };
+      receipts.push(doc);
+      json = doc;
+    }
+    return route.fulfill({ json });
+  });
+  await page.goto("/dental/inventory/receipts");
+  await page.getByRole("button", { name: "Tạo mới" }).click();
+  const dialog = page.getByRole("dialog");
+  const alert = dialog.getByRole("alert");
+  const save = dialog.getByRole("button", { name: "Lưu", exact: true });
+  const lotInput = dialog.getByLabel("Lô nhập");
+  await lotInput.fill("   ");
+  await dialog.getByLabel("Tên dụng cụ 1").selectOption("a");
+  await dialog.getByLabel("Số lượng 1").fill("2");
+  await dialog.getByLabel("Đơn giá 1").fill("10000");
+  await save.click();
+  await expect(alert).toContainText("Vui lòng nhập mã lô.");
+  expect(receipts).toHaveLength(0);
+
+  await lotInput.fill("NK-1");
+  await dialog.getByLabel("Số lượng 1").fill("1.5");
+  await save.click();
+  await expect(alert).toContainText("Số lượng dòng 1 phải là số nguyên");
+  await dialog.getByLabel("Số lượng 1").fill("2");
+  await dialog.getByLabel("Đơn giá 1").fill("-1");
+  await save.click();
+  await expect(alert).toContainText("Đơn giá dòng 1");
+  await dialog.getByLabel("Đơn giá 1").fill("");
+  await save.click();
+  await expect(alert).toContainText("Đơn giá dòng 1");
+
+  await dialog.getByRole("button", { name: "Thêm dụng cụ" }).click();
+  await expect(dialog.getByLabel("Tên dụng cụ 2").locator('option[value="a"]')).toBeDisabled();
+  await dialog.getByLabel("Tên dụng cụ 2").selectOption("b");
+  await dialog.getByLabel("Số lượng 2").fill("4");
+  await dialog.getByLabel("Đơn giá 2").fill("10000");
+  await dialog.getByLabel("Đơn giá 1").fill("10000.5");
+
+  const dateInput = dialog.locator('input[type="date"]').first();
+  await dateInput.fill("2999-01-01");
+  await save.click();
+  await expect(alert).toContainText("Ngày nhập không hợp lệ.");
+  await dateInput.fill(today);
+  await dialog.getByLabel("Hạn sử dụng 1").fill("2020-01-01");
+  await save.click();
+  await expect(alert).toContainText("Hạn sử dụng dòng 1 đã hết hạn.");
+  await dialog.getByLabel("Hạn sử dụng 1").fill("");
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "bad.png", mimeType: "image/png",
+    buffer: Buffer.from("not-an-image") });
+  await expect(alert).toContainText("Ảnh phải là tệp PNG hoặc JPEG hợp lệ.");
+  expect(receipts).toHaveLength(0);
+
+  await save.click();
+  await expect(page.getByRole("button", { name: "NK-1" })).toBeVisible();
+  expect(receipts).toHaveLength(1);
+  expect(receipts[0].lines).toMatchObject([
+    { itemId: "a", batchNumber: "NK-1", quantity: 2, unitCost: 10000.5, expirationDate: "9999-12-31" },
+    { itemId: "b", batchNumber: "NK-1", quantity: 4, unitCost: 10000, expirationDate: "9999-12-31" }
+  ]);
+});
+
+test("Cảnh báo lô hết hạn và xác nhận hủy lô", async ({ page, context, baseURL }) => {
+  test.setTimeout(90000);
+  await context.addCookies([
+    { name: "auth_session", value: "1", url: baseURL! },
+    { name: "auth_role", value: "superadmin", url: baseURL! }
+  ]);
+  const clinic = "11111111-1111-1111-1111-111111111111";
+  const staff = { id: "staff", activeClinicId: clinic, fullName: "Demo", email: "demo@example.test",
+    roles: ["SuperAdmin"], assignedClinicIds: [clinic], permissions: ["inventory.read", "inventory.import", "inventory.export", "patients.read", "clinics.read"] };
+  const item = { id: "a", clinicId: clinic, code: "A", name: "Găng tay", category: "Vật liệu", unit: "Hộp", minimumStock: 1,
+    totalQuantityOnHand: 5, isActive: true, createdAt: "2025-01-15T06:00:00Z" };
+  const expired = { batchId: "a1", inventoryItemId: "a", itemCode: "A", itemName: "Găng tay", unit: "Hộp", batchNumber: "LA-01",
+    expirationDate: "2020-01-01", quantityOnHand: 5, unitCost: 100, daysUntilExpiration: -365, isExpired: true };
+  let alerts = { totalInventoryValuation: 0, totalActiveItems: 1, lowStockCount: 0, expiringSoonCount: 0, expiredCount: 1,
+    lowStockItems: [], expiringBatches: [expired] };
+  const issues: Record<string, unknown>[] = [];
+  await page.route("**/api/**", route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const paged = (rows: unknown[]) => ({ items: rows, page: 1, pageSize: 100, totalCount: rows.length });
+    let json: unknown = paged([]);
+    if (path.endsWith("/auth/me")) json = staff;
+    if (path.endsWith("/auth/refresh-token")) json = { accessToken: "mock", expiresIn: 900 };
+    if (path.endsWith("/notifications")) json = { data: { items: [], unreadCount: 0 } };
+    if (path.endsWith("/inventory/items")) json = [item];
+    if (path.endsWith("/inventory/alerts")) json = alerts;
+    if (path.endsWith("/documents/balances")) json = [{ itemId: "a", imported: 5, exported: 0, disposed: 0, remaining: 5 }];
+    if (path.endsWith("/documents")) json = paged(issues);
+    if (path.endsWith("/documents/issues")) {
+      const body = req.postDataJSON();
+      issues.push({ ...body, id: "issue-1", kind: "Issue", status: "Posted", issuePurpose: body.purpose });
+      alerts = { ...alerts, expiredCount: 0, expiringBatches: [] };
+      json = issues[0];
+    }
+    return route.fulfill({ json });
+  });
+  await page.goto("/dental/inventory/items");
+  await expect(page.getByText("Có 1 lô hàng đã hết hạn (5 đơn vị) cần xử lý.")).toBeVisible();
+  await page.getByRole("link", { name: "Xem lô hết hạn" }).click();
+  await expect(page).toHaveURL(/\/dental\/inventory\/stock$/);
+  const row = page.getByRole("row").filter({ hasText: "LA-01" });
+  await expect(row).toContainText("Găng tay");
+  await expect(row).toContainText("Quá hạn 365 ngày");
+  await row.getByRole("button", { name: "Xác nhận hủy lô" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Xác nhận hủy lô hết hạn");
+  await expect(dialog).toContainText("5 Hộp");
+  const reason = dialog.locator("textarea");
+  await expect(reason).toHaveValue("Hết hạn sử dụng");
+  await reason.fill("");
+  await dialog.getByRole("button", { name: "Xác nhận hủy", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Vui lòng nhập lý do hủy lô.");
+  expect(issues).toHaveLength(0);
+  await reason.fill("Hết hạn sử dụng");
+  await dialog.getByRole("button", { name: "Xác nhận hủy", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Có 1 lô hàng đã hết hạn")).toHaveCount(0);
+  expect(issues).toHaveLength(1);
+  expect(issues[0]).toMatchObject({ purpose: "Disposal", note: "Hết hạn sử dụng", externalReference: "LA-01",
+    lines: [{ itemId: "a", batchId: "a1", quantity: 5 }] });
 });

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { dentalServiceApi } from "@/services/dental-service";
 import { invoiceService } from "@/services/invoice-service";
 import { patientService } from "@/services/patient-service";
+import { promotionService } from "@/services/promotion-service";
 import type { CreateInvoiceLineRequest, CreateInvoiceRequest } from "@/types/invoice";
+import type { DiscountValidationResult } from "@/types/promotion";
 import type { DentalService } from "@/types/service";
 import type { PatientListItem } from "@/types/patient";
 import { formatVND } from "@/lib/format";
@@ -48,12 +50,20 @@ export function CreateInvoiceModal({
   onSuccess,
 }: CreateInvoiceModalProps) {
   const [lines, setLines] = useState<LineItem[]>([emptyLine()]);
-  const [chosenPatientId, setChosenPatientId] = useState("");
-  const effectivePatientId = patientId || chosenPatientId;
+  const [chosenPatientId, setChosenPatientId] = useState(patientId ?? "");
+  const [chosenPatient, setChosenPatient] = useState<PatientListItem | null>(
+    patientId ? { id: patientId, fullName: patientName } as PatientListItem : null
+  );
+  const patientCache = useRef(new Map<string, PatientListItem>());
+  const effectivePatientId = chosenPatientId;
+  const effectivePatientName = (patientName && chosenPatientId === patientId ? patientName : "") || chosenPatient?.fullName || "";
   const [discountType, setDiscountType] = useState<DiscountType>("none");
   const [discountPercent, setDiscountPercent] = useState(0);
   const [discountAmount, setDiscountAmount] = useState(0);
   const [promoCode, setPromoCode] = useState("");
+  const [promoValidation, setPromoValidation] = useState<DiscountValidationResult | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoChecking, setPromoChecking] = useState(false);
   const [services, setServices] = useState<DentalService[]>([]);
   const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [notes, setNotes] = useState("");
@@ -72,11 +82,64 @@ export function CreateInvoiceModal({
     (sum, l) => sum + l.quantity * l.unitPrice,
     0
   );
+
+  useEffect(() => {
+    if (discountType !== "promo") {
+      setPromoValidation(null);
+      setPromoError(null);
+      setPromoChecking(false);
+      return;
+    }
+    const code = promoCode.trim();
+    if (!code) {
+      setPromoValidation(null);
+      setPromoError(null);
+      setPromoChecking(false);
+      return;
+    }
+    if (subTotal <= 0) {
+      setPromoValidation(null);
+      setPromoError("Thêm dịch vụ có giá trị trước khi kiểm tra mã khuyến mãi.");
+      setPromoChecking(false);
+      return;
+    }
+    let active = true;
+    setPromoChecking(true);
+    setPromoValidation(null);
+    setPromoError(null);
+    const timer = setTimeout(async () => {
+      try {
+        const serviceIds = [...new Set(lines.map(l => l.serviceId).filter((id): id is string => Boolean(id)))];
+        const categoryIds = [...new Set(lines
+          .map(l => l.serviceId ? services.find(s => s.id === l.serviceId)?.categoryId : undefined)
+          .filter((id): id is string => Boolean(id)))];
+        const result = await promotionService.validatePromotion({
+          code,
+          orderAmount: subTotal,
+          serviceIds: serviceIds.length ? serviceIds : null,
+          categoryIds: categoryIds.length ? categoryIds : null,
+        });
+        if (!active) return;
+        setPromoValidation(result);
+        setPromoError(result.isValid ? null : result.message || "Mã khuyến mãi không hợp lệ.");
+      } catch (err) {
+        if (!active) return;
+        setPromoValidation(null);
+        setPromoError(err instanceof Error ? err.message : "Không kiểm tra được mã khuyến mãi.");
+      } finally {
+        if (active) setPromoChecking(false);
+      }
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [discountType, promoCode, subTotal, lines, services]);
+
   const discountValue =
     discountType === "percent"
       ? Math.round(subTotal * (discountPercent / 100))
       : discountType === "flat"
       ? discountAmount
+      : discountType === "promo" && promoValidation?.isValid
+      ? promoValidation.discountAmount
       : 0;
   const total = Math.max(0, subTotal - discountValue);
 
@@ -104,9 +167,19 @@ export function CreateInvoiceModal({
       setError("Vui lòng nhập mô tả cho tất cả dịch vụ.");
       return;
     }
-    if (discountType === "promo" && !promoCode.trim()) {
-      setError("Nhập mã khuyến mãi để áp dụng.");
-      return;
+    if (discountType === "promo") {
+      if (!promoCode.trim()) {
+        setError("Nhập mã khuyến mãi để áp dụng.");
+        return;
+      }
+      if (promoChecking) {
+        setError("Đang kiểm tra mã khuyến mãi, vui lòng đợi.");
+        return;
+      }
+      if (!promoValidation?.isValid) {
+        setError(promoError || "Mã khuyến mãi không hợp lệ.");
+        return;
+      }
     }
     setLoading(true);
     setError(null);
@@ -119,8 +192,8 @@ export function CreateInvoiceModal({
       discountPercent: discountType === "percent" ? discountPercent : 0,
       discountAmount: discountType === "flat" ? discountAmount : 0,
       promoCode: discountType === "promo" ? promoCode.trim() : null,
-      lines: lines.map(({ description, quantity, unitPrice, serviceId, toothNumber }) => ({
-        description, quantity, unitPrice, serviceId, toothNumber
+      lines: lines.map(({ description, quantity, unitPrice, serviceId }) => ({
+        description, quantity, unitPrice, serviceId
       })),
     };
 
@@ -154,28 +227,50 @@ export function CreateInvoiceModal({
           <div className="overflow-y-auto flex-1 p-6 space-y-5">
             {/* Patient info / picker */}
             {effectivePatientId ? (
-              patientName && (
-                <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-blue-800">
-                  👤 Bệnh nhân: <span className="font-semibold">{patientName}</span>
-                  {appointmentId && (
-                    <span className="ml-3 text-blue-500">
-                      · Lịch hẹn: {appointmentId.slice(0, 8)}...
+              <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                <div className="min-w-0">
+                  <p className="break-words">
+                    👤 Bệnh nhân:{" "}
+                    <span className="font-semibold">
+                      {effectivePatientName || "Đã chọn bệnh nhân"}
                     </span>
+                    {chosenPatient?.patientCode && (
+                      <span className="ml-2 text-blue-600">[{chosenPatient.patientCode}]</span>
+                    )}
+                    {chosenPatient?.phoneNumber && (
+                      <span className="ml-2 text-blue-600">· {chosenPatient.phoneNumber}</span>
+                    )}
+                  </p>
+                  {appointmentId && (
+                    <p className="mt-1 text-xs text-blue-500">
+                      Lịch hẹn: {appointmentId.slice(0, 8)}...
+                    </p>
                   )}
                 </div>
-              )
+                <button
+                  type="button"
+                  onClick={() => { setChosenPatientId(""); setChosenPatient(null); }}
+                  className="shrink-0 text-xs font-medium text-blue-700 underline hover:text-blue-900"
+                >
+                  Đổi bệnh nhân
+                </button>
+              </div>
             ) : (
               <div className="space-y-1">
                 <span className="text-sm font-medium text-gray-700">Bệnh nhân *</span>
                 <SearchableSelect<PatientListItem>
                   value={chosenPatientId}
-                  onChange={setChosenPatientId}
+                  onChange={(value) => {
+                    setChosenPatientId(value);
+                    setChosenPatient(patientCache.current.get(value) ?? null);
+                  }}
                   placeholder="Tìm bệnh nhân (tên, mã, SĐT)..."
                   minSearchLength={1}
                   debounceMs={300}
                   maxResults={20}
                   searchFn={async (query) => {
                     const result = await patientService.getPatients({ page: 1, pageSize: 20, search: query });
+                    for (const patient of result.items) patientCache.current.set(patient.id, patient);
                     return result.items.map((patient) => ({
                       value: patient.id,
                       label: `${patient.patientCode ? `[${patient.patientCode}] ` : ""}${patient.fullName}${patient.phoneNumber ? ` (${patient.phoneNumber})` : ""}`,
@@ -225,7 +320,7 @@ export function CreateInvoiceModal({
                       </select>
                     )}
                     {/* Description */}
-                    <div className="col-span-12 sm:col-span-5">
+                    <div className="col-span-12 sm:col-span-7">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           Mô tả *
@@ -242,27 +337,8 @@ export function CreateInvoiceModal({
                         required
                       />
                     </div>
-                    {/* Tooth */}
-                    <div className="col-span-4 sm:col-span-2">
-                      {idx === 0 && (
-                        <label className="block text-xs font-medium text-gray-500 mb-1">
-                          Răng số
-                        </label>
-                      )}
-                      <input
-                        type="text"
-                        value={line.toothNumber ?? ""}
-                        onChange={(e) =>
-                          updateLine(line._key, {
-                            toothNumber: e.target.value || undefined,
-                          })
-                        }
-                        placeholder="11, 12..."
-                        className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
-                      />
-                    </div>
                     {/* Qty */}
-                    <div className="col-span-2 sm:col-span-1">
+                    <div className="col-span-4 sm:col-span-1">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           SL
@@ -281,7 +357,7 @@ export function CreateInvoiceModal({
                       />
                     </div>
                     {/* Unit price */}
-                    <div className="col-span-4 sm:col-span-3">
+                    <div className="col-span-6 sm:col-span-3">
                       {idx === 0 && (
                         <label className="block text-xs font-medium text-gray-500 mb-1">
                           Đơn giá (₫)
@@ -373,11 +449,19 @@ export function CreateInvoiceModal({
                   <input
                     id="invoice-promo-code"
                     value={promoCode}
-                    onChange={(event) => setPromoCode(event.target.value)}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono uppercase focus:border-blue-500 focus:outline-none"
                     required
+                    aria-describedby="invoice-promo-help"
                   />
-                  <p className="text-xs text-gray-600">Nếu mã chỉ áp dụng cho dịch vụ hoặc nhóm dịch vụ, chọn dịch vụ từ danh mục.</p>
+                  {promoChecking && <p className="text-xs text-gray-500">Đang kiểm tra mã khuyến mãi…</p>}
+                  {!promoChecking && promoError && <p role="alert" className="text-xs font-medium text-red-700">{promoError}</p>}
+                  {!promoChecking && promoValidation?.isValid && (
+                    <p role="status" className="text-xs font-medium text-emerald-700">
+                      Mã hợp lệ · Giảm {formatVND(promoValidation.discountAmount)} · Còn {formatVND(promoValidation.finalAmount)}
+                    </p>
+                  )}
+                  <p id="invoice-promo-help" className="text-xs text-gray-600">Nếu mã chỉ áp dụng cho dịch vụ hoặc nhóm dịch vụ, chọn dịch vụ từ danh mục.</p>
                 </div>
               )}
             </div>
@@ -405,7 +489,7 @@ export function CreateInvoiceModal({
               {discountValue > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span>
-                    Chiết khấu{" "}
+                    {discountType === "promo" ? "Khuyến mãi" : "Chiết khấu"}{" "}
                     {discountType === "percent" ? `(${discountPercent}%)` : ""}
                   </span>
                   <span>- {formatVND(discountValue)}</span>
@@ -413,7 +497,13 @@ export function CreateInvoiceModal({
               )}
               <div className="flex justify-between font-bold text-base text-gray-900 border-t border-gray-200 pt-2">
                 <span>Tổng cộng</span>
-                <span>{discountType === "promo" ? "Tính khi tạo hóa đơn" : formatVND(total)}</span>
+                <span>
+                  {discountType === "promo" && promoChecking
+                    ? "Đang kiểm tra..."
+                    : discountType === "promo" && promoError
+                    ? "—"
+                    : formatVND(total)}
+                </span>
               </div>
             </div>
 
@@ -435,7 +525,7 @@ export function CreateInvoiceModal({
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (discountType === "promo" && (promoChecking || !promoValidation?.isValid))}
               className="flex-1 rounded-lg bg-brand py-2 text-sm font-medium text-white hover:bg-brand-hover transition-colors disabled:opacity-50"
             >
               {loading ? "Đang tạo..." : "Tạo hóa đơn"}

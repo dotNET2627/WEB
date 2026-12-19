@@ -349,10 +349,6 @@ function ClinicInventoryView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/dental/inventory/documents" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-600">
-            <History className="h-4 w-4" aria-hidden="true" />
-            Chứng từ kho
-          </Link>
           {canImport && (
             <button
               type="button"

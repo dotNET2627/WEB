@@ -22,6 +22,8 @@ public sealed class PatientPortalAccessDocument
     [BsonElement("otpPhoneHash")] public string? OtpPhoneHash { get; init; }
     [BsonElement("otpLinkUntil")] public DateTime? OtpLinkUntil { get; init; }
     [BsonElement("otpSession")] public bool OtpSession { get; init; }
+    [BsonElement("lockedAt")] public DateTime? LockedAt { get; init; }
+    [BsonElement("lockedBy")] public Guid? LockedBy { get; init; }
 }
 
 public sealed class PatientPortalGoogleChallengeDocument

@@ -73,6 +73,10 @@ public static class ServiceCollectionExtensions
 
         // Current User Abstraction
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<MedicineExcelService>();
+        services.AddScoped<InventoryExcelService>();
+        services.AddScoped<StockDocumentExcelService>();
+        services.AddScoped<ServiceExcelService>();
 
         // CORS
         var rawOrigins = configuration["Frontend:Origin"] ?? "http://localhost:3000";

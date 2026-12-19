@@ -158,10 +158,6 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
     };
   }, [data, showMethodShares]);
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -174,13 +170,6 @@ export function FinancialReportView({ clinicId }: FinancialReportViewProps) {
             Tổng hợp doanh thu thực thu, tiền mặt vs chuyển khoản VietQR, công nợ bệnh nhân chưa thu
           </p>
         </div>
-
-        <button
-          onClick={handlePrint}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50 transition-colors print:hidden"
-        >
-          <span>🖨️</span> In / Xuất báo cáo chốt ca
-        </button>
       </div>
 
       {/* Date Filter Bar */}

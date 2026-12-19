@@ -5,6 +5,7 @@ import type {
   CreateServiceCategoryRequest,
   DentalService,
   ServiceCategory,
+  ServiceImportResult,
   ServiceSearchParams,
   UpdateDentalServiceRequest
 } from "@/types/service";
@@ -84,5 +85,22 @@ export const dentalServiceApi = {
       data
     );
     return res.data;
+  },
+
+  downloadServicesTemplate: (): Promise<Blob> => apiClient.getBlob("/api/v1/services/template"),
+
+  exportServicesExcel: (params?: Pick<ServiceSearchParams, "search" | "categoryId" | "isActive">): Promise<Blob> => {
+    const query = new URLSearchParams();
+    if (params?.search) query.set("search", params.search);
+    if (params?.categoryId) query.set("categoryId", params.categoryId);
+    if (params?.isActive !== undefined) query.set("isActive", String(params.isActive));
+    const qs = query.toString();
+    return apiClient.getBlob(`/api/v1/services/export${qs ? `?${qs}` : ""}`);
+  },
+
+  importServicesExcel: (file: File): Promise<ServiceImportResult> => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiClient.post<ServiceImportResult, FormData>("/api/v1/services/import", form);
   }
 };

@@ -96,6 +96,25 @@ public sealed class MongoAppointmentRepository : IAppointmentRepository
         Guid clinicId, Guid patientId, PagedQuery page, CancellationToken cancellationToken)
     {
         var filter = Builders<AppointmentDocument>.Filter.Where(x => x.ClinicId == clinicId && x.PatientId == patientId);
+        return await GetPagedAsync(filter, page, cancellationToken);
+    }
+
+    public async Task<PagedResult<Appointment>> GetByPatientAsync(
+        Guid patientId, IReadOnlyCollection<Guid> clinicIds, PagedQuery page, CancellationToken cancellationToken)
+    {
+        var ids = clinicIds.Distinct().ToArray();
+        if (ids.Length == 0)
+            return new PagedResult<Appointment>([], page.NormalizedPage, page.NormalizedPageSize, 0);
+        var builder = Builders<AppointmentDocument>.Filter;
+        var filter = builder.And(
+            builder.Eq(x => x.PatientId, patientId),
+            builder.In(x => x.ClinicId, ids));
+        return await GetPagedAsync(filter, page, cancellationToken);
+    }
+
+    private async Task<PagedResult<Appointment>> GetPagedAsync(
+        FilterDefinition<AppointmentDocument> filter, PagedQuery page, CancellationToken cancellationToken)
+    {
         var size = page.NormalizedPageSize;
         var number = page.NormalizedPage;
         var documents = await _context.Appointments.Find(filter)

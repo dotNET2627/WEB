@@ -112,9 +112,15 @@
 
 .appointment-calendar .rbc-toolbar button.rbc-active {
   border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
+  background: var(--color-primary);
+  color: #FFFFFF;
   box-shadow: none;
+}
+
+.appointment-calendar .rbc-toolbar button.rbc-active:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: #FFFFFF;
 }
 
 @media (max-width: 40rem) {

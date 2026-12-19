@@ -14,12 +14,33 @@ export interface Medicine extends MedicineInput {
   createdAt: string;
 }
 
+export interface MedicineImportError {
+  row: number;
+  code: string | null;
+  message: string;
+}
+
+export interface MedicineImportResult {
+  totalRows: number;
+  imported: number;
+  updated: number;
+  skipped: number;
+  errors: MedicineImportError[];
+}
+
 const medicines = "/api/v1/prescriptions/medicines";
 export const medicineService = {
   list: (signal: AbortSignal) => apiClient.get<Medicine[]>(medicines, { signal }),
   save: (input: MedicineInput, id?: string) => id
     ? apiClient.put<Medicine, MedicineInput>(`${medicines}/${id}`, input)
     : apiClient.post<Medicine, MedicineInput>(medicines, input),
+  downloadTemplate: () => apiClient.getBlob(`${medicines}/template`),
+  exportExcel: () => apiClient.getBlob(`${medicines}/export`),
+  importExcel: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiClient.post<MedicineImportResult, FormData>(`${medicines}/import`, form);
+  },
 };
 
 export interface PrescriptionCatalogItem {

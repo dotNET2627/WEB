@@ -47,6 +47,18 @@ public sealed class PatientPortalAccess(
             return Result<PortalInvitation>.Success(invite);
         }, ct);
 
+    public Task<Result> SetLockedAsync(PatientPortalIdentity identity, bool locked, Guid staffId, string? ip, CancellationToken ct) =>
+        transactions.ExecuteAsync(async token =>
+        {
+            if (await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, token) is null)
+                return Result.Failure("patient.not_found", "Không tìm thấy hồ sơ bệnh nhân.");
+            var now = clock.UtcNow;
+            await access.SetLockedAsync(identity, locked, staffId, now, token);
+            await audit.AppendAsync(new(Guid.NewGuid(), now, staffId, ip, locked ? "portal.lock" : "portal.unlock",
+                "patient", identity.PatientId, null, null, null, identity.ClinicId), token);
+            return Result.Success();
+        }, ct);
+
     public Task<Result> RevokeAsync(PatientPortalIdentity identity, Guid staffId, string? ip, CancellationToken ct) =>
         transactions.ExecuteAsync(async token =>
         {
@@ -113,8 +125,11 @@ public sealed class PatientPortalAccess(
     {
         if (Normalize(code) is not { } secret) return null;
         var now = clock.UtcNow;
+        var inviteHash = Hash(secret);
+        if (await access.FindInvitationAsync(inviteHash, now, ct) is { } invited && !await IsEnabledAsync(invited, ct))
+            return null;
         var session = new PortalSession(NewSecret(), now.AddDays(7));
-        var identity = await access.RedeemAsync(Hash(secret), now, Hash(session.Token), session.ExpiresAt,
+        var identity = await access.RedeemAsync(inviteHash, now, Hash(session.Token), session.ExpiresAt,
             allowGoogleLink ? now.AddMinutes(10) : null, allowOtpLink ? now.AddMinutes(10) : null, ct);
         if (identity is not null && await IsEnabledAsync(identity, ct)) return session;
         return null;
@@ -232,12 +247,18 @@ public sealed class PatientPortalAccess(
         }
     }
 
+    public Task<bool> IsAccountLockedAsync(PatientAccountIdentity account, CancellationToken ct) =>
+        access.IsAccountLockedAsync(account, ct);
+
+    public Task<bool> IsAccountLockedAsync(PatientIdentityProvider provider, string subject, CancellationToken ct) =>
+        access.IsAccountLockedAsync(new(provider, SubjectHash(provider, subject)), ct);
+
     public async Task<PortalSession?> StartAccountSessionAsync(PatientIdentityProvider provider, string subject,
         bool register, CancellationToken ct)
     {
         if (provider is not (PatientIdentityProvider.Google or PatientIdentityProvider.Email)) return null;
-        var subjectHash = provider == PatientIdentityProvider.Google ? GoogleHash(subject) : Hash("email:" + subject);
-        var account = new PatientAccountIdentity(provider, subjectHash);
+        var account = new PatientAccountIdentity(provider, SubjectHash(provider, subject));
+        if (await access.IsAccountLockedAsync(account, ct)) return null;
         // Accounts linked with Google before self-registration can sign in without registering again.
         var create = register || (provider == PatientIdentityProvider.Google && await HasLinkedRecordAsync(account, ct));
         var now = clock.UtcNow;
@@ -246,9 +267,13 @@ public sealed class PatientPortalAccess(
             ? session : null;
     }
 
+    private static string SubjectHash(PatientIdentityProvider provider, string subject) =>
+        provider == PatientIdentityProvider.Google ? GoogleHash(subject) : Hash("email:" + subject.Trim().ToLowerInvariant());
+
     private async Task<bool> IsEnabledAsync(PatientPortalIdentity identity, CancellationToken ct) =>
         await clinics.GetByIdAsync(identity.ClinicId, ct) is { IsActive: true } &&
-        await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct) is not null;
+        await patients.GetByIdAsync(identity.ClinicId, identity.PatientId, ct) is not null &&
+        !await access.IsLockedAsync(identity, ct);
 
     internal static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     internal static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

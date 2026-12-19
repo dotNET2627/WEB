@@ -1,4 +1,5 @@
 using DentalManagement.Api.Contracts;
+using DentalManagement.Api.Services;
 using DentalManagement.Application.Security;
 using DentalManagement.Api.Filters;
 using DentalManagement.Application.Catalog.Commands.CreateDentalService;
@@ -13,6 +14,7 @@ using DentalManagement.Application.Catalog.Queries.GetDentalServicesPaged;
 using DentalManagement.Application.Catalog.Queries.GetServiceCategories;
 using DentalManagement.Application.Common;
 using DentalManagement.Domain.Common;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DentalManagement.Api.Endpoints;
 
@@ -131,6 +133,58 @@ public static class ServiceEndpoints
         .WithName("CreateServiceCategory")
         .RequireAuthorization(DefaultPermissions.System.ManageSettings)
         .WithSummary("Tạo mới một nhóm dịch vụ");
+
+        // 4.1 Template / export / import Excel cho bảng giá dịch vụ
+        group.MapGet("/template", (ServiceExcelService excel) =>
+            Results.File(excel.GetTemplate(), ServiceExcelService.XlsxContentType, ServiceExcelService.TemplateFileName))
+        .WithName("DownloadServiceExcelTemplate")
+        .RequireAuthorization(DefaultPermissions.System.ManageSettings)
+        .WithSummary("Tải file Excel mẫu danh sách dịch vụ");
+
+        group.MapGet("/export", async (
+            string? search,
+            Guid? categoryId,
+            bool? isActive,
+            ServiceExcelService excel,
+            CancellationToken ct) =>
+        {
+            var result = await excel.ExportAsync(search, categoryId, isActive, ct);
+            if (result.IsFailure)
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: "Không thể xuất bảng giá dịch vụ", detail: result.Error!.Message);
+            var export = result.Value;
+            return Results.File(export.Content, ServiceExcelService.XlsxContentType, export.FileName);
+        })
+        .WithName("ExportDentalServicesExcel")
+        .RequireAuthorization(DefaultPermissions.System.ManageSettings)
+        .WithSummary("Xuất bảng giá dịch vụ ra Excel");
+
+        group.MapPost("/import", async (
+            [FromForm] IFormFile? file,
+            ServiceExcelService excel,
+            CancellationToken ct) =>
+        {
+            if (file is null || file.Length == 0)
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: "service.import_invalid_file", detail: "Vui lòng chọn tệp Excel.");
+            if (file.Length > 5 * 1024 * 1024)
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: "service.import_invalid_file", detail: "Tệp vượt quá dung lượng tối đa 5 MB.");
+            if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+                return Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: "service.import_invalid_file", detail: "Chỉ chấp nhận tệp định dạng .xlsx.");
+
+            await using var stream = file.OpenReadStream();
+            var result = await excel.ImportAsync(stream, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                    title: result.Error!.Code, detail: result.Error.Message);
+        })
+        .WithName("ImportDentalServicesExcel")
+        .RequireAuthorization(DefaultPermissions.System.ManageSettings)
+        .DisableAntiforgery()
+        .WithSummary("Nhập danh sách dịch vụ từ Excel");
 
         // 5. Get service detail by Id
         group.MapGet("/{id:guid}", async (

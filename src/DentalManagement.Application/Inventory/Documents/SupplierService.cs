@@ -9,7 +9,8 @@ namespace DentalManagement.Application.Inventory.Documents;
 
 public sealed record SaveSupplierRequest(string? Name, string? Phone, string? Email, string? Address, string? Note, bool IsActive = true);
 
-public sealed class SupplierService(ISupplierRepository suppliers, IClock clock)
+public sealed class SupplierService(ISupplierRepository suppliers, IInventoryItemRepository items,
+    ITransactionRunner transactions, IClock clock)
 {
     public Task<PagedResult<Supplier>> ListAsync(Guid clinic, string? search, bool activeOnly, PagedQuery page, CancellationToken ct) =>
         suppliers.ListAsync(clinic, search, activeOnly, page, ct);
@@ -31,13 +32,26 @@ public sealed class SupplierService(ISupplierRepository suppliers, IClock clock)
             Text(request.Address), Text(request.Note), request.IsActive, current?.CreatedAt ?? now, now);
         try
         {
-            await suppliers.SaveAsync(supplier, !id.HasValue, ct);
+            return await transactions.ExecuteAsync(async token =>
+            {
+                await suppliers.SaveAsync(supplier, !id.HasValue, token);
+                if (current is not null && !string.Equals(current.Name.Trim(), supplier.Name, StringComparison.Ordinal))
+                {
+                    var oldName = current.Name.Trim();
+                    foreach (var item in await items.ListByClinicAsync(clinic, null, token))
+                    {
+                        if (!string.Equals(item.Company?.Trim(), oldName, StringComparison.OrdinalIgnoreCase)) continue;
+                        item.SetCompany(supplier.Name);
+                        await items.ReplaceAsync(item, token);
+                    }
+                }
+                return Result<Supplier>.Success(supplier);
+            }, ct);
         }
         catch (DuplicateStockRecordException)
         {
             return Result<Supplier>.Failure("supplier.duplicate", "Chi nhánh đã có nhà cung cấp cùng tên.");
         }
-        return Result<Supplier>.Success(supplier);
     }
 
     internal static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

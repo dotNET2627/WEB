@@ -186,7 +186,8 @@ public sealed class DiscountPromo : AuditableEntity
         decimal orderAmount,
         IReadOnlyCollection<Guid>? serviceIds,
         IReadOnlyCollection<Guid>? categoryIds,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool ignoreUsageLimit = false)
     {
         if (!IsActive)
         {
@@ -203,7 +204,7 @@ public sealed class DiscountPromo : AuditableEntity
             return Result.Failure("promo.expired", "Mã khuyến mãi đã hết hạn sử dụng.");
         }
 
-        if (UsageLimit.HasValue && UsedCount >= UsageLimit.Value)
+        if (!ignoreUsageLimit && UsageLimit.HasValue && UsedCount >= UsageLimit.Value)
         {
             return Result.Failure("promo.usage_exceeded", "Mã khuyến mãi đã hết lượt sử dụng.");
         }
@@ -271,6 +272,13 @@ public sealed class DiscountPromo : AuditableEntity
         UsedCount++;
         Touch();
         return Result.Success();
+    }
+
+    public void ReleaseUsage()
+    {
+        if (UsedCount <= 0) return;
+        UsedCount--;
+        Touch();
     }
 
     public Result Activate()
