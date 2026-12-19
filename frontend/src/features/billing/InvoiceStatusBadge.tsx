@@ -11,22 +11,22 @@ const STATUS_CONFIG: Record<
   Unpaid: {
     label: "Chưa thanh toán",
     className:
-      "bg-yellow-100 text-yellow-800 ring-1 ring-yellow-200",
+      "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
   },
   PartiallyPaid: {
     label: "Thanh toán một phần",
     className:
-      "bg-orange-100 text-orange-800 ring-1 ring-orange-200",
+      "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
   },
   Paid: {
     label: "Đã thanh toán",
     className:
-      "bg-green-100 text-green-800 ring-1 ring-green-200",
+      "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
   },
   Cancelled: {
     label: "Đã hủy",
     className:
-      "bg-gray-100 text-gray-600 ring-1 ring-gray-200",
+      "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]",
   },
 };
 

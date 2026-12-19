@@ -109,12 +109,23 @@ export function PrescriptionForm({ patientId, patientName, appointmentId, draft,
     let active = true;
     async function load() {
       const names = new Map<string, string>();
+      let matchedDoctorId: string | null = null;
       for (let page = 1; active; page++) {
         const result = await doctorService.getDoctors({ clinicId, page, pageSize: 100 });
-        for (const doctor of result.items) names.set(doctor.id, doctor.doctorName || doctor.email || doctor.medicalLicenseNumber);
+        for (const doctor of result.items) {
+          names.set(doctor.id, doctor.doctorName || doctor.email || doctor.medicalLicenseNumber);
+          if (user?.id && doctor.userId === user.id) {
+            matchedDoctorId = doctor.id;
+          }
+        }
         if (!result.items.length || page * 100 >= result.totalCount) break;
       }
-      if (active) setDoctors(names);
+      if (active) {
+        setDoctors(names);
+        if (!draft && matchedDoctorId) {
+          setDoctorId((prev) => prev || matchedDoctorId!);
+        }
+      }
     }
     load().catch(() => { if (active) setDoctorError(true); });
     return () => { active = false; };

@@ -25,7 +25,7 @@ export function PatientTreatmentPlansTab({ patient }: { patient: PatientDetail }
   const { showToast } = useToast();
   const clinicId = user?.activeClinicId;
   const canEdit = hasPermission("patients.update");
-  const canListDoctors = canEdit && hasPermission("doctors.read");
+  const canListDoctors = hasPermission("doctors.read");
   const [plans, setPlans] = useState<TreatmentPlan[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [doctorError, setDoctorError] = useState(false);
@@ -89,7 +89,7 @@ export function PatientTreatmentPlansTab({ patient }: { patient: PatientDetail }
       key: "name", header: "Kế hoạch điều trị",
       render: plan => (
         <div className="flex flex-wrap items-center gap-2 py-2">
-          {canEdit && plan.status !== "Cancelled" ? (
+          {plan.status !== "Cancelled" ? (
             <button type="button" className="cursor-pointer text-left font-medium text-slate-900 hover:text-teal-700 hover:underline"
               title="Xem các giai đoạn điều trị" onClick={() => setPanel({ type: "steps", plan })}>
               {plan.name}
@@ -156,8 +156,8 @@ export function PatientTreatmentPlansTab({ patient }: { patient: PatientDetail }
           plan={panel.plan} doctors={doctors} defaultDoctorId={doctors.find(d => d.id === patient.primaryDoctorId)?.id}
           onClose={() => setPanel(null)} onSuccess={reload} />
       )}
-      {canEdit && panel?.type === "steps" && (
-        <TreatmentStepsManager plan={panel.plan} doctors={doctors} onClose={() => { setPanel(null); reload(); }} />
+      {panel?.type === "steps" && (
+        <TreatmentStepsManager plan={panel.plan} doctors={doctors} canEdit={canEdit} onClose={() => { setPanel(null); reload(); }} />
       )}
       {canEdit && panel?.type === "delete" && (
         <ConfirmDialog isOpen title="Xóa vĩnh viễn kế hoạch điều trị?"

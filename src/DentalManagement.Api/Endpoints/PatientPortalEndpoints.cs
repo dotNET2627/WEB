@@ -201,6 +201,10 @@ public static class PatientPortalEndpoints
             Results.Ok(await service.MedicalHistoryAsync(Identity(context), ct)));
         protectedPortal.MapGet("/odontogram", async (HttpContext context, PatientPortalService service, CancellationToken ct) =>
             Results.Ok(await service.OdontogramAsync(Identity(context), ct)));
+        protectedPortal.MapGet("/treatment-plans", async (HttpContext context, PatientPortalService service, CancellationToken ct) =>
+            Results.Ok(await service.TreatmentPlansAsync(Identity(context), ct)));
+        protectedPortal.MapGet("/treatment-progress", async (HttpContext context, PatientPortalService service, CancellationToken ct) =>
+            Results.Ok(await service.TreatmentProgressAsync(Identity(context), ct)));
         protectedPortal.MapGet("/invoices", async (int? page, HttpContext context, PatientPortalService service, CancellationToken ct) =>
             ValidPage(page) ? Results.Ok(await service.InvoicesAsync(Identity(context), new PagedQuery(page ?? 1, 20), ct))
                 : Results.BadRequest());

@@ -151,16 +151,16 @@ function NavLink({ item, pathname, onClick, depth = 0, collapsed = false }: {
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       title={collapsed ? item.label : undefined}
-      className={`flex items-center gap-2 rounded-lg transition-colors duration-150 ${
-        isChild ? "py-1.5 pr-3" : collapsed ? "px-3 py-2.5" : "px-3 py-2"
+      className={`flex items-center gap-2.5 rounded-lg transition-colors duration-150 ${
+        isChild ? "py-2 pr-3" : collapsed ? "justify-center px-2.5 py-2.5" : "px-3 py-2"
       } ${
         active
-          ? "bg-brand-soft text-brand"
+          ? "bg-brand-soft font-semibold text-brand"
           : isGrandChild
-          ? "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+          ? "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]"
           : isChild
-          ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+          ? "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]"
+          : "text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
       } ${isGrandChild ? "pl-10" : isChild ? "pl-8" : ""}`}
     >
       {Icon && <Icon className={`shrink-0 ${isChild ? "size-4" : "size-5"} ${active ? "text-brand" : isChild ? "text-slate-400" : "text-slate-500"}`} aria-hidden="true" />}
@@ -361,25 +361,28 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
   return (
     <>
       {/* Desktop Sidebar - fixed, part of flex layout */}
-      <aside className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 transition-all duration-300 ease-out bg-white border-r border-slate-200 ${collapsed ? "w-16" : "w-64"}`}>
+      <aside className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 transition-all duration-300 ease-out bg-[var(--color-surface)] border-r border-[var(--color-border)] ${collapsed ? "w-16" : "w-64"}`}>
         {/* Logo - fixed top */}
-        <div className="flex-shrink-0 px-4 py-4 border-b border-slate-200 flex items-center justify-between">
-          <Link className="flex min-h-11 items-center px-2 text-lg font-semibold tracking-tight truncate" href="/dental/dashboard">
-            {collapsed ? <span className="text-brand text-xl">{SITE.name.charAt(0)}</span> : <span className="whitespace-nowrap">{SITE.name}</span>}
+        <div className="flex h-[var(--topbar-h)] flex-shrink-0 items-center justify-between border-b border-[var(--color-border)] px-3.5">
+          <Link className="flex min-h-10 items-center gap-2.5 px-1 text-base font-semibold tracking-tight text-[var(--color-text)] truncate" href="/dental/dashboard">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)] text-xs font-bold text-white">
+              {SITE.name.charAt(0)}
+            </span>
+            {!collapsed && <span className="truncate whitespace-nowrap">{SITE.name}</span>}
           </Link>
           <button
             type="button"
             onClick={() => onCollapseChange(!collapsed)}
-            className="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all duration-150"
+            className="flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] transition-colors"
             aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
             title={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
           >
-            {collapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         </div>
 
         {/* Navigation - scrollable area */}
-        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-2" aria-label="Danh mục phòng khám">
+        <nav className="flex-1 overflow-y-auto px-2.5 py-3.5 space-y-1.5" aria-label="Danh mục phòng khám">
           {renderNav(collapsed)}
         </nav>
 
@@ -391,29 +394,32 @@ export function Sidebar({ collapsed, onCollapseChange, mobileOpen, onMobileClose
       {mobileOpen && (
         <div className="lg:hidden">
           <div
-            className="fixed inset-0 z-40 bg-black/40"
+            className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px]"
             aria-hidden="true"
             onClick={onMobileClose}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-white border-r border-slate-200 shadow-overlay" aria-label="Danh mục phòng khám">
-            <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
-              <span className="text-lg font-semibold text-slate-900">Danh mục phòng khám</span>
+          <aside className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-[var(--color-surface)] border-r border-[var(--color-border)] shadow-[var(--shadow-overlay)]" aria-label="Danh mục phòng khám">
+            <div className="flex h-[var(--topbar-h)] shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-4">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)] text-xs font-bold text-white">
+                  {SITE.name.charAt(0)}
+                </span>
+                <span className="text-base font-semibold text-[var(--color-text)]">{SITE.name}</span>
+              </div>
               <button
                 type="button"
                 autoFocus
                 onClick={onMobileClose}
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]"
                 aria-label="Đóng danh mục"
               >
-                <X size={22} aria-hidden="true" />
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto p-4 space-y-2" aria-label="Danh mục phòng khám">
+            <nav className="flex-1 overflow-y-auto px-3 py-3.5 space-y-1.5" aria-label="Danh mục phòng khám">
               {renderNav(false)}
             </nav>
-            <div className="shrink-0 border-t border-slate-200 p-4">
-              <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={false} />
-            </div>
+            <UserProfile user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} collapsed={false} />
           </aside>
         </div>
       )}

@@ -118,21 +118,21 @@ export default function PromotionsPage() {
   const totalUsed = promotions.reduce((sum, p) => sum + p.usedCount, 0);
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageHeading
-          title="Chương Trình Ưu Đãi & Giảm Giá"
-          description="Thiết lập các mã voucher, ưu đãi theo phần trăm hoặc số tiền, cấu hình điều kiện áp dụng cho từng loại dịch vụ khám bệnh."
+          title="Chương trình Ưu đãi & Giảm giá"
+          description="Thiết lập mã khuyến mãi theo phần trăm hoặc số tiền và điều kiện áp dụng cho từng dịch vụ."
         />
 
         {canManage && (
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-hover transition"
+            className="inline-flex w-full items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-brand-hover sm:w-auto"
           >
-            + Tạo Mã Ưu Đãi Mới
+            + Tạo mã ưu đãi mới
           </button>
         )}
       </div>
@@ -158,22 +158,22 @@ export default function PromotionsPage() {
       )}
 
       {/* Summary Stat Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-medium text-slate-500">Tổng số mã ưu đãi</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">{totalCount}</div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="ui-card p-4">
+          <div className="text-xs font-medium text-[var(--color-text-muted)]">Tổng số mã ưu đãi</div>
+          <div className="mt-1 text-2xl font-semibold text-[var(--color-text)]">{totalCount}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-medium text-emerald-600">Đang kích hoạt (Trang này)</div>
-          <div className="mt-1 text-2xl font-bold text-emerald-700">{activeCount}</div>
+        <div className="ui-card p-4">
+          <div className="text-xs font-medium text-[var(--color-text-muted)]">Đang kích hoạt</div>
+          <div className="mt-1 text-2xl font-semibold text-brand">{activeCount}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-medium text-red-600">Đã hết hạn (Trang này)</div>
-          <div className="mt-1 text-2xl font-bold text-red-700">{expiredCount}</div>
+        <div className="ui-card p-4">
+          <div className="text-xs font-medium text-[var(--color-text-muted)]">Đã hết hạn</div>
+          <div className="mt-1 text-2xl font-semibold text-[var(--status-danger-fg)]">{expiredCount}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-medium text-blue-600">Lượt đã sử dụng (Trang này)</div>
-          <div className="mt-1 text-2xl font-bold text-blue-700">{totalUsed}</div>
+        <div className="ui-card p-4">
+          <div className="text-xs font-medium text-[var(--color-text-muted)]">Lượt đã sử dụng</div>
+          <div className="mt-1 text-2xl font-semibold text-[var(--color-text)]">{totalUsed}</div>
         </div>
       </div>
 
@@ -181,7 +181,7 @@ export default function PromotionsPage() {
       <PromotionTesterBox />
 
       {/* Thanh tìm kiếm và bộ lọc */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+      <div className="ui-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <input
             type="text"
@@ -191,7 +191,7 @@ export default function PromotionsPage() {
               setPage(1);
             }}
             placeholder="Tìm theo mã ưu đãi hoặc tên chương trình..."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="ui-field min-h-10 py-2 text-sm"
           />
         </div>
 
@@ -202,7 +202,7 @@ export default function PromotionsPage() {
               setTypeFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="ui-field min-h-10 py-2 text-sm"
           >
             <option value="all">Tất cả loại giảm</option>
             <option value="percentage">Giảm theo %</option>
@@ -217,7 +217,7 @@ export default function PromotionsPage() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="ui-field min-h-10 py-2 text-sm"
           >
             <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang áp dụng</option>

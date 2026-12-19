@@ -201,7 +201,7 @@ public static class TreatmentPlanEndpoints
             return Results.Ok(new ApiResponse<TreatmentPlanFinancialSummaryDto>(result.Value!));
         })
         .WithName("ApplyPromotionToTreatmentPlan")
-        .RequireAuthorization(DefaultPermissions.Patients.Update);
+        .RequireAuthorization(DefaultPermissions.Invoices.Pay);
 
         // 5. Gỡ bỏ mã khuyến mãi khỏi phác đồ
         planGroup.MapDelete("/remove-promo", async (
@@ -223,7 +223,7 @@ public static class TreatmentPlanEndpoints
             return Results.Ok(new ApiResponse<TreatmentPlanFinancialSummaryDto>(result.Value!));
         })
         .WithName("RemovePromotionFromTreatmentPlan")
-        .RequireAuthorization(DefaultPermissions.Patients.Update);
+        .RequireAuthorization(DefaultPermissions.Invoices.Pay);
 
         // 6. Lưu chữ ký cam kết của bệnh nhân / bác sĩ
         group.MapPost("/{planId:guid}/signatures", async (

@@ -89,19 +89,19 @@ export function InvoiceDetail({
           )}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setShowPrintModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] transition-colors"
           >
-            🖨️ In hóa đơn / Phiếu thu
+            In hóa đơn
           </button>
           {canEditDiscount && (
             <button
               onClick={() => setShowDiscountModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand-soft px-3 py-2 text-sm font-medium text-brand hover:bg-brand-soft/80 transition-colors"
             >
-              🏷️ Giảm giá
+              Giảm giá
             </button>
           )}
           {canPay && (
@@ -109,14 +109,14 @@ export function InvoiceDetail({
               onClick={() => setShowPaymentModal(true)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover transition-colors"
             >
-              💳 Ghi nhận thanh toán
+              Ghi nhận thanh toán
             </button>
           )}
           {canCancel && (
             <button
               onClick={handleCancel}
               disabled={cancelling}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3.5 py-2 text-sm font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] transition-colors disabled:opacity-50"
             >
               {cancelling ? "Đang hủy..." : "Hủy hóa đơn"}
             </button>
@@ -126,7 +126,7 @@ export function InvoiceDetail({
 
       {/* Notes */}
       {invoice.notes && (
-        <div className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3 text-sm text-[var(--color-text)]">
           <span className="font-medium">Ghi chú:</span> {invoice.notes}
         </div>
       )}
@@ -210,7 +210,7 @@ export function InvoiceDetail({
             <span className="text-green-600">{formatVND(invoice.paidAmount)}</span>
           </div>
           {invoice.outstandingAmount > 0 && (
-            <div className="flex justify-between rounded-lg bg-orange-50 px-3 py-2 font-semibold text-orange-700">
+            <div className="flex justify-between rounded-lg bg-[var(--status-warning-bg)] px-3 py-2 font-semibold text-[var(--status-warning-fg)]">
               <span>Còn lại</span>
               <span>{formatVND(invoice.outstandingAmount)}</span>
             </div>

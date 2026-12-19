@@ -91,24 +91,24 @@ export function PatientSidebar({ mobileOpen, onMobileClose, profileName }: {
   return (
     <>
       {/* Desktop: sidebar trái cố định */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="shrink-0 border-b border-slate-100 px-5 py-4">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] lg:flex">
+        <div className="shrink-0 border-b border-[var(--color-border)] px-5 py-3.5">
           <Logo />
-          <p className="mt-1 pl-11.5 text-xs font-medium text-slate-500">Sổ khám trực tuyến</p>
+          <p className="mt-0.5 pl-11.5 text-xs font-medium text-[var(--color-text-muted)]">Sổ khám trực tuyến</p>
         </div>
         <nav aria-label="Danh mục" className="flex-1 overflow-y-auto p-3">
-          <p className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-slate-600">Cá nhân</p>
+          <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">Cá nhân</p>
           <NavLinks />
         </nav>
-        <div className="shrink-0 space-y-3 border-t border-slate-100 p-4">
+        <div className="shrink-0 space-y-3 border-t border-[var(--color-border)] p-4">
           {profileName && (
-            <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-2.5">
+            <div className="flex items-center gap-2.5 rounded-lg bg-[var(--color-surface-muted)] p-2.5">
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand" aria-hidden="true">
                 {profileName.trim().charAt(0).toUpperCase()}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-900">{profileName}</span>
-                <span className="block text-xs text-slate-500">Cổng bệnh nhân</span>
+                <span className="block truncate text-sm font-semibold text-[var(--color-text)]">{profileName}</span>
+                <span className="block text-xs text-[var(--color-text-muted)]">Cổng bệnh nhân</span>
               </span>
             </div>
           )}

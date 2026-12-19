@@ -70,7 +70,6 @@ public sealed class DatabaseSeedHostedService : IHostedService
                     DefaultPermissions.Patients.Update,
                     DefaultPermissions.Patients.Verify,
                     DefaultPermissions.Appointments.Read,
-                    DefaultPermissions.Appointments.Create,
                     DefaultPermissions.Appointments.Update,
                     DefaultPermissions.Appointments.Treat,
                     DefaultPermissions.Prescriptions.Read,
@@ -87,6 +86,7 @@ public sealed class DatabaseSeedHostedService : IHostedService
                 doctorRole.AddPermission(DefaultPermissions.Prescriptions.Read);
                 doctorRole.AddPermission(DefaultPermissions.Prescriptions.Create);
                 doctorRole.AddPermission(DefaultPermissions.Patients.Verify);
+                doctorRole.RemovePermission(DefaultPermissions.Appointments.Create);
                 await roleRepo.UpdateAsync(doctorRole, cancellationToken);
             }
 

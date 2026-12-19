@@ -106,15 +106,15 @@ export function PromoPicker({
               key={promo.id}
               className={`flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition ${
                 isSelected
-                  ? "border-blue-500 bg-blue-50"
+                  ? "border-brand bg-brand-soft"
                   : isEligible
-                  ? "border-slate-200 bg-white hover:border-blue-300"
-                  : "border-slate-200 bg-slate-50 opacity-65"
+                  ? "border-[var(--color-border)] bg-white hover:border-brand/50"
+                  : "border-[var(--color-border)] bg-[var(--color-surface-muted)] opacity-65"
               }`}
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono font-bold text-blue-800">
+                  <span className="rounded bg-brand-soft px-1.5 py-0.5 font-mono font-bold text-brand">
                     {promo.code}
                   </span>
                   <span className="font-semibold text-slate-800 truncate">{promo.title}</span>
@@ -151,10 +151,10 @@ export function PromoPicker({
                 onClick={() => onSelect(promo.code)}
                 className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                   isSelected
-                    ? "bg-blue-600 text-white"
+                    ? "bg-brand text-white"
                     : isEligible
-                    ? "border border-blue-300 bg-white text-blue-700 hover:bg-blue-50"
-                    : "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+                    ? "border border-brand/40 bg-white text-brand hover:bg-brand-soft"
+                    : "cursor-not-allowed border border-[var(--color-border)] bg-[var(--color-surface-muted)] text-slate-400"
                 }`}
               >
                 {isSelected ? "Đang chọn" : "Áp dụng"}

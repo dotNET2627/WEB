@@ -193,7 +193,7 @@ export function InvoiceDiscountModal({ invoice, onClose, onSuccess }: InvoiceDis
                     value={item}
                     checked={mode === item}
                     onChange={() => setMode(item)}
-                    className="accent-blue-600"
+                    className="accent-[var(--color-primary)]"
                   />
                   {discountModes[item]}
                 </label>
@@ -208,7 +208,7 @@ export function InvoiceDiscountModal({ invoice, onClose, onSuccess }: InvoiceDis
                   max={100}
                   value={discountPercent}
                   onChange={(e) => setDiscountPercent(Math.min(100, Math.max(0, Number(e.target.value))))}
-                  className="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  className="w-28 rounded-lg border border-[var(--color-border-input)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 <span className="text-sm text-slate-500">%</span>
               </div>
@@ -221,7 +221,7 @@ export function InvoiceDiscountModal({ invoice, onClose, onSuccess }: InvoiceDis
                   min={0}
                   value={discountAmount}
                   onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value)))}
-                  className="w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  className="w-44 rounded-lg border border-[var(--color-border-input)] px-3 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 <span className="text-sm text-slate-500">₫</span>
               </div>
@@ -237,7 +237,7 @@ export function InvoiceDiscountModal({ invoice, onClose, onSuccess }: InvoiceDis
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                   placeholder="Nhập mã hoặc chọn ở danh sách bên dưới"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--color-border-input)] px-3 py-2 font-mono text-sm uppercase focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {promoChecking && <p className="text-xs text-slate-500">Đang kiểm tra mã khuyến mãi…</p>}
                 {!promoChecking && promoError && (

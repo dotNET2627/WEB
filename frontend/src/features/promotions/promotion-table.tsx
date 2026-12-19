@@ -21,10 +21,10 @@ export function PromotionTable({
 }: PromotionTableProps) {
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-xl border border-slate-200 bg-white">
+      <div className="flex h-64 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
         <div className="flex flex-col items-center gap-2">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
-          <span className="text-sm text-slate-500">Đang tải danh sách mã ưu đãi...</span>
+          <div className="h-7 w-7 animate-spin rounded-full border-3 border-[var(--color-primary)] border-t-transparent"></div>
+          <span className="text-sm text-[var(--color-text-muted)]">Đang tải danh sách mã ưu đãi...</span>
         </div>
       </div>
     );
@@ -70,8 +70,8 @@ export function PromotionTable({
               return (
                 <tr key={promo.id} className="hover:bg-slate-50/80 transition-colors">
                   {/* Mã code */}
-                  <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-blue-700">
-                    <span className="rounded bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-brand">
+                    <span className="rounded-md bg-brand-soft px-2.5 py-1 text-xs">
                       {promo.code}
                     </span>
                   </td>
@@ -108,17 +108,17 @@ export function PromotionTable({
                   {/* Phạm vi áp dụng */}
                   <td className="whitespace-nowrap px-4 py-3">
                     {promo.scope === DiscountScope.All && (
-                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">
                         Tất cả dịch vụ
                       </span>
                     )}
                     {promo.scope === DiscountScope.SpecificServices && (
-                      <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 border border-purple-200">
+                      <span className="inline-flex items-center rounded-full bg-[var(--status-neutral-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--status-neutral-fg)]">
                         {promo.applicableServiceIds.length} dịch vụ chọn lọc
                       </span>
                     )}
                     {promo.scope === DiscountScope.SpecificCategories && (
-                      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 border border-amber-200">
+                      <span className="inline-flex items-center rounded-full bg-[var(--status-neutral-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--status-neutral-fg)]">
                         {promo.applicableCategoryIds.length} nhóm dịch vụ
                       </span>
                     )}
@@ -161,13 +161,13 @@ export function PromotionTable({
                         title={promo.isActive ? "Nhấn để tạm ngưng" : "Nhấn để kích hoạt"}
                         className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
                           promo.isActive
-                            ? "bg-emerald-600 text-white hover:bg-emerald-700 border border-emerald-600"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
+                            ? "bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:opacity-90"
+                            : "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)] hover:opacity-90"
                         }`}
                       >
                         <span
                           className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
-                            promo.isActive ? "bg-emerald-500" : "bg-slate-400"
+                            promo.isActive ? "bg-[var(--status-success-fg)]" : "bg-slate-400"
                           }`}
                         />
                         {promo.isActive ? "Đang áp dụng" : "Tạm ngưng"}
@@ -197,7 +197,7 @@ export function PromotionTable({
                         <button
                           type="button"
                           onClick={() => onEdit(promo)}
-                          className="rounded border border-slate-200 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition"
+                          className="rounded-lg border border-[var(--color-border)] px-2.5 py-1 font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] hover:text-brand transition"
                         >
                           Sửa
                         </button>

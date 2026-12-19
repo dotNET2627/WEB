@@ -27,7 +27,14 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (isLoading) {
-    return <p role="status" className="grid min-h-screen place-items-center bg-white text-sm text-slate-600">Đang tải…</p>;
+    return (
+      <div role="status" className="grid min-h-screen place-items-center bg-[var(--color-bg)] text-sm text-[var(--color-text-muted)]">
+        <div className="flex items-center gap-2.5">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent" />
+          <span>Đang tải…</span>
+        </div>
+      </div>
+    );
   }
 
   const rule = requiredPermission(pathname);
@@ -36,8 +43,8 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
     (rule.anyOf?.some(hasPermission) ?? true);
   if (!allowed) {
     return (
-      <main id="main-content" className="grid min-h-screen place-items-center bg-slate-50 p-6">
-        <p role="alert" className="max-w-md rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-center text-sm text-amber-900">
+      <main id="main-content" className="grid min-h-screen place-items-center bg-[var(--color-bg)] p-6">
+        <p role="alert" className="max-w-md rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-5 text-center text-sm text-[var(--color-text)] shadow-[var(--shadow-subtle)]">
           Bạn chưa có quyền truy cập trang này. Liên hệ quản trị viên để được cấp quyền.
         </p>
       </main>
@@ -45,7 +52,7 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
       <div className="lg:flex">
         {/* Sidebar is fixed, content has margin-left */}
         <Sidebar
@@ -54,9 +61,9 @@ export function DashboardShell({ children }: Readonly<{ children: React.ReactNod
           mobileOpen={mobileMenuOpen}
           onMobileClose={() => setMobileMenuOpen(false)}
         />
-        <div className={`lg:ml-64 transition-all duration-300 ease-out min-w-0 flex-1 ${sidebarCollapsed ? "lg:ml-16" : ""}`}>
+        <div className={`min-w-0 flex-1 transition-all duration-300 ease-out ${sidebarCollapsed ? "lg:ml-16" : "lg:ml-64"}`}>
           <AppHeader onOpenMenu={() => setMobileMenuOpen(true)} />
-          <main id="main-content" className="mx-auto min-w-0 max-w-7xl p-4 md:p-6">{children}</main>
+          <main id="main-content" className="mx-auto min-w-0 max-w-7xl px-4 py-5 sm:px-6 sm:py-6">{children}</main>
         </div>
       </div>
     </div>
