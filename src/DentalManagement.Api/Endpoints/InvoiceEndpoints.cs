@@ -9,6 +9,7 @@ using DentalManagement.Application.Invoices.GetInvoice;
 using DentalManagement.Application.Invoices.ListInvoices;
 using DentalManagement.Application.Invoices.RecordPayment;
 using DentalManagement.Application.Invoices.Refunds;
+using DentalManagement.Application.Invoices.UpdateInvoiceDiscount;
 using DentalManagement.Application.Security;
 using DentalManagement.Domain.Common;
 
@@ -167,6 +168,24 @@ public static class InvoiceEndpoints
             return result.IsSuccess ? Results.Ok(new { id = result.Value }) : MapError(result.Error!);
         }).RequireAuthorization(DefaultPermissions.Invoices.Refund);
 
+        // PATCH /{id}/discount — áp dụng / đổi / gỡ giảm giá trên hóa đơn chưa thanh toán
+        group.MapPatch("/{id:guid}/discount", async (
+            Guid id,
+            UpdateInvoiceDiscountRequest req,
+            [FromServices] ICurrentUser user,
+            ICommandHandler<UpdateInvoiceDiscountCommand, Result> handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.Handle(
+                new UpdateInvoiceDiscountCommand(user.ClinicId!.Value, id, req.DiscountAmount, req.DiscountPercent, req.PromoCode),
+                ct);
+            return result.IsSuccess
+                ? Results.NoContent()
+                : MapError(result.Error!);
+        })
+        .WithName("UpdateInvoiceDiscount")
+        .RequireAuthorization(DefaultPermissions.Invoices.Pay);
+
         // PATCH /{id}/cancel — hủy hóa đơn
         group.MapPatch("/{id:guid}/cancel", async (
             Guid id,
@@ -196,6 +215,10 @@ public static class InvoiceEndpoints
             Results.Problem(statusCode: 409, title: error.Code, detail: error.Message),
         "invoice.paid"        => Results.Problem(statusCode: 422, title: "Hóa đơn đã thanh toán", detail: error.Message),
         "invoice.cancelled"   => Results.Problem(statusCode: 422, title: "Hóa đơn đã hủy", detail: error.Message),
+        "invoice.already_has_payments" => Results.Problem(statusCode: 422, title: "Không thể sửa chiết khấu", detail: error.Message),
+        "promo.not_found"     => Results.Problem(statusCode: 404, title: "Không tìm thấy mã khuyến mãi", detail: error.Message),
+        "promo.usage_exceeded" or "promo.patient_usage_exceeded" =>
+            Results.Problem(statusCode: 409, title: "Hết lượt sử dụng mã", detail: error.Message),
         "invoice.overpayment" => Results.Problem(statusCode: 422, title: "Thanh toán vượt mức", detail: error.Message),
         "invoice.insufficient_credit" => Results.Problem(statusCode: 422, title: "Chưa đủ tiền thanh toán", detail: error.Message),
         "invoice.no_balance" => Results.Problem(statusCode: 422, detail: error.Message),
@@ -224,6 +247,11 @@ public sealed record CreateInvoiceLineRequest(
     Guid? ServiceId,
     string? ToothNumber,
     Guid? DoctorId = null);
+
+public sealed record UpdateInvoiceDiscountRequest(
+    decimal DiscountAmount = 0m,
+    decimal DiscountPercent = 0m,
+    string? PromoCode = null);
 
 public sealed record RecordPaymentRequest(
     decimal Amount,

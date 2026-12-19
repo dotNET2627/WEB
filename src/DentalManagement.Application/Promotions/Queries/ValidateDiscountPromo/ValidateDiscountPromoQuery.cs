@@ -12,7 +12,8 @@ public sealed record ValidateDiscountPromoQuery(
     IReadOnlyCollection<Guid>? ServiceIds = null,
     IReadOnlyCollection<Guid>? CategoryIds = null,
     string? SourceType = null,
-    Guid? SourceId = null);
+    Guid? SourceId = null,
+    Guid? PatientId = null);
 
 public sealed class ValidateDiscountPromoQueryHandler
     : IQueryHandler<ValidateDiscountPromoQuery, Result<DiscountValidationResultDto>>
@@ -59,12 +60,16 @@ public sealed class ValidateDiscountPromoQueryHandler
 
         var alreadyRedeemed = query.SourceType is not null && query.SourceId is { } sourceId &&
             await _promoRepository.HasRedemptionAsync(promo.Id, query.SourceType, sourceId, cancellationToken);
+        int? patientUsedCount = query.PatientId is { } patientId && promo.PerPatientUsageLimit.HasValue
+            ? await _promoRepository.GetPatientUsageCountAsync(promo.Id, patientId, cancellationToken)
+            : null;
         var canApplyResult = promo.CanApply(
             query.OrderAmount,
             query.ServiceIds,
             query.CategoryIds,
             _clock.UtcNow,
-            alreadyRedeemed);
+            alreadyRedeemed,
+            patientUsedCount);
 
         if (canApplyResult.IsFailure)
         {

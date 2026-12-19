@@ -23,6 +23,7 @@ export interface DiscountPromo {
   startDate: string;
   endDate?: string | null;
   usageLimit?: number | null;
+  perPatientUsageLimit?: number | null;
   usedCount: number;
   scope: DiscountScope;
   applicableServiceIds: string[];
@@ -42,6 +43,7 @@ export interface CreateDiscountPromoRequest {
   maxDiscountAmount?: number | null;
   minOrderAmount?: number | null;
   usageLimit?: number | null;
+  perPatientUsageLimit?: number | null;
   scope: DiscountScope;
   applicableServiceIds?: string[] | null;
   applicableCategoryIds?: string[] | null;
@@ -58,6 +60,7 @@ export interface UpdateDiscountPromoRequest {
   maxDiscountAmount?: number | null;
   minOrderAmount?: number | null;
   usageLimit?: number | null;
+  perPatientUsageLimit?: number | null;
   scope: DiscountScope;
   applicableServiceIds?: string[] | null;
   applicableCategoryIds?: string[] | null;
@@ -69,6 +72,25 @@ export interface ValidateDiscountPromoRequest {
   orderAmount: number;
   serviceIds?: string[] | null;
   categoryIds?: string[] | null;
+  patientId?: string | null;
+}
+
+export interface AvailablePromo {
+  promo: DiscountPromo;
+  isEligible: boolean;
+  ineligibleReason?: string | null;
+  estimatedDiscountAmount: number;
+  remainingUsage?: number | null;
+  patientRemainingUsage?: number | null;
+}
+
+export interface AvailablePromotionsParams {
+  patientId?: string;
+  orderAmount?: number;
+  serviceIds?: string[];
+  categoryIds?: string[];
+  sourceType?: string;
+  sourceId?: string;
 }
 
 export interface DiscountValidationResult {

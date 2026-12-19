@@ -22,7 +22,8 @@ public sealed class DiscountPromo : AuditableEntity
         IEnumerable<Guid>? applicableServiceIds = null,
         IEnumerable<Guid>? applicableCategoryIds = null,
         string? description = null,
-        bool isActive = true)
+        bool isActive = true,
+        int? perPatientUsageLimit = null)
         : base(id)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -60,6 +61,16 @@ public sealed class DiscountPromo : AuditableEntity
             throw new ArgumentException("Giới hạn số lượt dùng phải lớn hơn 0.", nameof(usageLimit));
         }
 
+        if (perPatientUsageLimit is <= 0)
+        {
+            throw new ArgumentException("Giới hạn số lượt dùng mỗi bệnh nhân phải lớn hơn 0.", nameof(perPatientUsageLimit));
+        }
+
+        if (usageLimit.HasValue && perPatientUsageLimit.HasValue && perPatientUsageLimit.Value > usageLimit.Value)
+        {
+            throw new ArgumentException("Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.", nameof(perPatientUsageLimit));
+        }
+
         if (endDate.HasValue && endDate.Value < startDate)
         {
             throw new ArgumentException("Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.", nameof(endDate));
@@ -74,6 +85,7 @@ public sealed class DiscountPromo : AuditableEntity
         MaxDiscountAmount = maxDiscountAmount;
         MinOrderAmount = minOrderAmount;
         UsageLimit = usageLimit;
+        PerPatientUsageLimit = perPatientUsageLimit;
         UsedCount = 0;
         Scope = scope;
         Description = description?.Trim();
@@ -100,6 +112,7 @@ public sealed class DiscountPromo : AuditableEntity
     public DateTimeOffset StartDate { get; private set; }
     public DateTimeOffset? EndDate { get; private set; }
     public int? UsageLimit { get; private set; }
+    public int? PerPatientUsageLimit { get; private set; }
     public int UsedCount { get; private set; }
     public DiscountScope Scope { get; private set; }
     public IReadOnlyCollection<Guid> ApplicableServiceIds => _applicableServiceIds.AsReadOnly();
@@ -118,7 +131,8 @@ public sealed class DiscountPromo : AuditableEntity
         int? usageLimit,
         DiscountScope scope,
         IEnumerable<Guid>? applicableServiceIds,
-        IEnumerable<Guid>? applicableCategoryIds)
+        IEnumerable<Guid>? applicableCategoryIds,
+        int? perPatientUsageLimit = null)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -150,6 +164,16 @@ public sealed class DiscountPromo : AuditableEntity
             return Result.Failure("promo.invalid_usage_limit", "Giới hạn lượt dùng mới không được nhỏ hơn số lượt đã dùng thực tế.");
         }
 
+        if (perPatientUsageLimit is <= 0)
+        {
+            return Result.Failure("promo.invalid_per_patient_usage_limit", "Giới hạn số lượt dùng mỗi bệnh nhân phải lớn hơn 0.");
+        }
+
+        if (usageLimit.HasValue && perPatientUsageLimit.HasValue && perPatientUsageLimit.Value > usageLimit.Value)
+        {
+            return Result.Failure("promo.invalid_per_patient_usage_limit", "Giới hạn lượt dùng mỗi bệnh nhân không được lớn hơn tổng giới hạn lượt dùng.");
+        }
+
         if (endDate.HasValue && endDate.Value < startDate)
         {
             return Result.Failure("promo.invalid_dates", "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
@@ -164,6 +188,7 @@ public sealed class DiscountPromo : AuditableEntity
         MaxDiscountAmount = maxDiscountAmount;
         MinOrderAmount = minOrderAmount;
         UsageLimit = usageLimit;
+        PerPatientUsageLimit = perPatientUsageLimit;
         Scope = scope;
 
         _applicableServiceIds.Clear();
@@ -187,7 +212,8 @@ public sealed class DiscountPromo : AuditableEntity
         IReadOnlyCollection<Guid>? serviceIds,
         IReadOnlyCollection<Guid>? categoryIds,
         DateTimeOffset now,
-        bool ignoreUsageLimit = false)
+        bool ignoreUsageLimit = false,
+        int? patientUsedCount = null)
     {
         if (!IsActive)
         {
@@ -207,6 +233,13 @@ public sealed class DiscountPromo : AuditableEntity
         if (!ignoreUsageLimit && UsageLimit.HasValue && UsedCount >= UsageLimit.Value)
         {
             return Result.Failure("promo.usage_exceeded", "Mã khuyến mãi đã hết lượt sử dụng.");
+        }
+
+        if (!ignoreUsageLimit && PerPatientUsageLimit.HasValue && patientUsedCount.HasValue && patientUsedCount.Value >= PerPatientUsageLimit.Value)
+        {
+            return Result.Failure(
+                "promo.patient_usage_exceeded",
+                $"Bệnh nhân đã sử dụng hết lượt cho mã khuyến mãi này (tối đa {PerPatientUsageLimit.Value} lượt/bệnh nhân).");
         }
 
         if (MinOrderAmount.HasValue && orderAmount < MinOrderAmount.Value)
@@ -323,7 +356,8 @@ public sealed class DiscountPromo : AuditableEntity
         IEnumerable<Guid>? applicableCategoryIds,
         bool isActive,
         DateTimeOffset createdAt,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        int? perPatientUsageLimit = null)
     {
         var promo = new DiscountPromo(
             id,
@@ -340,7 +374,8 @@ public sealed class DiscountPromo : AuditableEntity
             applicableServiceIds,
             applicableCategoryIds,
             description,
-            isActive);
+            isActive,
+            perPatientUsageLimit);
 
         promo.UsedCount = usedCount;
         promo.SetAuditDates(createdAt, updatedAt);

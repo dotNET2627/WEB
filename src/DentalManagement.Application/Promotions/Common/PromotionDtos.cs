@@ -20,7 +20,16 @@ public sealed record DiscountPromoDto(
     IReadOnlyCollection<Guid> ApplicableCategoryIds,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    int? PerPatientUsageLimit = null);
+
+public sealed record AvailablePromoDto(
+    DiscountPromoDto Promo,
+    bool IsEligible,
+    string? IneligibleReason,
+    decimal EstimatedDiscountAmount,
+    int? RemainingUsage,
+    int? PatientRemainingUsage);
 
 public sealed record DiscountValidationResultDto(
     bool IsValid,
@@ -52,5 +61,6 @@ public static class PromotionDtoMapper
             promo.ApplicableCategoryIds,
             promo.IsActive,
             promo.CreatedAt,
-            promo.UpdatedAt);
+            promo.UpdatedAt,
+            promo.PerPatientUsageLimit);
 }

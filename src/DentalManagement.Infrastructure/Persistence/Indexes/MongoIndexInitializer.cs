@@ -213,6 +213,14 @@ public sealed class MongoIndexInitializer
                 new CreateIndexOptions { Name = "ix_promotion_redemptions_promo" }),
             cancellationToken: cancellationToken);
 
+        await _context.PromotionRedemptions.Indexes.CreateOneAsync(
+            new CreateIndexModel<PromotionRedemptionDocument>(
+                Builders<PromotionRedemptionDocument>.IndexKeys
+                    .Ascending(document => document.PromoId)
+                    .Ascending(document => document.PatientId),
+                new CreateIndexOptions { Name = "ix_promotion_redemptions_promo_patient" }),
+            cancellationToken: cancellationToken);
+
         await _context.InventoryBatches.Indexes.CreateOneAsync(
             new CreateIndexModel<InventoryBatchDocument>(
                 Builders<InventoryBatchDocument>.IndexKeys.Ascending(document => document.ClinicId).Ascending(document => document.InventoryItemId).Ascending(document => document.ExpirationDate),

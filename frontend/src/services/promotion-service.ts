@@ -1,6 +1,8 @@
 import { apiClient } from "@/lib/api-client";
 import type { ApiResponse, PagedResponse } from "@/types/api";
 import type {
+  AvailablePromo,
+  AvailablePromotionsParams,
   CreateDiscountPromoRequest,
   DiscountPromo,
   DiscountValidationResult,
@@ -70,6 +72,23 @@ export const promotionService = {
     const res = await apiClient.post<ApiResponse<DiscountValidationResult>, ValidateDiscountPromoRequest>(
       "/api/v1/promotions/validate",
       data
+    );
+    return res.data;
+  },
+
+  // Lấy danh sách mã giảm giá khả dụng cho bệnh nhân & đơn hàng
+  getAvailablePromotions: async (params?: AvailablePromotionsParams): Promise<AvailablePromo[]> => {
+    const query = new URLSearchParams();
+    if (params?.patientId) query.set("patientId", params.patientId);
+    if (params?.orderAmount !== undefined) query.set("orderAmount", String(params.orderAmount));
+    if (params?.serviceIds?.length) query.set("serviceIds", params.serviceIds.join(","));
+    if (params?.categoryIds?.length) query.set("categoryIds", params.categoryIds.join(","));
+    if (params?.sourceType) query.set("sourceType", params.sourceType);
+    if (params?.sourceId) query.set("sourceId", params.sourceId);
+
+    const qs = query.toString();
+    const res = await apiClient.get<ApiResponse<AvailablePromo[]>>(
+      `/api/v1/promotions/available${qs ? `?${qs}` : ""}`
     );
     return res.data;
   }

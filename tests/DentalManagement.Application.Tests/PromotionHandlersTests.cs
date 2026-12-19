@@ -229,7 +229,7 @@ public class PromotionHandlersTests
 internal sealed class FakeDiscountPromoRepository : IDiscountPromoRepository
 {
     private readonly List<DiscountPromo> _promos = [];
-    private readonly Dictionary<(string SourceType, Guid SourceId), (Guid PromoId, decimal DiscountAmount)> _redemptions = [];
+    private readonly Dictionary<(string SourceType, Guid SourceId), (Guid PromoId, decimal DiscountAmount, Guid? PatientId)> _redemptions = [];
 
     public Task<DiscountPromo?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -303,19 +303,19 @@ internal sealed class FakeDiscountPromoRepository : IDiscountPromoRepository
     }
 
     public Task<bool> RedeemAsync(DiscountPromo promo, string sourceType, Guid sourceId, decimal discountAmount,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Guid? patientId = null)
     {
         var key = (sourceType, sourceId);
         if (_redemptions.TryGetValue(key, out var existing) && existing.PromoId == promo.Id)
         {
-            _redemptions[key] = (promo.Id, discountAmount);
+            _redemptions[key] = (promo.Id, discountAmount, patientId ?? existing.PatientId);
             return Task.FromResult(true);
         }
         var usage = promo.RecordUsage();
         if (usage.IsFailure) return Task.FromResult(false);
         if (_redemptions.TryGetValue(key, out var previous))
             _promos.FirstOrDefault(p => p.Id == previous.PromoId)?.ReleaseUsage();
-        _redemptions[key] = (promo.Id, discountAmount);
+        _redemptions[key] = (promo.Id, discountAmount, patientId);
         return Task.FromResult(true);
     }
 
@@ -323,6 +323,18 @@ internal sealed class FakeDiscountPromoRepository : IDiscountPromoRepository
         CancellationToken cancellationToken) =>
         Task.FromResult(_redemptions.TryGetValue((sourceType, sourceId), out var existing) &&
             existing.PromoId == promoId);
+
+    public Task<int> GetPatientUsageCountAsync(Guid promoId, Guid patientId, CancellationToken cancellationToken) =>
+        Task.FromResult(_redemptions.Values.Count(r => r.PromoId == promoId && r.PatientId == patientId));
+
+    public Task<IReadOnlyList<DiscountPromo>> GetAvailableAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<DiscountPromo> result = _promos
+            .Where(p => p.IsActive && p.StartDate <= now && (!p.EndDate.HasValue || p.EndDate.Value >= now))
+            .OrderByDescending(p => p.CreatedAt)
+            .ToList();
+        return Task.FromResult(result);
+    }
 
     public Task ReleaseAsync(string sourceType, Guid sourceId, CancellationToken cancellationToken)
     {

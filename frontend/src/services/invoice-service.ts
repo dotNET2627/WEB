@@ -6,6 +6,7 @@ import type {
   InvoiceVietQrDto,
   RecordPaymentRequest,
   RecordRefundRequest,
+  UpdateInvoiceDiscountRequest,
 } from "@/types/invoice";
 
 const BASE = "/api/v1/invoices";
@@ -39,6 +40,9 @@ export const invoiceService = {
     const q = amount && amount > 0 ? `?amount=${amount}` : "";
     return apiClient.get(`${BASE}/${id}/vietqr${q}`);
   },
+
+  updateDiscount: (id: string, body: UpdateInvoiceDiscountRequest): Promise<void> =>
+    apiClient.patch(`${BASE}/${id}/discount`, body),
 
   cancel: (id: string): Promise<void> =>
     apiClient.patch(`${BASE}/${id}/cancel`),

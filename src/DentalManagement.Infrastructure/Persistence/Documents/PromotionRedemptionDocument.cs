@@ -16,6 +16,10 @@ public sealed class PromotionRedemptionDocument : MongoDocument
     [BsonGuidRepresentation(GuidRepresentation.Standard)]
     public Guid SourceId { get; init; }
 
+    [BsonElement("patientId")]
+    [BsonGuidRepresentation(GuidRepresentation.Standard)]
+    public Guid? PatientId { get; init; }
+
     [BsonElement("discountAmount")]
     [BsonRepresentation(BsonType.Decimal128)]
     public decimal DiscountAmount { get; init; }

@@ -268,4 +268,79 @@ public class DiscountPromoTests
         Assert.Equal(createdAt, promo.CreatedAt);
         Assert.Equal(updatedAt, promo.UpdatedAt);
     }
+
+    [Fact]
+    public void Constructor_ShouldThrowArgumentException_WhenPerPatientUsageLimitInvalidOrExceedsUsageLimit()
+    {
+        Assert.Throws<ArgumentException>(() => new DiscountPromo(
+            Guid.NewGuid(),
+            "CODE",
+            "Tiêu đề",
+            DiscountType.FixedAmount,
+            100000m,
+            _baseDate,
+            usageLimit: 10,
+            perPatientUsageLimit: 0));
+
+        Assert.Throws<ArgumentException>(() => new DiscountPromo(
+            Guid.NewGuid(),
+            "CODE",
+            "Tiêu đề",
+            DiscountType.FixedAmount,
+            100000m,
+            _baseDate,
+            usageLimit: 5,
+            perPatientUsageLimit: 6));
+    }
+
+    [Fact]
+    public void CanApply_ShouldEnforcePerPatientUsageLimit()
+    {
+        var promo = new DiscountPromo(
+            Guid.NewGuid(),
+            "ONE_PER_PATIENT",
+            "Mỗi bệnh nhân 1 lượt",
+            DiscountType.FixedAmount,
+            100000m,
+            _baseDate,
+            usageLimit: 100,
+            perPatientUsageLimit: 1);
+
+        Assert.True(promo.CanApply(500000m, null, null, _baseDate.AddDays(1), patientUsedCount: 0).IsSuccess);
+
+        var exceeded = promo.CanApply(500000m, null, null, _baseDate.AddDays(1), patientUsedCount: 1);
+        Assert.True(exceeded.IsFailure);
+        Assert.Equal("promo.patient_usage_exceeded", exceeded.Error!.Code);
+
+        // When editing/re-validating an existing redemption, ignoreUsageLimit skips the check
+        var ignored = promo.CanApply(500000m, null, null, _baseDate.AddDays(1), ignoreUsageLimit: true, patientUsedCount: 1);
+        Assert.True(ignored.IsSuccess);
+    }
+
+    [Fact]
+    public void Rehydrate_ShouldRestorePerPatientUsageLimit()
+    {
+        var promo = DiscountPromo.Rehydrate(
+            Guid.NewGuid(),
+            "LIMIT_USER",
+            "Giới hạn theo user",
+            null,
+            DiscountType.Percentage,
+            10m,
+            null,
+            null,
+            _baseDate,
+            null,
+            usageLimit: 50,
+            usedCount: 5,
+            DiscountScope.All,
+            null,
+            null,
+            isActive: true,
+            _baseDate,
+            _baseDate,
+            perPatientUsageLimit: 2);
+
+        Assert.Equal(2, promo.PerPatientUsageLimit);
+    }
 }
