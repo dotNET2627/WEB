@@ -3,6 +3,7 @@ using DentalManagement.Application.Abstractions.Services;
 using DentalManagement.Application.Appointments;
 using DentalManagement.Application.Appointments.CreateAppointment;
 using DentalManagement.Application.Common;
+using DentalManagement.Application.Patients;
 using DentalManagement.Domain.Appointments;
 using DentalManagement.Domain.Clinics;
 using DentalManagement.Domain.Common;
@@ -28,12 +29,20 @@ public sealed record PortalTooth(int ToothNumber, string Condition, IReadOnlyLis
 public sealed record PortalInvoiceLine(string Description, int Quantity, decimal UnitPrice, decimal Amount, string? ToothNumber = null);
 public sealed record PortalInvoice(Guid Id, string InvoiceNumber, string Status, decimal TotalAmount, decimal OutstandingAmount,
     decimal SubTotal, decimal DiscountAmount, string? Notes, DateTimeOffset IssuedAt, IReadOnlyList<PortalInvoiceLine> Lines);
+public sealed record PortalTreatmentStep(Guid Id, string StepName, string Status, string? ToothNumber, string? DoctorName,
+    string? Notes, int OrderIndex);
+public sealed record PortalTreatmentPlan(Guid Id, string Name, string Status, string? DoctorName, DateTimeOffset StartDate,
+    DateTimeOffset? EndDate, string? Notes, IReadOnlyList<PortalTreatmentStep> Steps);
+public sealed record PortalTreatmentProgress(Guid Id, DateOnly Date, string? DoctorName, string CurrentTreatment,
+    string NextTreatment, DateTimeOffset CreatedAt);
 public sealed record PortalBookingRequest(Guid DoctorId, DateTimeOffset StartsAt, string? Reason, Guid? ClinicId = null);
 
 public sealed class PatientPortalService(
     IPatientRepository patients, IClinicRepository clinics, IDoctorRepository doctors, IUserRepository users,
     IAppointmentRepository appointments, IPrescriptionRepository prescriptions, IInvoiceRepository invoiceRepository,
-    ICommandHandler<CreateAppointmentCommand, Result<Guid>> createAppointment, IClock clock)
+    ICommandHandler<CreateAppointmentCommand, Result<Guid>> createAppointment, IClock clock,
+    ITreatmentPlanRepository? treatmentPlans = null, ITreatmentStepRepository? treatmentSteps = null,
+    ITreatmentProgressRepository? treatmentProgress = null)
 {
     private const int BookingDays = 60;
 
@@ -215,5 +224,80 @@ public sealed class PatientPortalService(
                 inv.SubTotal, inv.DiscountValue, inv.Notes, inv.IssuedAt,
                 inv.Lines.Select(line => new PortalInvoiceLine(line.Description, line.Quantity, line.UnitPrice, line.Amount, line.ToothNumber)).ToArray()))
             .ToArray(), query.Page, query.PageSize, all.Count);
+    }
+
+    public async Task<IReadOnlyList<PortalTreatmentPlan>> TreatmentPlansAsync(PatientPortalIdentity identity, CancellationToken ct)
+    {
+        if (treatmentPlans is null) return [];
+        var plans = await treatmentPlans.GetByPatientIdAsync(identity.ClinicId, identity.PatientId, ct);
+        if (plans.Count == 0) return [];
+
+        var stepsByPlan = new Dictionary<Guid, IReadOnlyList<Domain.Treatments.TreatmentStep>>();
+        var doctorIds = new HashSet<Guid>();
+        foreach (var plan in plans)
+        {
+            if (plan.DoctorId is { } dId) doctorIds.Add(dId);
+            var steps = treatmentSteps is not null
+                ? await treatmentSteps.GetByTreatmentPlanIdAsync(identity.ClinicId, plan.Id, ct)
+                : [];
+            stepsByPlan[plan.Id] = steps;
+            foreach (var step in steps)
+            {
+                if (step.DoctorId is { } stepDocId) doctorIds.Add(stepDocId);
+            }
+        }
+
+        var doctorNames = new Dictionary<Guid, string>();
+        if (doctorIds.Count > 0)
+        {
+            var docs = await doctors.GetByIdsAsync(doctorIds.ToArray(), ct);
+            var userNames = (await users.GetByIdsAsync(docs.Select(d => d.UserId).Distinct().ToArray(), ct))
+                .ToDictionary(u => u.Id, u => u.FullName);
+            foreach (var doc in docs)
+            {
+                if (userNames.TryGetValue(doc.UserId, out var name))
+                    doctorNames[doc.Id] = name;
+            }
+        }
+
+        return plans
+            .OrderByDescending(p => p.CreatedAt)
+            .Select(plan => new PortalTreatmentPlan(
+                plan.Id,
+                plan.Name,
+                plan.Status.ToString(),
+                plan.DoctorId is { } dId ? doctorNames.GetValueOrDefault(dId) : null,
+                plan.StartDate,
+                plan.EndDate,
+                plan.Notes,
+                stepsByPlan[plan.Id]
+                    .OrderBy(s => s.OrderIndex)
+                    .Select(s => new PortalTreatmentStep(
+                        s.Id,
+                        s.StepName,
+                        s.Status.ToString(),
+                        s.ToothNumber,
+                        s.DoctorId is { } sdId ? doctorNames.GetValueOrDefault(sdId) : null,
+                        s.Notes,
+                        s.OrderIndex))
+                    .ToArray()))
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<PortalTreatmentProgress>> TreatmentProgressAsync(PatientPortalIdentity identity, CancellationToken ct)
+    {
+        if (treatmentProgress is null) return [];
+        var entries = await treatmentProgress.ListAsync(identity.ClinicId, identity.PatientId, ct);
+        return entries
+            .OrderByDescending(e => e.Date)
+            .ThenByDescending(e => e.CreatedAt)
+            .Select(e => new PortalTreatmentProgress(
+                e.Id,
+                e.Date,
+                e.DoctorName,
+                e.CurrentTreatment,
+                e.NextTreatment,
+                e.CreatedAt))
+            .ToArray();
     }
 }

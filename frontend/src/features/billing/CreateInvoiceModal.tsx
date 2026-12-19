@@ -229,22 +229,22 @@ export function CreateInvoiceModal({
           <div className="overflow-y-auto flex-1 p-6 space-y-5">
             {/* Patient info / picker */}
             {effectivePatientId ? (
-              <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+              <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-brand/20 bg-brand-soft px-4 py-3 text-sm text-[var(--color-text)]">
                 <div className="min-w-0">
                   <p className="break-words">
-                    👤 Bệnh nhân:{" "}
+                    Bệnh nhân:{" "}
                     <span className="font-semibold">
                       {effectivePatientName || "Đã chọn bệnh nhân"}
                     </span>
                     {chosenPatient?.patientCode && (
-                      <span className="ml-2 text-blue-600">[{chosenPatient.patientCode}]</span>
+                      <span className="ml-2 font-mono text-xs text-brand">[{chosenPatient.patientCode}]</span>
                     )}
                     {chosenPatient?.phoneNumber && (
-                      <span className="ml-2 text-blue-600">· {chosenPatient.phoneNumber}</span>
+                      <span className="ml-2 text-[var(--color-text-muted)]">· {chosenPatient.phoneNumber}</span>
                     )}
                   </p>
                   {appointmentId && (
-                    <p className="mt-1 text-xs text-blue-500">
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                       Lịch hẹn: {appointmentId.slice(0, 8)}...
                     </p>
                   )}
@@ -252,7 +252,7 @@ export function CreateInvoiceModal({
                 <button
                   type="button"
                   onClick={() => { setChosenPatientId(""); setChosenPatient(null); }}
-                  className="shrink-0 text-xs font-medium text-blue-700 underline hover:text-blue-900"
+                  className="shrink-0 text-xs font-medium text-brand underline hover:text-brand-hover"
                 >
                   Đổi bệnh nhân
                 </button>
@@ -292,7 +292,7 @@ export function CreateInvoiceModal({
                 <button
                   type="button"
                   onClick={() => setLines((p) => [...p, emptyLine()])}
-                  className="text-xs text-blue-600 hover:underline"
+                  className="text-xs font-medium text-brand hover:underline"
                 >
                   + Thêm dịch vụ
                 </button>
@@ -408,7 +408,7 @@ export function CreateInvoiceModal({
                       value={t}
                       checked={discountType === t}
                       onChange={() => setDiscountType(t)}
-                      className="accent-blue-600"
+                      className="accent-[var(--color-primary)]"
                     />
                     {discountOptions[t]}
                   </label>

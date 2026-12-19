@@ -43,6 +43,33 @@ export type Invoice = {
 };
 export type PortalMedicalHistory = { type: string; name: string; severity: string | null; note: string | null; updatedAt: string };
 export type PortalTooth = { toothNumber: number; condition: string; surfaces: string[]; note: string | null };
+export type PortalTreatmentStep = {
+  id: string;
+  stepName: string;
+  status: string;
+  toothNumber: string | null;
+  doctorName: string | null;
+  notes: string | null;
+  orderIndex: number;
+};
+export type PortalTreatmentPlan = {
+  id: string;
+  name: string;
+  status: string;
+  doctorName: string | null;
+  startDate: string;
+  endDate: string | null;
+  notes: string | null;
+  steps: PortalTreatmentStep[];
+};
+export type PortalTreatmentProgress = {
+  id: string;
+  date: string;
+  doctorName: string | null;
+  currentTreatment: string;
+  nextTreatment: string;
+  createdAt: string;
+};
 export type Page<T> = { items: T[]; page: number; pageSize: number; totalCount: number };
 
 export const clinicTime = "Asia/Ho_Chi_Minh";

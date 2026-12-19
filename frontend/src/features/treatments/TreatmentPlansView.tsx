@@ -34,6 +34,7 @@ function ClinicTreatmentPlansView() {
   const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const canEdit = hasPermission("patients.update");
+  const canManageFinance = hasPermission("invoices.read") || hasPermission("invoices.pay");
   const [patients, setPatients] = useState<PatientListItem[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>("");
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -145,16 +146,16 @@ function ClinicTreatmentPlansView() {
         </div>
       )
     },
-    {
+    ...(canManageFinance ? [{
       key: "estimatedCost",
       header: "Chi phí dự kiến",
       sortable: true,
-      render: (row) => (
+      render: (row: TreatmentPlan) => (
         <span className="font-semibold text-slate-800">
           {row.estimatedCost.toLocaleString("vi-VN")} đ
         </span>
       )
-    },
+    }] : []),
     {
       key: "startDate",
       header: "Thời gian dự kiến",
@@ -202,14 +203,16 @@ function ClinicTreatmentPlansView() {
               Sửa phác đồ
             </button>
           )}
-          <button
-            onClick={() => setActivePlanForSign(row)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/80 px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 transition shadow-2xs"
-            title="Ký cam kết phác đồ"
-          >
-            <PenTool className="h-3.5 w-3.5 text-teal-600" />
-            Ký cam kết
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => setActivePlanForSign(row)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/80 px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 transition shadow-2xs"
+              title="Ký cam kết phác đồ"
+            >
+              <PenTool className="h-3.5 w-3.5 text-teal-600" />
+              Ký cam kết
+            </button>
+          )}
           <button
             onClick={async () => {
               if (!selectedPatientId) return;
@@ -347,6 +350,7 @@ function ClinicTreatmentPlansView() {
         <TreatmentStepsManager
           plan={activePlanForSteps}
           doctors={doctors}
+          canEdit={canEdit}
           onClose={() => setActivePlanForSteps(null)}
         />
       )}

@@ -12,6 +12,7 @@ import type { DentalService } from "@/types/service";
 import type { Doctor } from "@/types/doctor";
 import { treatmentStepService } from "@/services/treatment-step-service";
 import { dentalServiceApi } from "@/services/dental-service";
+import { useAuth } from "@/hooks/useAuth";
 import { StepFormModal } from "./step-form-modal";
 import { TreatmentFinancialSummary } from "./treatment-financial-summary";
 import {
@@ -35,6 +36,7 @@ import {
 interface TreatmentStepsManagerProps {
   plan: TreatmentPlan;
   doctors: Doctor[];
+  canEdit?: boolean;
   onClose: () => void;
 }
 
@@ -64,7 +66,10 @@ const STATUS_COLUMNS: {
   }
 ];
 
-export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentStepsManagerProps) {
+export function TreatmentStepsManager({ plan, doctors, canEdit, onClose }: TreatmentStepsManagerProps) {
+  const { hasPermission } = useAuth();
+  const canEditSteps = canEdit ?? hasPermission("patients.update");
+  const canManageFinance = hasPermission("invoices.read") || hasPermission("invoices.pay");
   const [viewMode, setViewMode] = useState<"kanban" | "timeline" | "financial">("kanban");
   const [steps, setSteps] = useState<TreatmentStep[]>([]);
   const [services, setServices] = useState<DentalService[]>([]);
@@ -157,9 +162,13 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
               <h2 className="text-lg font-bold text-slate-900">{plan.name}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-1">
-              <span>Tiến độ: <strong className="text-blue-600">{completedCount}/{steps.length} bước ({progressPercent}%)</strong></span>
-              <span>Tổng chi phí giai đoạn: <strong className="text-slate-800">{totalCost.toLocaleString("vi-VN")} đ</strong></span>
-              <span>Dự kiến: <strong className="text-slate-800">{plan.estimatedCost.toLocaleString("vi-VN")} đ</strong></span>
+              <span>Tiến độ: <strong className="text-brand">{completedCount}/{steps.length} bước ({progressPercent}%)</strong></span>
+              {canManageFinance && (
+                <>
+                  <span>Tổng chi phí giai đoạn: <strong className="text-slate-800">{totalCost.toLocaleString("vi-VN")} đ</strong></span>
+                  <span>Dự kiến: <strong className="text-slate-800">{plan.estimatedCost.toLocaleString("vi-VN")} đ</strong></span>
+                </>
+              )}
             </div>
           </div>
 
@@ -188,29 +197,33 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 <GitCommit className="h-3.5 w-3.5" />
                 Timeline
               </button>
-              <button
-                onClick={() => setViewMode("financial")}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                  viewMode === "financial"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Calculator className="h-3.5 w-3.5" />
-                Tài chính & Ưu đãi
-              </button>
+              {canManageFinance && (
+                <button
+                  onClick={() => setViewMode("financial")}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                    viewMode === "financial"
+                      ? "bg-brand text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Calculator className="h-3.5 w-3.5" />
+                  Tài chính & Ưu đãi
+                </button>
+              )}
             </div>
 
-            <button
-              onClick={() => {
-                setEditingStep(null);
-                setIsModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover transition"
-            >
-              <Plus className="h-4 w-4" />
-              Thêm Giai Đoạn
-            </button>
+            {canEditSteps && (
+              <button
+                onClick={() => {
+                  setEditingStep(null);
+                  setIsModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover transition"
+              >
+                <Plus className="h-4 w-4" />
+                Thêm Giai Đoạn
+              </button>
+            )}
 
             <button
               onClick={onClose}
@@ -237,7 +250,7 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                 Bấm vào nút &quot;Thêm Giai Đoạn&quot; để bắt đầu xây dựng từng bước điều trị cho phác đồ này.
               </p>
             </div>
-          ) : viewMode === "financial" ? (
+          ) : viewMode === "financial" && canManageFinance ? (
             <TreatmentFinancialSummary planId={plan.id} onUpdated={loadData} />
           ) : viewMode === "kanban" ? (
             /* KANBAN VIEW */
@@ -276,25 +289,27 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                                 <h3 className="font-semibold text-sm text-slate-900 group-hover:text-blue-600 transition">
                                   {step.stepName}
                                 </h3>
-                                <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition">
-                                  <button
-                                    onClick={() => {
-                                      setEditingStep(step);
-                                      setIsModalOpen(true);
-                                    }}
-                                    className="p-2 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100"
-                                    title="Sửa"
-                                  >
-                                    <Edit className="h-3.5 w-3.5" />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDelete(step.id)}
-                                    className="p-2 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                    title="Xóa"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
+                                {canEditSteps && (
+                                  <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition">
+                                    <button
+                                      onClick={() => {
+                                        setEditingStep(step);
+                                        setIsModalOpen(true);
+                                      }}
+                                      className="p-2 rounded text-slate-400 hover:text-brand hover:bg-slate-100"
+                                      title="Sửa"
+                                    >
+                                      <Edit className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDelete(step.id)}
+                                      className="p-2 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                      title="Xóa"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
 
                               {serviceTitle && (
@@ -310,11 +325,13 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                                     {step.toothNumber ? `R${step.toothNumber}` : "Toàn hàm"}
                                   </span>
                                 </div>
-                                <div className="text-right">
-                                  <span className="font-semibold text-slate-900">
-                                    {step.cost.toLocaleString("vi-VN")} đ
-                                  </span>
-                                </div>
+                                {canManageFinance && (
+                                  <div className="text-right">
+                                    <span className="font-semibold text-slate-900">
+                                      {step.cost.toLocaleString("vi-VN")} đ
+                                    </span>
+                                  </div>
+                                )}
                               </div>
 
                               <div className="flex items-center gap-1 text-xs text-slate-500">
@@ -329,41 +346,43 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                               )}
 
                               {/* Action Quick Move buttons */}
-                              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                                {col.status !== "NotStarted" ? (
-                                  <button
-                                    onClick={() =>
-                                      handleChangeStatus(
-                                        step.id,
-                                        col.status === "Completed" ? "InProgress" : "NotStarted"
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800"
-                                    title="Chuyển lùi giai đoạn"
-                                  >
-                                    <ArrowLeft className="h-3 w-3" />
-                                    Lùi
-                                  </button>
-                                ) : (
-                                  <div />
-                                )}
+                              {canEditSteps && (
+                                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                                  {col.status !== "NotStarted" ? (
+                                    <button
+                                      onClick={() =>
+                                        handleChangeStatus(
+                                          step.id,
+                                          col.status === "Completed" ? "InProgress" : "NotStarted"
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                                      title="Chuyển lùi giai đoạn"
+                                    >
+                                      <ArrowLeft className="h-3 w-3" />
+                                      Lùi
+                                    </button>
+                                  ) : (
+                                    <div />
+                                  )}
 
-                                {col.status !== "Completed" && (
-                                  <button
-                                    onClick={() =>
-                                      handleChangeStatus(
-                                        step.id,
-                                        col.status === "NotStarted" ? "InProgress" : "Completed"
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700"
-                                    title="Chuyển tiếp giai đoạn"
-                                  >
-                                    {col.status === "NotStarted" ? "Bắt đầu làm" : "Hoàn thành"}
-                                    <ArrowRight className="h-3 w-3" />
-                                  </button>
-                                )}
-                              </div>
+                                  {col.status !== "Completed" && (
+                                    <button
+                                      onClick={() =>
+                                        handleChangeStatus(
+                                          step.id,
+                                          col.status === "NotStarted" ? "InProgress" : "Completed"
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:text-brand-hover"
+                                      title="Chuyển tiếp giai đoạn"
+                                    >
+                                      {col.status === "NotStarted" ? "Bắt đầu làm" : "Hoàn thành"}
+                                      <ArrowRight className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           );
                         })
@@ -426,23 +445,25 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => {
-                                setEditingStep(step);
-                                setIsModalOpen(true);
-                              }}
-                              className="rounded-lg border border-[var(--border)] p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(step.id)}
-                              className="rounded-lg border border-[var(--border)] p-1.5 text-rose-500 hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                          {canEditSteps && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => {
+                                  setEditingStep(step);
+                                  setIsModalOpen(true);
+                                }}
+                                className="rounded-lg border border-[var(--border)] p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(step.id)}
+                                className="rounded-lg border border-[var(--border)] p-1.5 text-rose-500 hover:bg-rose-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600 mt-3">
@@ -450,26 +471,30 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
                             <span className="text-slate-400">Bác sĩ: </span>
                             <span className="font-medium text-slate-800">{getDoctorName(step.doctorId)}</span>
                           </div>
-                          <div>
-                            <span className="text-slate-400">Chi phí: </span>
-                            <span className="font-semibold text-slate-900">
-                              {step.cost.toLocaleString("vi-VN")} đ
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400">Trạng thái đổi: </span>
-                            <select
-                              value={step.status}
-                              onChange={(e) =>
-                                handleChangeStatus(step.id, e.target.value as TreatmentStepStatus)
-                              }
-                              className="ml-1 rounded border border-slate-200 px-2 py-0.5 text-xs font-medium focus:outline-none"
-                            >
-                              <option value="NotStarted">Chưa làm</option>
-                              <option value="InProgress">Đang làm</option>
-                              <option value="Completed">Hoàn thành</option>
-                            </select>
-                          </div>
+                          {canManageFinance && (
+                            <div>
+                              <span className="text-slate-400">Chi phí: </span>
+                              <span className="font-semibold text-slate-900">
+                                {step.cost.toLocaleString("vi-VN")} đ
+                              </span>
+                            </div>
+                          )}
+                          {canEditSteps && (
+                            <div>
+                              <span className="text-slate-400">Trạng thái đổi: </span>
+                              <select
+                                value={step.status}
+                                onChange={(e) =>
+                                  handleChangeStatus(step.id, e.target.value as TreatmentStepStatus)
+                                }
+                                className="ml-1 rounded border border-slate-200 px-2 py-0.5 text-xs font-medium focus:outline-none"
+                              >
+                                <option value="NotStarted">Chưa làm</option>
+                                <option value="InProgress">Đang làm</option>
+                                <option value="Completed">Hoàn thành</option>
+                              </select>
+                            </div>
+                          )}
                         </div>
 
                         {step.notes && (
@@ -488,15 +513,17 @@ export function TreatmentStepsManager({ plan, doctors, onClose }: TreatmentSteps
       </div>
 
       {/* Step Form Modal (Create / Edit) */}
-      <StepFormModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleCreateOrUpdate}
-        initialStep={editingStep}
-        services={services}
-        doctors={doctors}
-        nextOrderIndex={steps.length}
-      />
+      {canEditSteps && (
+        <StepFormModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleCreateOrUpdate}
+          initialStep={editingStep}
+          services={services}
+          doctors={doctors}
+          nextOrderIndex={steps.length}
+        />
+      )}
     </div>
   );
 }

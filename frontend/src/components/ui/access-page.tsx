@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
@@ -20,25 +20,38 @@ export function AccessPage({ label, title, description, backHref, backLabel, ton
       <a href="#main-content" className={clsx("sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-30 focus:rounded-lg focus:px-4 focus:py-3", admin ? "focus:bg-[var(--color-surface)] focus:text-[var(--color-primary)]" : "focus:bg-white focus:text-brand")}>
         Chuyển đến nội dung
       </a>
-      <main id="main-content" tabIndex={-1} className={admin ? "min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]" : "min-h-screen bg-white"}>
-        <header className={clsx("border-b", admin ? "border-[var(--color-border)] bg-[var(--color-surface)]" : "border-slate-200")}>
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
-            <Link href="/portal" className="inline-flex min-h-11 items-center text-lg font-semibold tracking-tight">{SITE.name}</Link>
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
+        <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-8">
+            <Link href="/portal" className="inline-flex min-h-10 items-center gap-2 text-lg font-semibold tracking-tight text-[var(--color-text)]">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-primary)] text-xs font-bold text-white">
+                DC
+              </span>
+              <span>{SITE.name}</span>
+            </Link>
             {backHref && backLabel && (
-              <Link href={backHref} className="ui-button">
+              <Link href={backHref} className="ui-button text-sm">
                 <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
               </Link>
             )}
           </div>
         </header>
-        <div className="mx-auto grid max-w-5xl gap-8 px-5 py-9 sm:px-8 sm:py-16 md:grid-cols-2 md:gap-12">
-          <div>
-            <p className={clsx("mb-3 text-sm font-semibold", admin ? "text-[var(--color-primary)]" : "text-brand")}>{label}</p>
-            <h1 className={clsx("text-3xl font-semibold tracking-tight sm:text-4xl", admin ? "text-[var(--color-text)]" : "text-slate-900")}>{title}</h1>
-            <p className={clsx("mt-3 max-w-sm text-sm leading-relaxed sm:text-base", admin ? "text-[var(--color-text-muted)]" : "text-slate-600")}>{description}</p>
+        <div className="mx-auto grid max-w-5xl items-start gap-8 px-4 py-8 sm:px-8 sm:py-14 md:grid-cols-12 md:gap-10">
+          <div className="md:col-span-5 md:pt-4">
+            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-primary)]">
+              {label}
+            </span>
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[var(--color-text)] sm:text-3xl">{title}</h1>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--color-text-muted)] sm:text-base">{description}</p>
             {aside && <div className="mt-5 max-w-sm text-[length:var(--text-sm)] text-[var(--color-text)]">{aside}</div>}
           </div>
-          <section aria-label={title} className={clsx("min-w-0 border-t pt-7 md:border-t-0 md:border-l md:pl-10 md:pt-0", admin ? "border-[var(--color-border)]" : "border-slate-200")}>
+          <section
+            aria-label={title}
+            className={clsx(
+              "min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] sm:p-7 md:col-span-7",
+              admin && "ring-1 ring-[var(--color-border)]"
+            )}
+          >
             {children}
           </section>
         </div>

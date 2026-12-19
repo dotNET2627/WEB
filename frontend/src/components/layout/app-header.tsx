@@ -7,17 +7,17 @@ import { NotificationBell } from "@/components/layout/notification-bell";
 
 export function AppHeader({ onOpenMenu }: { onOpenMenu?: () => void }) {
   return (
-    <header className="flex min-h-16 items-center justify-between gap-2 py-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 md:px-6">
+    <header className="sticky top-0 z-30 flex min-h-[var(--topbar-h)] items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2 backdrop-blur-xs md:px-6">
       {/* Trái: menu (mobile) + Clinic Switcher */}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {onOpenMenu && (
           <button
             type="button"
             onClick={onOpenMenu}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-transparent text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] lg:hidden"
             aria-label="Mở danh mục phòng khám"
           >
-            <Menu size={22} aria-hidden="true" />
+            <Menu size={20} aria-hidden="true" />
           </button>
         )}
         <div className="min-w-0 flex-1">
@@ -26,7 +26,7 @@ export function AppHeader({ onOpenMenu }: { onOpenMenu?: () => void }) {
       </div>
 
       {/* Phải: Chuông thông báo */}
-      <div className="flex shrink-0 items-center gap-3 md:gap-4">
+      <div className="flex shrink-0 items-center gap-2.5 md:gap-3">
         <NotificationBell />
       </div>
     </header>

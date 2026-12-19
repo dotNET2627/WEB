@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { FormField } from "@/components/ui/form-field";
+import { useAuth } from "@/hooks/useAuth";
 import { treatmentPlanService } from "@/services/treatment-plan-service";
 import type { CreateTreatmentPlanRequest, TreatmentPlan } from "@/types/treatment-plan";
 import { clinicDate } from "@/lib/format";
@@ -32,18 +33,28 @@ export function CreateTreatmentPlanDrawer({
   plan,
   onSuccess
 }: CreateTreatmentPlanDrawerProps) {
+  const { user, hasPermission } = useAuth();
   const { showToast } = useToast();
+  const canManageFinance = hasPermission("invoices.read") || hasPermission("invoices.pay");
+  const showCostField = !patientView && canManageFinance;
+  const currentDoctor = doctors.find((d) => d.userId === user?.id);
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState(() => ({
     name: plan?.name ?? "",
     estimatedCost: plan ? String(plan.estimatedCost) : "",
     startDate: plan ? clinicDate(new Date(plan.startDate)) : clinicDate(),
     endDate: plan?.endDate ? clinicDate(new Date(plan.endDate)) : "",
-    doctorId: (plan ? plan.doctorId : defaultDoctorId) ?? "",
+    doctorId: (plan ? plan.doctorId : (currentDoctor?.id ?? defaultDoctorId)) ?? "",
     assistantName: plan?.assistantName ?? "",
     notes: plan?.notes ?? ""
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!plan && currentDoctor?.id && !formData.doctorId) {
+      setFormData((prev) => (prev.doctorId ? prev : { ...prev, doctorId: currentDoctor.id }));
+    }
+  }, [plan, currentDoctor?.id, formData.doctorId]);
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -51,7 +62,7 @@ export function CreateTreatmentPlanDrawer({
       errs.name = "Vui lòng nhập tên kế hoạch điều trị.";
     }
     const cost = Number(formData.estimatedCost);
-    if (!patientView && (isNaN(cost) || cost < 0)) {
+    if (showCostField && (isNaN(cost) || cost < 0)) {
       errs.estimatedCost = "Chi phí dự kiến phải là số lớn hơn hoặc bằng 0.";
     }
     if (!formData.startDate) {
@@ -72,7 +83,7 @@ export function CreateTreatmentPlanDrawer({
     try {
       const payload: CreateTreatmentPlanRequest = {
         name: formData.name.trim(),
-        estimatedCost: patientView ? (plan?.estimatedCost ?? 0) : Number(formData.estimatedCost) || 0,
+        estimatedCost: showCostField ? (Number(formData.estimatedCost) || 0) : (plan?.estimatedCost ?? 0),
         startDate: `${formData.startDate}T00:00:00+07:00`,
         endDate: formData.endDate ? `${formData.endDate}T00:00:00+07:00` : null,
         doctorId: formData.doctorId ? formData.doctorId : null,
@@ -137,7 +148,7 @@ export function CreateTreatmentPlanDrawer({
             onChange={e => setFormData({ ...formData, assistantName: e.target.value })} />
         </FormField>
 
-        {!patientView && (
+        {showCostField && (
           <FormField id="plan-cost" label="Chi phí dự kiến (VNĐ)" required error={errors.estimatedCost}>
             <input
               id="plan-cost"

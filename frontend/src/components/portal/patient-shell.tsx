@@ -55,54 +55,54 @@ export function PatientShell({ children }: { children: ReactNode }) {
   const profileName = profile?.fullName ?? "";
 
   return (
-    <div className="min-h-screen bg-slate-50/80 text-slate-900">
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-30 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-brand">
         Chuyển đến nội dung
       </a>
       <PatientSidebar mobileOpen={menuOpen} onMobileClose={() => setMenuOpen(false)} profileName={profileName} />
       <div className="min-h-screen lg:pl-64">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-          <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-8">
+        <header className="sticky top-0 z-30 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-xs">
+          <div className="mx-auto flex min-h-[var(--topbar-h)] max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] lg:hidden"
                 aria-label="Mở danh mục"
                 aria-expanded={menuOpen}
               >
-                <Menu size={22} aria-hidden="true" />
+                <Menu size={20} aria-hidden="true" />
               </button>
-              <span className="hidden text-sm font-semibold text-slate-500 lg:inline">Cổng bệnh nhân</span>
+              <span className="hidden text-sm font-medium text-[var(--color-text-muted)] lg:inline">Cổng bệnh nhân</span>
               {profileName && (
                 <span className="flex min-w-0 items-center gap-2.5 lg:hidden">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand" aria-hidden="true">
                     {initials(profileName)}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-slate-900">{profileName}</span>
-                    {profile?.clinicName && <span className="block truncate text-xs text-slate-500">{profile.clinicName}</span>}
+                    <span className="block truncate text-sm font-semibold text-[var(--color-text)]">{profileName}</span>
+                    {profile?.clinicName && <span className="block truncate text-xs text-[var(--color-text-muted)]">{profile.clinicName}</span>}
                   </span>
                 </span>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {profile && profile.verificationStatus === "Pending" && (
-                <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 sm:inline-flex">
+                <span className="hidden rounded-full bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs font-medium text-[var(--status-warning-fg)] sm:inline-flex">
                   Chờ xác minh
                 </span>
               )}
               <button type="button" onClick={logout} disabled={loggingOut}
                 aria-label="Đăng xuất"
-                className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60">
+                className="flex min-h-9 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)] disabled:opacity-60">
                 <LogOut size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{loggingOut ? "Đang xuất…" : "Đăng xuất"}</span>
               </button>
             </div>
           </div>
-          {error && <p className="mx-auto max-w-7xl px-4 pb-3 text-sm text-rose-600 sm:px-8" role="alert">{error}</p>}
+          {error && <p className="mx-auto max-w-7xl px-4 pb-3 text-sm text-[var(--status-danger-fg)] sm:px-8" role="alert">{error}</p>}
         </header>
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 pb-12 pt-6 sm:px-8 sm:pt-8">{children}</main>
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 pb-12 pt-5 sm:px-8 sm:pt-7">{children}</main>
         <PortalFooter />
       </div>
     </div>
