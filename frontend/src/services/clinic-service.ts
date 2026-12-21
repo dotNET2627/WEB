@@ -43,5 +43,12 @@ export const clinicService = {
 
   async deactivateClinic(id: string): Promise<void> {
     return apiClient.put<void, Record<string, never>>(`/api/v1/clinics/${id}/deactivate`, {});
+  },
+
+  async updateSlotDuration(id: string, appointmentSlotMinutes: number): Promise<{ id: string; appointmentSlotMinutes: number }> {
+    return apiClient.patch<{ id: string; appointmentSlotMinutes: number }, { appointmentSlotMinutes: number }>(
+      `/api/v1/clinics/${id}/slot-duration`,
+      { appointmentSlotMinutes }
+    );
   }
 };

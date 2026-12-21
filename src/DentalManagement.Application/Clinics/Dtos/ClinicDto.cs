@@ -1,3 +1,5 @@
+using DentalManagement.Domain.Clinics;
+
 namespace DentalManagement.Application.Clinics.Dtos;
 
 public sealed record ClinicDto(
@@ -11,4 +13,5 @@ public sealed record ClinicDto(
     string? Logo,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    int AppointmentSlotMinutes = Clinic.DefaultAppointmentSlotMinutes);

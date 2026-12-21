@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { clinicService } from "@/services/clinic-service";
 import { useToast } from "@/components/ui/toast";
 import { AdminPageHeader, AdminPanel } from "@/components/admin/admin-ui";
+import { SlotDurationSettingPanel } from "@/components/settings/slot-duration-panel";
 import { StatusTag } from "@/components/ui/status-tag";
 import {
   readAdminPreferences,
@@ -58,6 +59,8 @@ export default function AdminSettingsPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="space-y-4">
+          <SlotDurationSettingPanel />
+
           <AdminPanel title="Hiển thị bảng" description="Áp dụng cho các bảng quản trị trên trình duyệt này.">
             <div className="grid gap-3 sm:grid-cols-2">
               <DensityOption

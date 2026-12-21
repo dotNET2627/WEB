@@ -8,6 +8,7 @@ export interface Clinic {
   openingHours?: Record<string, string> | null;
   logo?: string | null;
   isActive: boolean;
+  appointmentSlotMinutes?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,6 +22,7 @@ export interface CreateClinicRequest {
   openingHours?: Record<string, string>;
   logo?: string;
   password?: string;
+  appointmentSlotMinutes?: number;
 }
 
 export interface UpdateClinicRequest {
@@ -33,6 +35,7 @@ export interface UpdateClinicRequest {
   logo?: string;
   password?: string;
   isActive?: boolean;
+  appointmentSlotMinutes?: number;
 }
 
 export interface ClinicListResponse {

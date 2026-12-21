@@ -15,7 +15,8 @@ public sealed record CreateClinicCommand(
     string? Description = null,
     IReadOnlyDictionary<string, string>? OpeningHours = null,
     string? Logo = null,
-    string? Password = null) : ICommand;
+    string? Password = null,
+    int? AppointmentSlotMinutes = null) : ICommand;
 
 public interface ICommand;
 
@@ -40,6 +41,11 @@ public sealed class CreateClinicCommandValidator : AbstractValidator<CreateClini
             .EmailAddress().WithMessage("Email không hợp lệ.")
             .MaximumLength(150).WithMessage("Email không vượt quá 150 ký tự.")
             .When(x => !string.IsNullOrWhiteSpace(x.Email));
+
+        RuleFor(x => x.AppointmentSlotMinutes)
+            .InclusiveBetween(Clinic.MinAppointmentSlotMinutes, Clinic.MaxAppointmentSlotMinutes)
+            .WithMessage($"Thời lượng mỗi ca khám phải từ {Clinic.MinAppointmentSlotMinutes} đến {Clinic.MaxAppointmentSlotMinutes} phút.")
+            .When(x => x.AppointmentSlotMinutes.HasValue);
     }
 }
 
@@ -74,7 +80,8 @@ public sealed class CreateClinicCommandHandler(IClinicRepository clinics, ITrans
             command.Description,
             command.OpeningHours,
             command.Logo,
-            isActive: true);
+            isActive: true,
+            appointmentSlotMinutes: command.AppointmentSlotMinutes ?? Clinic.DefaultAppointmentSlotMinutes);
 
         var account = await login.SyncAsync(clinic, command.Password, false, cancellationToken);
         if (account.IsFailure) return Result<ClinicDto>.Failure(account.Error!.Code, account.Error.Message);
@@ -91,7 +98,8 @@ public sealed class CreateClinicCommandHandler(IClinicRepository clinics, ITrans
             clinic.Logo,
             clinic.IsActive,
             clinic.CreatedAt,
-            clinic.UpdatedAt);
+            clinic.UpdatedAt,
+            clinic.AppointmentSlotMinutes);
 
         return Result<ClinicDto>.Success(dto);
     }

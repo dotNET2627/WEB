@@ -28,4 +28,7 @@ public sealed class ClinicDocument : MongoDocument
 
     [BsonElement("isActive")]
     public bool IsActive { get; init; } = true;
+
+    [BsonElement("appointmentSlotMinutes")]
+    public int? AppointmentSlotMinutes { get; init; }
 }

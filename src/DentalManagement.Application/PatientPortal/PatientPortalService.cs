@@ -101,7 +101,8 @@ public sealed class PatientPortalService(
             return Result<IReadOnlyList<PortalSlot>>.Failure("portal.invalid_date", "Chọn ngày trong 60 ngày tới.");
 
         var targetClinicId = clinicId ?? identity.ClinicId;
-        if (await clinics.GetByIdAsync(targetClinicId, ct) is not { IsActive: true })
+        var clinic = await clinics.GetByIdAsync(targetClinicId, ct);
+        if (clinic is not { IsActive: true })
             return Result<IReadOnlyList<PortalSlot>>.Failure("portal.clinic_unavailable", "Chi nhánh không tồn tại hoặc đã ngừng hoạt động.");
         if (await patients.GetByIdAsync(targetClinicId, identity.PatientId, ct) is null)
             return Result<IReadOnlyList<PortalSlot>>.Failure("portal.clinic_not_joined", "Bạn chưa có hồ sơ tại chi nhánh này. Hãy thêm hồ sơ trước khi đặt lịch.");
@@ -111,6 +112,7 @@ public sealed class PatientPortalService(
             await users.GetByIdAsync(doctor.UserId, ct) is not { IsActive: true })
             return Result<IReadOnlyList<PortalSlot>>.Failure("doctor.not_found", "Không tìm thấy bác sĩ có thể đặt lịch.");
 
+        var slotDuration = TimeSpan.FromMinutes(clinic.AppointmentSlotMinutes);
         var floor = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), AppointmentSchedule.ClinicOffset);
         var bookings = await appointments.GetByDateRangeAsync(floor.ToUniversalTime(), floor.AddDays(1).ToUniversalTime(), doctorId, targetClinicId, ct);
         var weekday = WorkScheduleItem.NormalizeDayOfWeek((int)date.DayOfWeek);
@@ -121,18 +123,18 @@ public sealed class PatientPortalService(
                 !TimeOnly.TryParse(work.StartTime, out var startTime) || !TimeOnly.TryParse(work.EndTime, out var endTime))
                 continue;
             var end = floor.Add(endTime.ToTimeSpan());
-            for (var start = floor.Add(startTime.ToTimeSpan()); start + Appointment.DefaultDuration <= end; start += Appointment.DefaultDuration)
+            for (var start = floor.Add(startTime.ToTimeSpan()); start + slotDuration <= end; start += slotDuration)
             {
                 if (start <= now || bookings.Any(visit => visit.Status != AppointmentStatus.Cancelled &&
-                    visit.StartsAt < start + Appointment.DefaultDuration &&
-                    (visit.EndsAt ?? visit.StartsAt + Appointment.DefaultDuration) > start))
+                    visit.StartsAt < start + slotDuration &&
+                    (visit.EndsAt ?? visit.StartsAt + slotDuration) > start))
                     continue;
                 available.Add(start);
             }
         }
 
         return Result<IReadOnlyList<PortalSlot>>.Success(available
-            .Select(start => new PortalSlot(start, start + Appointment.DefaultDuration)).ToArray());
+            .Select(start => new PortalSlot(start, start + slotDuration)).ToArray());
     }
 
     public async Task<Result<Guid>> BookAsync(PatientPortalIdentity identity, PortalBookingRequest request, CancellationToken ct)
