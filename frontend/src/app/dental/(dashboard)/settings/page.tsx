@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/ui/toast";
 import { StatusTag } from "@/components/ui/status-tag";
+import { SlotDurationSettingPanel } from "@/components/settings/slot-duration-panel";
 import { apiClient } from "@/lib/api-client";
 import {
   ArrowRight,
@@ -45,8 +46,9 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (val
 }
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { showToast } = useToast();
+  const canUpdateClinic = hasPermission("clinics.update");
 
   const [tableDensity, setTableDensity] = useState<"default" | "compact">("default");
   const [lockTimeoutMinutes, setLockTimeoutMinutes] = useState<number>(5);
@@ -147,6 +149,10 @@ export default function SettingsPage() {
 
         <div className="grid w-full items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-5">
+            {canUpdateClinic && (
+              <SlotDurationSettingPanel fixedClinicId={user?.activeClinicId ?? undefined} />
+            )}
+
             <section className={card} aria-labelledby="settings-density-title">
               <header className="flex items-start gap-3 border-b border-[var(--color-border)] pb-4">
                 <span className={iconTile}><Sliders size={18} aria-hidden="true" /></span>

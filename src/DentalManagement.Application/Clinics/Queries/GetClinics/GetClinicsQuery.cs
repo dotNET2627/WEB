@@ -45,7 +45,8 @@ public sealed class GetClinicsQueryHandler : IQueryHandler<GetClinicsQuery, Resu
             c.Logo,
             c.IsActive,
             c.CreatedAt,
-            c.UpdatedAt)).ToList();
+            c.UpdatedAt,
+            c.AppointmentSlotMinutes)).ToList();
 
         var result = new PagedResult<ClinicDto>(dtos, paged.Page, paged.PageSize, paged.TotalCount);
         return Result<PagedResult<ClinicDto>>.Success(result);

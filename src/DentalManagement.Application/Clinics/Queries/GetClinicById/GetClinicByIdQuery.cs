@@ -35,7 +35,8 @@ public sealed class GetClinicByIdQueryHandler : IQueryHandler<GetClinicByIdQuery
             clinic.Logo,
             clinic.IsActive,
             clinic.CreatedAt,
-            clinic.UpdatedAt);
+            clinic.UpdatedAt,
+            clinic.AppointmentSlotMinutes);
 
         return Result<ClinicDto>.Success(dto);
     }

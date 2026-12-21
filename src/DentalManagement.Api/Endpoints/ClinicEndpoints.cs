@@ -1,3 +1,4 @@
+using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Clinics.Commands.CreateClinic;
 using DentalManagement.Application.Clinics.Commands.DeleteClinic;
 using DentalManagement.Application.Clinics.Commands.UpdateClinic;
@@ -6,6 +7,7 @@ using DentalManagement.Application.Clinics.Queries.GetClinicById;
 using DentalManagement.Application.Clinics.Queries.GetClinics;
 using DentalManagement.Application.Common;
 using DentalManagement.Application.Security;
+using DentalManagement.Domain.Clinics;
 using DentalManagement.Domain.Common;
 
 namespace DentalManagement.Api.Endpoints;
@@ -68,7 +70,8 @@ public static class ClinicEndpoints
                 request.Description,
                 request.OpeningHours,
                 request.Logo,
-                request.Password);
+                request.Password,
+                request.AppointmentSlotMinutes);
 
             var result = await handler.Handle(command, cancellationToken);
 
@@ -112,7 +115,8 @@ public static class ClinicEndpoints
                 request.OpeningHours,
                 request.Logo,
                 request.IsActive,
-                request.Password);
+                request.Password,
+                request.AppointmentSlotMinutes);
 
             var result = await handler.Handle(command, cancellationToken);
 
@@ -141,6 +145,42 @@ public static class ClinicEndpoints
             return Results.Ok(result.Value);
         })
         .WithName("UpdateClinic")
+        .RequireAuthorization(DefaultPermissions.Clinics.Update);
+
+        // 4b. Update Clinic Appointment Slot Duration (Admin Settings)
+        group.MapPatch("/{id:guid}/slot-duration", async (
+            Guid id,
+            UpdateSlotDurationRequest request,
+            IClinicRepository clinics,
+            CancellationToken cancellationToken) =>
+        {
+            if (request.AppointmentSlotMinutes is < Clinic.MinAppointmentSlotMinutes or > Clinic.MaxAppointmentSlotMinutes)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Thời lượng ca khám không hợp lệ",
+                    detail: $"Thời lượng mỗi ca khám phải từ {Clinic.MinAppointmentSlotMinutes} đến {Clinic.MaxAppointmentSlotMinutes} phút.");
+            }
+
+            var clinic = await clinics.GetByIdAsync(id, cancellationToken);
+            if (clinic is null)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Không tìm thấy phòng khám",
+                    detail: "Không tìm thấy thông tin phòng khám.");
+            }
+
+            clinic.SetAppointmentSlotMinutes(request.AppointmentSlotMinutes);
+            await clinics.ReplaceAsync(clinic, cancellationToken);
+
+            return Results.Ok(new
+            {
+                clinic.Id,
+                clinic.AppointmentSlotMinutes
+            });
+        })
+        .WithName("UpdateClinicSlotDuration")
         .RequireAuthorization(DefaultPermissions.Clinics.Update);
 
         // 5. Delete Clinic
@@ -184,7 +224,8 @@ public sealed record CreateClinicRequest(
     string? Description = null,
     IReadOnlyDictionary<string, string>? OpeningHours = null,
     string? Logo = null,
-    string? Password = null);
+    string? Password = null,
+    int? AppointmentSlotMinutes = null);
 
 public sealed record UpdateClinicRequest(
     string Name,
@@ -195,4 +236,7 @@ public sealed record UpdateClinicRequest(
     IReadOnlyDictionary<string, string>? OpeningHours = null,
     string? Logo = null,
     bool IsActive = true,
-    string? Password = null);
+    string? Password = null,
+    int? AppointmentSlotMinutes = null);
+
+public sealed record UpdateSlotDurationRequest(int AppointmentSlotMinutes);

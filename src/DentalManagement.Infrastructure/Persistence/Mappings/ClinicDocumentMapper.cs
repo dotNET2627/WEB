@@ -18,6 +18,7 @@ internal static class ClinicDocumentMapper
             : null,
         Logo = clinic.Logo,
         IsActive = clinic.IsActive,
+        AppointmentSlotMinutes = clinic.AppointmentSlotMinutes,
         CreatedAt = clinic.CreatedAt,
         UpdatedAt = clinic.UpdatedAt
     };
@@ -38,6 +39,7 @@ internal static class ClinicDocumentMapper
             document.Logo,
             document.IsActive,
             createdAt,
-            updatedAt);
+            updatedAt,
+            document.AppointmentSlotMinutes);
     }
 }

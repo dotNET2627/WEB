@@ -1,6 +1,7 @@
 using DentalManagement.Application.Abstractions.Persistence;
 using DentalManagement.Application.Clinics.Dtos;
 using DentalManagement.Application.Common;
+using DentalManagement.Domain.Clinics;
 using DentalManagement.Domain.Common;
 using FluentValidation;
 
@@ -16,7 +17,8 @@ public sealed record UpdateClinicCommand(
     IReadOnlyDictionary<string, string>? OpeningHours = null,
     string? Logo = null,
     bool IsActive = true,
-    string? Password = null);
+    string? Password = null,
+    int? AppointmentSlotMinutes = null);
 
 public sealed class UpdateClinicCommandValidator : AbstractValidator<UpdateClinicCommand>
 {
@@ -42,6 +44,11 @@ public sealed class UpdateClinicCommandValidator : AbstractValidator<UpdateClini
             .EmailAddress().WithMessage("Email không hợp lệ.")
             .MaximumLength(150).WithMessage("Email không vượt quá 150 ký tự.")
             .When(x => !string.IsNullOrWhiteSpace(x.Email));
+
+        RuleFor(x => x.AppointmentSlotMinutes)
+            .InclusiveBetween(Clinic.MinAppointmentSlotMinutes, Clinic.MaxAppointmentSlotMinutes)
+            .WithMessage($"Thời lượng mỗi ca khám phải từ {Clinic.MinAppointmentSlotMinutes} đến {Clinic.MaxAppointmentSlotMinutes} phút.")
+            .When(x => x.AppointmentSlotMinutes.HasValue);
     }
 }
 
@@ -81,7 +88,8 @@ public sealed class UpdateClinicCommandHandler(IClinicRepository clinics, ITrans
             command.Email,
             command.Description,
             command.OpeningHours,
-            command.Logo);
+            command.Logo,
+            command.AppointmentSlotMinutes);
 
         if (command.IsActive && !clinic.IsActive)
         {
@@ -107,7 +115,8 @@ public sealed class UpdateClinicCommandHandler(IClinicRepository clinics, ITrans
             clinic.Logo,
             clinic.IsActive,
             clinic.CreatedAt,
-            clinic.UpdatedAt);
+            clinic.UpdatedAt,
+            clinic.AppointmentSlotMinutes);
 
         return Result<ClinicDto>.Success(dto);
     }
